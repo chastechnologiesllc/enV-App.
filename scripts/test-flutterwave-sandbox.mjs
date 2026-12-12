@@ -118,7 +118,7 @@ async function testCardCountry(profile, token, encryptionKey, redirectUrl) {
     },
   };
   const amount = ["XAF", "XOF", "UGX", "RWF"].includes(profile.currency) ? 10 : 10.00;
-  const reference = "env-fw-sandbox-" + profile.countryCode.toLowerCase() + "-" + randomUUID();
+  const reference = "fw-" + profile.countryCode.toLowerCase() + "-" + randomUUID();
   const body = {
     reference,
     amount,
@@ -142,7 +142,10 @@ async function testCardCountry(profile, token, encryptionKey, redirectUrl) {
   try {
     const response = await sandboxRequest("/orchestration/direct-charges", token, {
       method: "POST",
-      headers: { "x-idempotency-key": randomUUID().replaceAll("-", "") },
+      headers: {
+        "x-idempotency-key": randomUUID().replaceAll("-", ""),
+        "x-trace-id": randomUUID().replaceAll("-", ""),
+      },
       body: JSON.stringify(body),
     });
     const payload = await readJson(response);
