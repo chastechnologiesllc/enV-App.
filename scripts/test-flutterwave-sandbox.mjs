@@ -211,6 +211,97 @@ async function testMobileNetworks(country, token) {
   }
 }
 
+async function testEthiopiaMobileMoney(token, redirectUrl, network) {
+  if (!network) {
+    return {
+      country: "ET",
+      currency: "ETB",
+      status: "FAIL",
+      reason: "Flutterwave did not return an Ethiopia mobile-money network to charge.",
+    };
+  }
+
+  const reference = "et-" + randomUUID();
+  const body = {
+    reference,
+    amount: 10,
+    currency: "ETB",
+    redirect_url: redirectUrl,
+    customer: {
+      address: {
+        city: "Addis Ababa",
+        country: "ET",
+        line1: "1 Sandbox Test Street",
+        postal_code: "00000",
+        state: "Addis Ababa",
+      },
+      email: "env-ethiopia-sandbox@example.com",
+      name: { first: "enV", last: "Sandbox" },
+    },
+    payment_method: {
+      type: "mobile_money",
+      mobile_money: {
+        country_code: "251",
+        network,
+        phone_number: "900000000",
+      },
+    },
+    meta: {
+      integrationTest: true,
+      countryCode: "ET",
+      purpose: "enV Ethiopia mobile-money sandbox collection test",
+    },
+  };
+
+  try {
+    const response = await sandboxRequest("/orchestration/direct-charges", token, {
+      method: "POST",
+      headers: {
+        "x-idempotency-key": randomUUID().replaceAll("-", ""),
+        "x-trace-id": randomUUID().replaceAll("-", ""),
+      },
+      body: JSON.stringify(body),
+    });
+    const payload = await readJson(response);
+    const data = payload?.data && typeof payload.data === "object" ? payload.data : null;
+    const returnedReference = typeof data?.reference === "string" ? data.reference : "";
+    const chargeId = typeof data?.id === "string" ? data.id : "";
+    const providerStatus = typeof data?.status === "string" ? data.status.toLowerCase() : "created";
+    if (response.ok && chargeId && returnedReference === reference &&
+        !["failed", "voided"].includes(providerStatus)) {
+      const nextAction = typeof data?.next_action?.type === "string" ? data.next_action.type : "none";
+      return {
+        country: "ET",
+        currency: "ETB",
+        network,
+        status: "PASS",
+        providerStatus,
+        nextAction,
+        reference,
+        note: "Sandbox mobile-money collection charge initialized; no live money movement or enV wallet credit.",
+      };
+    }
+    const providerError = payload?.error;
+    return {
+      country: "ET",
+      currency: "ETB",
+      network,
+      status: "FAIL",
+      httpStatus: response.status,
+      providerCode: typeof providerError?.code === "string" ? providerError.code : undefined,
+      reason: safeMessage(providerError?.message ?? payload?.message ?? "The sandbox did not return a matching Ethiopia charge reference."),
+    };
+  } catch (error) {
+    return {
+      country: "ET",
+      currency: "ETB",
+      network,
+      status: "ERROR",
+      reason: safeMessage(error instanceof Error ? error.message : "Network error"),
+    };
+  }
+}
+
 async function main() {
   const clientId = required("FLW_TEST_CLIENT_ID");
   const clientSecret = required("FLW_TEST_SECRET_KEY");
@@ -234,6 +325,8 @@ async function main() {
     runPool(profiles, 2, (profile) => testCardCountry(profile, token, key, parsedRedirect.toString())),
     runPool(FLUTTERWAVE_MOBILE_MONEY_COUNTRY_CODES, 2, (country) => testMobileNetworks(country, token)),
   ]);
+  const ethiopiaNetwork = mobileResults.find((item) => item.country === "ET" && item.status === "PASS")?.networks?.[0];
+  const ethiopiaMobileMoney = await testEthiopiaMobileMoney(token, parsedRedirect.toString(), ethiopiaNetwork);
 
   const cardPass = cardResults.filter((item) => item.status === "PASS").length;
   const cardFail = cardResults.filter((item) => item.status === "FAIL" || item.status === "ERROR").length;
@@ -248,6 +341,8 @@ async function main() {
   for (const item of cardResults) console.log(JSON.stringify(item));
   console.log("\nMOBILE MONEY NETWORK DIRECTORY");
   for (const item of mobileResults) console.log(JSON.stringify(item));
+  console.log("\nETHIOPIA MOBILE MONEY COLLECTION");
+  console.log(JSON.stringify(ethiopiaMobileMoney));
   console.log("\nSUMMARY " + JSON.stringify({
     testedCountryProfiles: profiles.length,
     cardInitialized: cardPass,
@@ -257,11 +352,13 @@ async function main() {
     mobileWithNetworks: mobilePass,
     mobileNoNetworks,
     mobileFailed: mobileFail,
+    ethiopiaMobileMoneyInitialized: ethiopiaMobileMoney.status === "PASS" ? 1 : 0,
+    ethiopiaMobileMoneyFailed: ethiopiaMobileMoney.status === "PASS" ? 0 : 1,
     mode: "sandbox",
     liveMoneyMovement: false,
     enVWalletCredit: false,
   }));
-  if (cardFail || mobileFail) process.exitCode = 1;
+  if (cardFail || mobileFail || ethiopiaMobileMoney.status !== "PASS") process.exitCode = 1;
 }
 
 main().catch((error) => {
