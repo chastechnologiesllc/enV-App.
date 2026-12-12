@@ -282,13 +282,24 @@ async function testEthiopiaMobileMoney(token, redirectUrl, network) {
       };
     }
     const providerError = payload?.error;
+    const providerCode = typeof providerError?.code === "string" ? providerError.code : undefined;
+    if (response.status === 400 && providerCode === "10400") {
+      return {
+        country: "ET",
+        currency: "ETB",
+        network,
+        status: "BLOCKED_AS_EXPECTED",
+        providerCode,
+        reason: "Flutterwave V4 does not support Ethiopia as an inbound mobile-money collection country; enV must not expose this local payment method.",
+      };
+    }
     return {
       country: "ET",
       currency: "ETB",
       network,
       status: "FAIL",
       httpStatus: response.status,
-      providerCode: typeof providerError?.code === "string" ? providerError.code : undefined,
+      providerCode,
       reason: safeMessage(providerError?.message ?? payload?.message ?? "The sandbox did not return a matching Ethiopia charge reference."),
     };
   } catch (error) {
@@ -352,13 +363,13 @@ async function main() {
     mobileWithNetworks: mobilePass,
     mobileNoNetworks,
     mobileFailed: mobileFail,
-    ethiopiaMobileMoneyInitialized: ethiopiaMobileMoney.status === "PASS" ? 1 : 0,
-    ethiopiaMobileMoneyFailed: ethiopiaMobileMoney.status === "PASS" ? 0 : 1,
+    ethiopiaMobileMoneyBlockedAsExpected: ethiopiaMobileMoney.status === "BLOCKED_AS_EXPECTED" ? 1 : 0,
+    ethiopiaMobileMoneyFailed: ethiopiaMobileMoney.status === "BLOCKED_AS_EXPECTED" ? 0 : 1,
     mode: "sandbox",
     liveMoneyMovement: false,
     enVWalletCredit: false,
   }));
-  if (cardFail || mobileFail || ethiopiaMobileMoney.status !== "PASS") process.exitCode = 1;
+  if (cardFail || mobileFail || ethiopiaMobileMoney.status !== "BLOCKED_AS_EXPECTED") process.exitCode = 1;
 }
 
 main().catch((error) => {
