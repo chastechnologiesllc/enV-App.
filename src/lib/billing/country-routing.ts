@@ -37,7 +37,8 @@ const COUNTRY_PROFILES: Record<string, CountryPaymentProfile> = {
   GA: { countryCode: "GA", currency: "XAF", paymentOptions: ["card", "mobilemoneyxaf"] },
   ZM: { countryCode: "ZM", currency: "ZMW", paymentOptions: ["card", "mobilemoneyzambia"] },
   EG: { countryCode: "EG", currency: "EGP", paymentOptions: ["card", "fawrypay"] },
-  ET: { countryCode: "ET", currency: "ETB", paymentOptions: ["mobile_money"] },
+  // Ethiopia has no documented Flutterwave ETB collection rail. Route it through the existing international USD card channel only.
+  ET: { countryCode: "ET", currency: "USD", paymentOptions: ["card"] },
   GB: { countryCode: "GB", currency: "GBP", paymentOptions: ["card", "account"] },
   US: { countryCode: "US", currency: "USD", paymentOptions: ["card", "account"] },
   // Flutterwave also documents these currencies for card acceptance. No local
