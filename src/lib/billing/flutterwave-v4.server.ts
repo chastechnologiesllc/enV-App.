@@ -84,7 +84,10 @@ function flutterwaveCredentials() {
   return resolveFlutterwaveCredentials(process.env);
 }
 
-const MOBILE_MONEY_COUNTRIES = new Set<string>(FLUTTERWAVE_MOBILE_MONEY_COUNTRY_CODES);
+// Ethiopia appears in the V4 network directory as ETBAMOLE, but V4 rejects it for collection charges (10400). Keep it out of inbound checkout.
+const MOBILE_MONEY_COUNTRIES = new Set<string>(
+  FLUTTERWAVE_MOBILE_MONEY_COUNTRY_CODES.filter((countryCode) => countryCode !== "ET"),
+);
 type FlutterwaveMobileNetwork = { network: string; name: string };
 const mobileNetworkCache = new Map<string, { expiresAt: number; networks: FlutterwaveMobileNetwork[] }>();
 const MOBILE_NETWORK_CACHE_MS = 15 * 60 * 1_000;
