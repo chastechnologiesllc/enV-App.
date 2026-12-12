@@ -1,6 +1,14 @@
 name: Payment provider sandbox country tests
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/payment-provider-sandbox-tests.yml"
+      - "scripts/test-flutterwave-sandbox.mjs"
+      - "scripts/test-paystack-sandbox.mjs"
+      - "src/lib/billing/country-routing.ts"
+      - "src/lib/billing/flutterwave-coverage.ts"
   workflow_dispatch:
     inputs:
       flutterwave_countries:
@@ -51,17 +59,16 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Require test credentials for the production payment routes
+      - name: Require Flutterwave V4 sandbox credentials
         shell: bash
         run: |
           set -euo pipefail
           missing=()
-          for key in FLW_TEST_CLIENT_ID FLW_TEST_SECRET_KEY FLW_TEST_ENCRYPTION_KEY PAYSTACK_TEST_SECRET_KEY_NG; do
+          for key in FLW_TEST_CLIENT_ID FLW_TEST_SECRET_KEY FLW_TEST_ENCRYPTION_KEY; do
             if [[ -z "${!key:-}" ]]; then missing+=("$key"); fi
           done
           if (( ${#missing[@]} > 0 )); then
-            printf 'Missing GitHub Actions repository secrets: %s\\n' "${missing[*]}" >&2
-            echo 'Add the Flutterwave V4 sandbox credentials and the Nigeria Paystack test secret under Settings > Secrets and variables > Actions.' >&2
+            printf 'Missing GitHub Actions secrets: %s\\n' "${missing[*]}" >&2
             exit 1
           fi
 
