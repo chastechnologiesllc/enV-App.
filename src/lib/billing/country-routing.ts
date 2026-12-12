@@ -37,6 +37,7 @@ const COUNTRY_PROFILES: Record<string, CountryPaymentProfile> = {
   GA: { countryCode: "GA", currency: "XAF", paymentOptions: ["card", "mobilemoneyxaf"] },
   ZM: { countryCode: "ZM", currency: "ZMW", paymentOptions: ["card", "mobilemoneyzambia"] },
   EG: { countryCode: "EG", currency: "EGP", paymentOptions: ["card", "fawrypay"] },
+  ET: { countryCode: "ET", currency: "ETB", paymentOptions: ["mobile_money"] },
   GB: { countryCode: "GB", currency: "GBP", paymentOptions: ["card", "account"] },
   US: { countryCode: "US", currency: "USD", paymentOptions: ["card", "account"] },
   // Flutterwave also documents these currencies for card acceptance. No local
@@ -102,7 +103,7 @@ export function getCurrencyMinorUnitExponent(currency: string): number | null {
   const zeroDecimal = new Set(["UGX", "RWF", "XAF", "XOF"]);
   const twoDecimal = new Set([
     "NGN", "GHS", "KES", "ZAR", "MWK", "TZS", "ZMW", "EGP", "GBP", "USD", "EUR",
-    "CAD", "COP", "INR", "SLL",
+    "CAD", "COP", "INR", "SLL", "ETB",
   ]);
   const code = currency.toUpperCase();
   if (zeroDecimal.has(code)) return 0;
