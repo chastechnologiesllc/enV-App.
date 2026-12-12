@@ -53,6 +53,11 @@ test("country profiles expose the documented Flutterwave local currencies and me
   assert.equal(getCountryPaymentProfile("GH")?.paymentOptions.includes("mobilemoneyghana"), true);
   assert.equal(getCountryPaymentProfile("KE")?.paymentOptions.includes("mpesa"), true);
   assert.equal(getCountryPaymentProfile("ZA")?.currency, "ZAR");
+  assert.deepEqual(getCountryPaymentProfile("ET"), {
+    countryCode: "ET", currency: "ETB", paymentOptions: ["mobile_money"],
+  });
+  assert.equal(getCurrencyMinorUnitExponent("ETB"), 2);
+  assert.equal(parseMajorUnitsToMinor("10.25", "ETB"), 1_025);
   assert.equal(getCountryPaymentProfile("GH")?.currency, "GHS");
   for (const country of ["BJ", "BF", "CI", "GW", "ML", "NE", "SN", "TG"]) {
     assert.equal(getCountryPaymentProfile(country)?.currency, "XOF", country + " must use the XOF profile");
@@ -89,6 +94,7 @@ test("sandbox coverage list includes all selectable enV country profiles exactly
   assert.ok(countryCodes.includes("ZA"));
   assert.ok(countryCodes.includes("US"));
   assert.ok(countryCodes.includes("DE"));
+  assert.ok(countryCodes.includes("ET"));
   assert.equal(new Set(countryCodes).size, countryCodes.length);
   assert.deepEqual(
     profiles,
