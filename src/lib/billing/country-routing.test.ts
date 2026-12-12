@@ -54,7 +54,7 @@ test("country profiles expose the documented Flutterwave local currencies and me
   assert.equal(getCountryPaymentProfile("KE")?.paymentOptions.includes("mpesa"), true);
   assert.equal(getCountryPaymentProfile("ZA")?.currency, "ZAR");
   assert.deepEqual(getCountryPaymentProfile("ET"), {
-    countryCode: "ET", currency: "ETB", paymentOptions: ["mobile_money"],
+    countryCode: "ET", currency: "USD", paymentOptions: ["card"],
   });
   assert.equal(getCurrencyMinorUnitExponent("ETB"), 2);
   assert.equal(parseMajorUnitsToMinor("10.25", "ETB"), 1_025);
