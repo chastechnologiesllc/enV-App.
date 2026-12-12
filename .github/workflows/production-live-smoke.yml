@@ -119,59 +119,56 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --location \
-            --retry 3 --retry-delay 3 --retry-all-errors \
-            --connect-timeout 10 --max-time 30 \
-            --output /tmp/env-funding-options.json \
-            --write-out 'Payment funding-options HTTP %{http_code}; downloaded %{size_download} bytes\\n' \
+          curl --fail --silent --show-error --location \\
+            --retry 3 --retry-delay 3 --retry-all-errors \\
+            --connect-timeout 10 --max-time 30 \\
+            --output /tmp/env-funding-options.json \\
+            --write-out 'Payment funding-options HTTP %{http_code}; downloaded %{size_download} bytes\\n' \\
             https://envtools.store/api/billing/funding-options
           node --input-type=module - <<'NODE'
           import fs from 'node:fs';
           const response = JSON.parse(fs.readFileSync('/tmp/env-funding-options.json', 'utf8'));
           const data = response?.data;
           const failures = [];
-          const providers = Array.isArray(data?.providers) ? data.providers : [];
-          const allowed = new Set(['paystack', 'flutterwave', 'cryptomus']);
-          const ids = providers.map((provider) => provider?.id);
-          if (response?.ok !== true || !data || providers.length === 0) {
-            failures.push('Funding-options response is missing provider routing data.');
-          }
-          if (new Set(ids).size !== ids.length || ids.some((id) => !allowed.has(id))) {
-            failures.push('Funding-options response contains duplicate or unsupported providers.');
-          }
-          for (const provider of providers) {
-            const id = provider?.id ?? 'unknown';
-            if (typeof provider.enabled !== 'boolean' || !/^[A-Z]{3}$/.test(provider.currency ?? '') ||
-                !Array.isArray(provider.packs) ||
-                (provider.packs.length > 0 && provider.packs.map((pack) => pack?.tokens).join(',') !== '100,250,500,1000')) {
-              failures.push(`The ${id} funding-options contract is malformed.`);
-              continue;
+          if (response?.ok !== true || !data || typeof data !== 'object') {
+            failures.push('Funding-options response is missing its public data object.');
+          } else {
+            if (!(data.countryCode === null || /^[A-Z]{2}$/.test(data.countryCode ?? ''))) {
+              failures.push('Funding-options response has an invalid detected country code.');
             }
-            if (Object.hasOwn(provider, 'fxRate') || Object.hasOwn(provider, 'fxSource') ||
-                Object.hasOwn(provider, 'fxUpdatedAt')) {
-              failures.push(`The public ${id} contract exposes the upstream FX snapshot.`);
+            if (!(data.currency === null || /^[A-Z]{3}$/.test(data.currency ?? ''))) {
+              failures.push('Funding-options response has an invalid display currency.');
             }
-            for (const pack of provider.packs) {
-              if (typeof pack.enabled !== 'boolean') {
-                failures.push(`The ${id} provider omitted pack-level availability.`);
-              }
-              if (Object.hasOwn(pack, 'amountMinor') || Object.hasOwn(pack, 'fxRate') ||
-                  Object.hasOwn(pack, 'fxSource') || Object.hasOwn(pack, 'fxUpdatedAt')) {
-                failures.push(`The public ${id} pack exposes a local amount or raw FX quote.`);
+            const methods = data.methods;
+            for (const key of ['card', 'local', 'more']) {
+              if (typeof methods?.[key] !== 'boolean') {
+                failures.push(`The public ${key} payment-method flag is missing or malformed.`);
               }
             }
-            if (provider.enabled && !provider.packs.some((pack) => pack.enabled === true)) {
-              failures.push(`The enabled ${id} provider has no purchasable pack.`);
+            const flutterwave = data.flutterwave;
+            if (!flutterwave || typeof flutterwave.enabled !== 'boolean' ||
+                !(flutterwave.currency === null || /^[A-Z]{3}$/.test(flutterwave.currency ?? '')) ||
+                !Array.isArray(flutterwave.paymentMethods) ||
+                !Array.isArray(flutterwave.mobileNetworks)) {
+              failures.push('The public Flutterwave availability contract is malformed.');
+            } else {
+              const supportedMethods = new Set(['card', 'mobile_money', 'bank_transfer']);
+              if (flutterwave.paymentMethods.some((method) => !supportedMethods.has(method))) {
+                failures.push('Flutterwave returned a payment method not implemented by the V4 checkout adapter.');
+              }
+              for (const network of flutterwave.mobileNetworks) {
+                if (typeof network?.network !== 'string' || typeof network?.name !== 'string') {
+                  failures.push('Flutterwave returned a malformed mobile-network entry.');
+                  break;
+                }
+              }
             }
-          }
-          if (data && data.anyEnabled !== providers.some((provider) => provider.enabled === true)) {
-            failures.push('The aggregate anyEnabled flag does not match provider availability.');
           }
           if (failures.length) {
             for (const failure of failures) console.error(`FAIL: ${failure}`);
             process.exit(1);
           }
-          console.log(`Payment API contract healthy; Paystack enabled=${providers.find((provider) => provider.id === 'paystack')?.enabled === true}; Cryptomus enabled=${providers.find((provider) => provider.id === 'cryptomus')?.enabled === true}. This contract check does not imply live provider approval.`);
+          console.log(`Payment funding-options contract healthy; country=${data.countryCode ?? 'unknown'}; currency=${data.currency ?? 'unknown'}; methods=${JSON.stringify(data.methods)}; Flutterwave enabled=${data.flutterwave.enabled}; Flutterwave methods=${data.flutterwave.paymentMethods.join(',') || 'none'}.`);
           NODE
 
       - name: Check account session API
