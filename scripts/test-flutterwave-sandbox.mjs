@@ -89,7 +89,9 @@ function selectedCountries() {
   const argument = process.argv.find((value) => value.startsWith("--country="));
   const configured = argument?.slice("--country=".length) || process.env.FLW_TEST_COUNTRIES || "";
   const requested = new Set(configured.split(",").map((value) => value.trim().toUpperCase()).filter(Boolean));
-  const profiles = getSupportedCountryPaymentProfiles();
+  // enV routes Nigeria to Paystack, so Flutterwave coverage must match its
+  // actual production routing and exclude the Nigerian Paystack profile.
+  const profiles = getSupportedCountryPaymentProfiles().filter((profile) => profile.countryCode !== "NG");
   if (requested.size === 0) return profiles;
   const selected = profiles.filter((profile) => requested.has(profile.countryCode));
   const unknown = [...requested].filter((country) => !selected.some((profile) => profile.countryCode === country));
