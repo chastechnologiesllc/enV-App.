@@ -667,13 +667,13 @@ struct HomeView: View {
                 while !Task.isCancelled {
                     let feed = await NativeTrendingToolsClient.fetchFeed()
                     if feed.mode == "analytics" {
-                        let eligibleIDs = Set(store.catalog.accessibilityDiscoveryTools()
+                        let eligibleIDs = Set((store.catalog.accessibilityDiscoveryTools() + store.catalog.developerStudioTools())
                             .filter { ($0.status == "active" || $0.status == "beta") && !$0.isUnderProduction }
                             .map(\.id))
                         trendingToolIDs = feed.toolIDs.filter { eligibleIDs.contains($0) }
                     }
                     do {
-                        try await Task.sleep(nanoseconds: 300_000_000_000)
+                        try await Task.sleep(nanoseconds: 60_000_000_000)
                     } catch {
                         break
                     }

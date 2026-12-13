@@ -7,8 +7,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Fetches the shared, consented tool-start ranking. An empty analytics feed
- * means no eligible starts are recorded; callers must not invent replacements.
+ * Fetches the shared 30-day ranking based on real community page views plus
+ * consented tool starts. Callers must not invent fallback replacements.
  */
 data class NativeTrendingFeed(val toolIds: List<String>, val mode: String)
 

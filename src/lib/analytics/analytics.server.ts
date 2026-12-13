@@ -366,28 +366,86 @@ const PUBLIC_TRENDING_TOOL_LIMIT = 500;
  * exposes account or installation identities. There is no synthetic fallback.
  */
 export async function getPublicTrendingTools() {
-  const empty = () => ({
+  const empty = (mode: "analytics" | "unavailable" = "analytics") => ({
     generatedAt: new Date().toISOString(),
     windowDays: 30,
-    mode: "analytics" as const,
+    mode,
     toolIds: [] as string[],
   });
-  if (process.env.ANALYTICS_ENABLED !== "true") return empty();
 
   try {
     const sql = await getSql();
     const rows = await sql.query<{ tool_id: string }>(
-      `select tool_id from (
+      `with community_view_activity as (
+         select snapshot_day as activity_day, tool_id, sum(view_count)::bigint as views
+         from tool_community_daily_view_snapshots
+         where snapshot_day >= current_date - 29 and snapshot_day <= current_date and tool_id <> ''
+         group by snapshot_day, tool_id
+         union all
+         select v.view_date as activity_day, v.tool_id, count(*)::bigint as views
+         from tool_community_views v
+         where v.view_date >= current_date - 29 and v.view_date <= current_date and v.tool_id <> ''
+           and not exists (
+             select 1 from tool_community_daily_view_snapshots s
+             where s.snapshot_day = v.view_date and s.tool_id = v.tool_id
+           )
+         group by v.view_date, v.tool_id
+       ), community_daily as (
+         select activity_day, tool_id, sum(views)::bigint as views
+         from community_view_activity group by activity_day, tool_id
+       ), event_activity as (
+         select snapshot_day as activity_day, tool_id,
+           coalesce(sum(event_count) filter (where event_name='tool_started'),0)::bigint as starts,
+           coalesce(sum(event_count) filter (where event_name='tool_completed'),0)::bigint as completed
+         from product_analytics_daily_snapshots
+         where snapshot_day >= current_date - 29 and snapshot_day <= current_date and tool_id <> ''
+           and event_name in ('tool_started','tool_completed')
+         group by snapshot_day, tool_id
+         union all
+         select e.received_at::date as activity_day, e.tool_id,
+           count(*) filter (where e.event_name='tool_started')::bigint as starts,
+           count(*) filter (where e.event_name='tool_completed')::bigint as completed
+         from product_analytics_events e
+         where e.received_at >= current_date - 29
+           and e.received_at < current_date + interval '1 day'
+           and e.tool_id is not null
+           and e.event_name in ('tool_started','tool_completed')
+           and not exists (
+             select 1 from product_analytics_daily_snapshots s
+             where s.snapshot_day = e.received_at::date
+               and s.platform = e.platform
+               and s.tool_id = e.tool_id
+               and s.event_name = e.event_name
+           )
+         group by e.received_at::date, e.tool_id
+       ), event_daily as (
+         select activity_day, tool_id,
+           sum(starts)::bigint as starts, sum(completed)::bigint as completed
+         from event_activity group by activity_day, tool_id
+       ), activity_keys as (
+         select activity_day, tool_id from community_daily
+         union
+         select activity_day, tool_id from event_daily
+       ), daily_usage as (
+         select k.activity_day, k.tool_id,
+           coalesce(c.views,0)::bigint as views,
+           coalesce(e.starts,0)::bigint as starts,
+           coalesce(e.completed,0)::bigint as completed
+         from activity_keys k
+         left join community_daily c using (activity_day, tool_id)
+         left join event_daily e using (activity_day, tool_id)
+       ), ranked as (
          select tool_id,
-           count(*) filter (where event_name='tool_started') as starts,
-           count(*) filter (where event_name='tool_completed') as completed,
-           count(*) filter (where event_name='tool_viewed') as views
-         from product_analytics_events
-         where received_at >= now() - interval '30 days' and tool_id is not null
-         group by tool_id
-       ) ranked
-       where starts > 0
-       order by starts desc, completed desc, views desc, tool_id asc
+           sum(views + starts)::bigint as total_usage,
+           sum(views)::bigint as views,
+           sum(starts)::bigint as starts,
+           sum(completed)::bigint as completed,
+           max(activity_day) as last_activity
+         from daily_usage group by tool_id
+       )
+       select tool_id from ranked
+       where total_usage > 0
+       order by total_usage desc, starts desc, completed desc, views desc, last_activity desc, tool_id asc
        limit ${PUBLIC_TRENDING_TOOL_LIMIT * 3}`,
     );
     const activeToolIds = new Set(getActiveTools().map(tool => tool.id));
@@ -402,12 +460,11 @@ export async function getPublicTrendingTools() {
       toolIds,
     };
   } catch {
-    // Do not label a shuffled or catalogue-curated list as "Trending" when
-    // actual usage cannot be read. A successful query restores the ranking.
-    return empty();
+    // A real empty ranking and an unavailable database are different states.
+    // Clients keep their last verified feed during an outage and retry later.
+    return empty("unavailable");
   }
 }
-
 export async function runAnalyticsRetention(request: Request) {
   // Retention remains mandatory even when new analytics collection is disabled.
   signingSecret();

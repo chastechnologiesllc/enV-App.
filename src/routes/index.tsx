@@ -91,7 +91,7 @@ function Home() {
       if (document.visibilityState === "visible") void refreshLiveTrending();
     };
     void refreshLiveTrending();
-    const retryHandle = window.setInterval(refreshWhenVisible, 5 * 60 * 1000);
+    const retryHandle = window.setInterval(refreshWhenVisible, 60 * 1000);
     window.addEventListener("online", refreshWhenVisible);
     document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {

@@ -510,7 +510,7 @@ private fun HomeScreen(catalog: Catalog, favorites: Set<String>, mostUsedIds: Li
     val screenWidth = LocalConfiguration.current.screenWidthDp
     val homeColumns = when { screenWidth >= 768 -> 3; screenWidth >= 640 -> 2; else -> 1 }
     val availableTrendingTools = remember(catalog.catalogVersion) {
-        catalog.accessibilityDiscoveryTools()
+        (catalog.accessibilityDiscoveryTools() + catalog.developerStudioTools())
             .filter { (it.status == "active" || it.status == "beta") && !it.isUnderProduction() }
             .distinctBy { it.id }
     }
@@ -524,7 +524,7 @@ private fun HomeScreen(catalog: Catalog, favorites: Set<String>, mostUsedIds: Li
             if (feed.mode == "analytics") {
                 trendingIds = feed.toolIds.filter { it in availableTrendingById }
             }
-            kotlinx.coroutines.delay(5 * 60 * 1000L)
+            kotlinx.coroutines.delay(60 * 1000L)
         }
     }
     val trending = remember(availableTrendingById, trendingIds) {

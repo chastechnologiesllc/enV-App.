@@ -5,6 +5,7 @@ import test from "node:test";
 const source = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 
 const analyticsServer = source("src/lib/analytics/analytics.server.ts");
+const renderGateway = source("processor/server.mjs");
 const trendingRoute = source("server/routes/api/analytics/trending.get.ts");
 const home = source("src/routes/index.tsx");
 const homeTrendingLoader = source("src/lib/analytics/trending.functions.ts");
@@ -13,28 +14,41 @@ const android = source("apps/android/app/src/main/java/com/chastech/env/MainActi
 const androidClient = source("apps/android/app/src/main/java/com/chastech/env/NativeTrendingToolsClient.kt");
 const ios = source("apps/ios/enV/ContentViews.swift");
 
-test("public Trending counts every real consented tool start, including one installation", () => {
+test("public Trending ranks exact 30-day shared views plus deduplicated consented tool starts", () => {
   assert.ok(analyticsServer.includes("export async function getPublicTrendingTools()"));
-  assert.match(analyticsServer, /ANALYTICS_ENABLED !== "true"/);
-  assert.ok(analyticsServer.includes("count(*) filter (where event_name='tool_started') as starts"));
-  assert.match(analyticsServer, /where starts > 0/);
-  assert.match(analyticsServer, /order by starts desc, completed desc, views desc, tool_id asc/);
-  assert.ok(analyticsServer.includes("PUBLIC_TRENDING_TOOL_LIMIT * 3"));
-  assert.ok(analyticsServer.includes("activeToolIds.has(id)"));
-  const publicResult = analyticsServer.slice(analyticsServer.indexOf("export async function getPublicTrendingTools"), analyticsServer.indexOf("export async function runAnalyticsRetention"));
-  assert.match(publicResult, /toolIds/);
-  assert.match(publicResult, /where starts > 0/);
-  assert.doesNotMatch(publicResult, /starting_installations|count\(distinct anonymous_subject_digest\)|>=\s*3/);
-  assert.ok(publicResult.includes("return empty();"));
-  assert.doesNotMatch(publicResult, /getDailyDiscoveryToolIds|publicTrendingDiscoveryResponse|mode: "discovery"/);
-  assert.doesNotMatch(publicResult, /select user_id|return .*anonymous_subject_digest|return .*session_digest/);
+  const publicResult = analyticsServer.slice(
+    analyticsServer.indexOf("export async function getPublicTrendingTools"),
+    analyticsServer.indexOf("export async function runAnalyticsRetention"),
+  );
+  for (const token of [
+    "tool_community_daily_view_snapshots", "tool_community_views",
+    "snapshot_day >= current_date - 29", "view_date >= current_date - 29",
+    "s.snapshot_day = v.view_date", "s.tool_id = v.tool_id",
+    "product_analytics_daily_snapshots", "product_analytics_events",
+    "received_at >= current_date - 29", "received_at < current_date + interval '1 day'",
+    "s.snapshot_day = e.received_at::date", "s.platform = e.platform",
+    "s.tool_id = e.tool_id", "s.event_name = e.event_name",
+    "tool_started", "tool_completed",
+    "sum(views + starts)::bigint as total_usage",
+    "order by total_usage desc, starts desc, completed desc, views desc, last_activity desc, tool_id asc",
+    "windowDays: 30", 'return empty("unavailable")',
+    "PUBLIC_TRENDING_TOOL_LIMIT * 3", "activeToolIds.has(id)",
+  ]) assert.ok(publicResult.includes(token), "Trending query must include " + token);
+  assert.ok(!publicResult.includes("where starts > 0"), "a single real view or start must be eligible");
+  assert.ok(!publicResult.includes("ANALYTICS_ENABLED"), "public views must not depend on opt-in product analytics");
+  assert.ok(!publicResult.includes("activity_score") && !publicResult.includes("exp("), "ranking must use exact counts without weighted scores");
+  assert.ok(!publicResult.includes("anonymous_subject_digest") && !publicResult.includes("session_digest") && !publicResult.includes("select user_id"), "public feed must not expose identities or sessions");
+});
+test("the native Render gateway forwards the canonical application host", () => {
+  assert.ok(renderGateway.includes('headers.set("origin", APPLICATION_API_ORIGIN);'));
+  assert.ok(renderGateway.includes('headers.set("x-forwarded-host", new URL(APPLICATION_API_ORIGIN).host);'));
 });
 
 test("the public endpoint is read-only, same-origin for browsers and safely cacheable", () => {
   assert.match(trendingRoute, /request\.method !== "GET"/);
   assert.match(trendingRoute, /isSameOriginRequest\(request\)/);
   assert.match(trendingRoute, /getPublicTrendingTools\(\)/);
-  assert.match(trendingRoute, /s-maxage=300, stale-while-revalidate=900/);
+  assert.match(trendingRoute, /s-maxage=30, stale-while-revalidate=60/);
 });
 
 test("Web Home shows Trending without helper copy or advertising placements", () => {
@@ -49,7 +63,7 @@ test("Web Home shows Trending without helper copy or advertising placements", ()
   assert.doesNotMatch(home, /Adsterra|AdSlot|AdSensePageUnit|getPopularTools/);
   assert.match(homeTrendingLoader, /getPublicTrendingTools\(\)/);
   assert.doesNotMatch(homeTrendingLoader, /getActiveTools|Math\.random|randomCrossCategoryTools|mode:\s*"discovery"/);
-  assert.match(home, /5 \* 60 \* 1000/);
+  assert.ok(home.includes('window.setInterval(refreshWhenVisible, 60 * 1000)'));
   assert.match(home, /setTrendingTools\(ranked\)/);
   assert.doesNotMatch(home, /hasLiveTrendingData|Keep the random discovery set|if \(ranked\.length > 0\)/);
 });
@@ -78,9 +92,10 @@ test("Android consumes the shared real-usage order without adding Trending helpe
   assert.match(homeSource, /feed\.mode == "analytics"/);
   assert.doesNotMatch(android, /randomCrossCategoryTrendingTools|Math\.random\(\)/);
   assert.match(android, /!it\.isUnderProduction\(\)/);
+  assert.ok(android.includes('catalog.accessibilityDiscoveryTools() + catalog.developerStudioTools()'));
   assert.match(homeSource, /trending\.take\(if \(screenWidth >= 640\) 12 else 6\)\.chunked\(homeColumns\)/, "Android phone Trending shows six cards while tablet and desktop retain twelve");
   assert.match(homeSource, /feed\.toolIds\.filter/);
-  assert.match(homeSource, /kotlinx\.coroutines\.delay\(5 \* 60 \* 1000L\)/);
+  assert.ok(homeSource.includes('kotlinx.coroutines.delay(60 * 1000L)'));
   assert.match(homeSource, /SectionTitle\("Trending tools"/);
   assert.doesNotMatch(homeSource, /A daily rotating selection|Ranked by actual tool starts|trendingMode/);
   assert.doesNotMatch(homeSource, /sortedByDescending \{ it\.popularity \}/);
@@ -99,7 +114,8 @@ test("iOS consumes the shared real-usage order without adding Trending helper co
   assert.doesNotMatch(homeSource, /fallbackTrendingToolIDs|randomCrossCategoryTrendingTools|\.shuffled\(\)/);
   assert.doesNotMatch(ios, /randomCrossCategoryTrendingTools/);
   assert.match(homeSource, /trendingToolIDs = feed\.toolIDs\.filter/);
-  assert.match(homeSource, /Task\.sleep\(nanoseconds: 300_000_000_000\)/);
+  assert.ok(homeSource.includes('store.catalog.accessibilityDiscoveryTools() + store.catalog.developerStudioTools()'));
+  assert.ok(homeSource.includes('Task.sleep(nanoseconds: 60_000_000_000)'));
   assert.match(homeSource, /\.prefix\(horizontalSizeClass == \.regular \? 12 : 6\)/, "iOS compact phones show six Trending cards while regular-width iPad layouts retain twelve");
   assert.match(ios, /private var visibleLimit: Int \{ Int\.max \}/);
   assert.match(homeSource, /Trending tools/);

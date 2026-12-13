@@ -9,7 +9,7 @@ export default defineHandler(async (event) => {
 
   try {
     const response = jsonResponse({ ok: true, data: await getPublicTrendingTools() });
-    response.headers.set("cache-control", "public, s-maxage=300, stale-while-revalidate=900");
+    response.headers.set("cache-control", "public, s-maxage=30, stale-while-revalidate=60");
     return response;
   } catch {
     return jsonResponse({

@@ -105,7 +105,9 @@ async function proxyApplication(req, res, pathname, search) {
   try {
     const headers = new Headers();
     for (const [name, value] of Object.entries(req.headers)) { if (["host", "connection", "content-length"].includes(name) || value === undefined) continue; headers.set(name, Array.isArray(value) ? value.join(", ") : value); }
-    headers.set("origin", APPLICATION_API_ORIGIN); headers.set("referer", `${APPLICATION_API_ORIGIN}/`);
+    headers.set("origin", APPLICATION_API_ORIGIN);
+    headers.set("referer", `${APPLICATION_API_ORIGIN}/`);
+    headers.set("x-forwarded-host", new URL(APPLICATION_API_ORIGIN).host);
     const hasBody = !["GET", "HEAD"].includes(req.method || "GET");
     const upstream = await fetch(`${APPLICATION_API_ORIGIN}${pathname}${search}`, { method: req.method, headers, body: hasBody ? req : undefined, duplex: hasBody ? "half" : undefined, redirect: "manual" });
     const output = {};
