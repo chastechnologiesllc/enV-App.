@@ -1,6 +1,7 @@
 node_modules
 dist
 .output
+.output-api
 .tanstack
 .nitro
 .vinxi
@@ -34,3 +35,10 @@ public/models/voice/*
 # The audited runtime conversion is explicitly committed to GitHub at the owner's request.
 !/training/data/env-assets/converted/
 !/training/data/env-assets/converted/*.glb
+
+# Cloudflare CLI and Vite plugin generated state
+.wrangler/
+.cloudflare/
+.cloudflare-api-output/
+.dev.vars*
+worker-configuration.d.ts

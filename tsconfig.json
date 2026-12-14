@@ -30,8 +30,5 @@
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true
   },
-  "include": [
-    "src",
-    "server"
-  ]
+  "include": ["src", "server", "cloudflare.config.ts", ".cloudflare/types"]
 }
