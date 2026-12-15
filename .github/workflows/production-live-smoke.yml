@@ -22,6 +22,11 @@ on:
       - "public/sitemap.xml"
       - "public/llms.txt"
       - "vercel.json"
+      - "vite.config.ts"
+      - "src/server.vercel.ts"
+      - "src/server.ts"
+      - "src/lib/api/base.ts"
+      - "scripts/check-production.mjs"
   workflow_dispatch:
 
 permissions:
