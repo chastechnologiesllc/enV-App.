@@ -79,13 +79,6 @@ if (env.VITE_AUTH_ENABLED === "false") {
   warnings.push(".enV/app-env.json disables auth locally; production must explicitly set VITE_AUTH_ENABLED=true if authentication is required");
 }
 
-if (errors.length) {
-  console.error(`Production audit failed with ${errors.length} error(s).`);
-  for (const e of errors) console.error(`- ${e}`);
-  process.exit(1);
-}
-console.log(`Production audit passed: ${tools.length.toLocaleString()} tools, ${ids.size.toLocaleString()} unique ids.`);
-for (const w of warnings) console.warn(`WARN: ${w}`);
 // Hosting split: Vercel remains the normal production build; Cloudflare is an
 // isolated staging build until a deliberate, fully-tested production cutover.
 const vercelVite = text("vite.config.ts");
@@ -135,3 +128,11 @@ if (!apiBase.includes("VITE_API_BASE_URL") ||
     !envExample.includes("VITE_API_BASE_URL=")) {
   errors.push("Web API requests must retain the same-origin default; VITE_API_BASE_URL must stay empty unless deliberately overridden");
 }
+
+if (errors.length) {
+  console.error(`Production audit failed with ${errors.length} error(s).`);
+  for (const e of errors) console.error(`- ${e}`);
+  process.exit(1);
+}
+console.log(`Production audit passed: ${tools.length.toLocaleString()} tools, ${ids.size.toLocaleString()} unique ids.`);
+for (const w of warnings) console.warn(`WARN: ${w}`);
