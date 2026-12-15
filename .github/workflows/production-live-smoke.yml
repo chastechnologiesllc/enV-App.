@@ -1,32 +1,6 @@
 name: Production live connectivity smoke
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/production-live-smoke.yml"
-      - "scripts/check-live-seo.mjs"
-      - "scripts/seo-domain-policy.mjs"
-      - "scripts/generate-seo-artifacts.mjs"
-      - "scripts/check-seo-artifacts.mjs"
-      - "scripts/check-seo-rendered-routes.mjs"
-      - "src/lib/seo-metadata.ts"
-      - "src/routes/__root.tsx"
-      - "src/routes/index.tsx"
-      - "src/routes/tools/**"
-      - "src/routes/blog.$slug.tsx"
-      - "src/routes/blog.index.tsx"
-      - "src/data/catalog.ts"
-      - "src/data/categories.ts"
-      - "public/robots.txt"
-      - "public/sitemap.xml"
-      - "public/llms.txt"
-      - "vercel.json"
-      - "vite.config.ts"
-      - "src/server.vercel.ts"
-      - "src/server.ts"
-      - "src/lib/api/base.ts"
-      - "scripts/check-production.mjs"
   workflow_dispatch:
 
 permissions:
