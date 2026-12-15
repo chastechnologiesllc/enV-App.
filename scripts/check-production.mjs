@@ -90,8 +90,11 @@ const apiBase = text("src/lib/api/base.ts");
 const envExample = text(".env.example");
 const cloudflareWorkflow = text(".github/workflows/cloudflare-staging.yml");
 
-if (!pkg.scripts.build.includes("vite build") || pkg.scripts.build.includes("vite.config.cloudflare")) {
-  errors.push("package.json: the default build must use vite.config.ts, not the Cloudflare staging config");
+if (!pkg.scripts.build.includes("vite build --config vite.config.ts") ||
+    pkg.scripts.build.includes("vite.config.cloudflare") ||
+    !pkg.scripts.dev.includes("vite dev --config vite.config.ts") ||
+    !pkg.scripts.preview.includes("vite preview --config vite.config.ts")) {
+  errors.push("package.json: the default build, dev server and preview must explicitly use the Vercel vite.config.ts");
 }
 if (!vercelVite.includes('preset: "vercel"')) {
   errors.push("vite.config.ts: the production Nitro preset must remain Vercel");
