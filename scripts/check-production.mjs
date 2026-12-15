@@ -56,13 +56,14 @@ if (!pkg.scripts?.lint) errors.push("package.json: missing lint script");
 if (!pkg.scripts?.typecheck) errors.push("package.json: missing typecheck script");
 if (!pkg.scripts?.verify) errors.push("package.json: missing verify script");
 if (!existsSync(new URL(".github/workflows/production-check.yml", root))) errors.push("CI workflow .github/workflows/production-check.yml is missing");
+if (!existsSync(new URL("scripts/check-vercel-deployment.mjs", root))) errors.push("Vercel deployment smoke script is missing");
 
 const vercel = JSON.parse(text("vercel.json"));
 if (vercel.buildCommand !== "npm run build") errors.push("vercel.json: buildCommand must remain npm run build");
 if (!vercel.installCommand?.startsWith("npm ci")) errors.push("vercel.json: installCommand must use npm ci");
 const deploymentEnabled = vercel.git?.deploymentEnabled;
-if (deploymentEnabled !== false) {
-  errors.push("vercel.json: Git deployments must remain disabled; Vercel builds are manual only");
+if (deploymentEnabled !== true) {
+  errors.push("vercel.json: Git deployments must be enabled so main-branch pushes trigger Vercel production builds");
 }
 
 const headers = vercel.headers ?? [];
@@ -84,6 +85,7 @@ if (env.VITE_AUTH_ENABLED === "false") {
 const vercelVite = text("vite.config.ts");
 const cloudflareVite = text("vite.config.cloudflare.ts");
 const vercelEntry = text("src/server.vercel.ts");
+const vercelEntryCode = vercelEntry.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const cloudflareEntry = text("src/server.ts");
 const cloudflareConfig = text("cloudflare.config.ts");
 const apiBase = text("src/lib/api/base.ts");
@@ -110,8 +112,8 @@ if (!vercelEntry.includes('from "@tanstack/react-start/server-entry"') ||
     !vercelEntry.includes("handler.fetch(request, options)")) {
   errors.push("src/server.vercel.ts: missing the standard TanStack Node-compatible fetch entry");
 }
-if (vercelEntry.includes("HYPERDRIVE") || vercelEntry.includes("MODEL_WEIGHTS") ||
-    vercelEntry.includes("env.API") || vercelEntry.includes("ExecutionContext")) {
+if (vercelEntryCode.includes("HYPERDRIVE") || vercelEntryCode.includes("MODEL_WEIGHTS") ||
+    vercelEntryCode.includes("env.API") || vercelEntryCode.includes("ExecutionContext")) {
   errors.push("src/server.vercel.ts: Cloudflare-only Worker bindings must not be required by Vercel");
 }
 if (!cloudflareConfig.includes('from "./src/server.ts"') ||

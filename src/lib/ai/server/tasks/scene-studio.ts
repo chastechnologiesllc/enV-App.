@@ -122,7 +122,7 @@ function omitNulls(value: unknown): unknown {
 export const sceneDirectorPlanTask = defineTask({
   kind: "structured",
   id: "scene.director.plan",
-  version: "2026-12-08.4",
+  version: "2026-12-15.1",
   description: "Turn an open-ended Scene Studio description into a structured, validated scene plan.",
   privacy: "standard",
   minQuality: "balanced",

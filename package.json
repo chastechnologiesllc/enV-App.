@@ -232,7 +232,7 @@
     "lightningcss": "^1.28.0",
     "lucide-react": "^0.510.0",
     "music-metadata": "12.3.2",
-    "nitro": "3.0.260610-beta",
+    "nitro": "3.0.261211-rc",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "6.4.299",
     "pg": "^8.16.3",

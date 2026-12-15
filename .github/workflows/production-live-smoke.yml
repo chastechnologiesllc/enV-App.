@@ -1,6 +1,8 @@
 name: Production live connectivity smoke
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -24,7 +26,12 @@ jobs:
         with:
           node-version: 22
 
+      - name: Wait for Vercel Git deployment of this commit
+        if: always()
+        run: node scripts/check-vercel-deployment.mjs
+
       - name: Check production homepage
+        if: always()
         shell: bash
         run: |
           set -euo pipefail
