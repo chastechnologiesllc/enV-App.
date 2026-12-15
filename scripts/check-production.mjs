@@ -86,3 +86,52 @@ if (errors.length) {
 }
 console.log(`Production audit passed: ${tools.length.toLocaleString()} tools, ${ids.size.toLocaleString()} unique ids.`);
 for (const w of warnings) console.warn(`WARN: ${w}`);
+// Hosting split: Vercel remains the normal production build; Cloudflare is an
+// isolated staging build until a deliberate, fully-tested production cutover.
+const vercelVite = text("vite.config.ts");
+const cloudflareVite = text("vite.config.cloudflare.ts");
+const vercelEntry = text("src/server.vercel.ts");
+const cloudflareEntry = text("src/server.ts");
+const cloudflareConfig = text("cloudflare.config.ts");
+const apiBase = text("src/lib/api/base.ts");
+const envExample = text(".env.example");
+const cloudflareWorkflow = text(".github/workflows/cloudflare-staging.yml");
+
+if (!pkg.scripts.build.includes("vite build") || pkg.scripts.build.includes("vite.config.cloudflare")) {
+  errors.push("package.json: the default build must use vite.config.ts, not the Cloudflare staging config");
+}
+if (!vercelVite.includes('preset: "vercel"')) {
+  errors.push("vite.config.ts: the production Nitro preset must remain Vercel");
+}
+if (!vercelVite.includes('entry: "./server.vercel.ts"')) {
+  errors.push("vite.config.ts: TanStack Start must use the Node-compatible src/server.vercel.ts entry");
+}
+if (vercelVite.includes("@cloudflare/vite-plugin") || vercelVite.includes('from "cf/config"')) {
+  errors.push("vite.config.ts: Cloudflare Worker plugins/config must not leak into the Vercel production build");
+}
+if (!vercelEntry.includes('from "@tanstack/react-start/server-entry"') ||
+    !vercelEntry.includes("createServerEntry") ||
+    !vercelEntry.includes("handler.fetch(request, options)")) {
+  errors.push("src/server.vercel.ts: missing the standard TanStack Node-compatible fetch entry");
+}
+if (vercelEntry.includes("HYPERDRIVE") || vercelEntry.includes("MODEL_WEIGHTS") ||
+    vercelEntry.includes("env.API") || vercelEntry.includes("ExecutionContext")) {
+  errors.push("src/server.vercel.ts: Cloudflare-only Worker bindings must not be required by Vercel");
+}
+if (!cloudflareConfig.includes('from "./src/server.ts"') ||
+    !cloudflareVite.includes("@cloudflare/vite-plugin") ||
+    !cloudflareVite.includes('config: {') ) {
+  errors.push("Cloudflare staging config must retain its separate Worker entry and Vite build");
+}
+if (!cloudflareEntry.includes("env.HYPERDRIVE") || !cloudflareEntry.includes("env.MODEL_WEIGHTS")) {
+  errors.push("src/server.ts: Cloudflare Worker entry is missing its explicit Worker binding integration");
+}
+if (!cloudflareWorkflow.includes("cloudflare-staging-migration") ||
+    cloudflareWorkflow.includes("branches: [main]")) {
+  errors.push("Cloudflare staging workflow must remain isolated from the main production branch");
+}
+if (!apiBase.includes("VITE_API_BASE_URL") ||
+    !apiBase.includes("return `${API_BASE_URL}${route}`") ||
+    !envExample.includes("VITE_API_BASE_URL=")) {
+  errors.push("Web API requests must retain the same-origin default; VITE_API_BASE_URL must stay empty unless deliberately overridden");
+}
