@@ -65,7 +65,13 @@ export default defineConfig(({ command, isPreview }) => ({
     appEnvPlugin(),
     siteMetaPlugin(),
     tailwindcss(),
-    tanstackStart(),
+    // The src/server.ts file is reserved for the Cloudflare Worker build.
+    // Pin the Vercel/dev runtime to the Node-compatible TanStack server entry.
+    tanstackStart({
+      server: {
+        entry: "./server.vercel.ts",
+      },
+    }),
     ...(command === "build" || isPreview
       ? [nitro({
           preset: "vercel",
