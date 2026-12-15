@@ -26,6 +26,8 @@ import {
   PHONON_RUNTIME_BASE,
   phononVoiceUrls,
 } from "./voice-phonon.ts";
+import { probeVoiceRuntime, voiceBlocker } from "./voice-capability.ts";
+import type { VoiceProbe } from "./voice-capability.ts";
 import { timeStretch } from "./voice-stretch.ts";
 import { alignWordsToAudio } from "./voice-align.ts";
 
@@ -85,6 +87,8 @@ export interface PhononBackendConfig {
   warmupTimeoutMs?: number;
   /** A fixed limit per line instead of one that grows with its length. */
   synthesisTimeoutMs?: number;
+  /** What this browser can do, asked before anything is downloaded. In a browser it is the real check; elsewhere (tests) there is none. */
+  probe?: () => VoiceProbe | null;
 }
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -171,6 +175,10 @@ export function createPhononBackend(config: PhononBackendConfig = {}): SpeechBac
 
   return {
     async load(onProgress) {
+      // A browser that cannot run the model (no WebAssembly SIMD, no module workers) is told so now, not after a 66 MB download.
+      const probed = config.probe ? config.probe() : typeof (globalThis as { document?: unknown }).document === "undefined" ? null : probeVoiceRuntime();
+      const blocker = probed ? voiceBlocker(probed) : null;
+      if (blocker) throw new Error(blocker);
       let mod: PhononModule;
       let hub: PhononHubModule;
       try {

@@ -10,6 +10,13 @@
 import type { ShapeSpec } from "./physics-solver.ts";
 import type { PHYSICS_BODIES } from "./constants.ts";
 import type { SceneObject, Vec3 } from "./types.ts";
+import { resolveHumanLook } from "./body-look.ts";
+import { TUNE_KEYS, personBox } from "./body-tune.ts";
+
+/** The volume of a solid in cubic metres: what the solver multiplies by the density to get a mass. */
+export function shapeVolume(shape: ShapeSpec): number {
+  return shape.type === "sphere" ? (4 / 3) * Math.PI * shape.radius ** 3 : 8 * shape.half[0] * shape.half[1] * shape.half[2];
+}
 
 export type PhysicsBodyKind = (typeof PHYSICS_BODIES)[number];
 
@@ -19,12 +26,14 @@ export interface PhysicsShape {
   offset: Vec3;
   /** Set when the solid is only an approximation of what is drawn. */
   approximation?: string;
+  /** The body's weight in kilograms when it is known better than volume times density tells (a person's box is not full of flesh). */
+  massKg?: number;
 }
 
 export type ShapeResult = ({ ok: true } & PhysicsShape) | { ok: false; reason: string };
 
 /** The object types that can take part in the simulation. */
-export const PHYSICS_TYPES = ["box", "sphere", "cylinder", "cone", "capsule", "torus", "plane", "crate", "house", "rock", "road"] as const;
+export const PHYSICS_TYPES = ["box", "sphere", "cylinder", "cone", "capsule", "torus", "plane", "crate", "house", "rock", "road", "character"] as const;
 
 /** How thick the invisible slab behind a static floor or wall is, so fast things cannot tunnel through it. */
 const SLAB_THICKNESS = 2;
@@ -89,6 +98,23 @@ export function physicsShapeFor(o: Pick<SceneObject, "type" | "size" | "scale" |
       const length = numberParam(o, "length", 50) * scale[2];
       if (body === "dynamic") return { ok: false, reason: "is a road, which cannot move" };
       return box([width, SLAB_THICKNESS, length], [0, -SLAB_THICKNESS / 2, 0]);
+    }
+    case "character": {
+      // The person's box follows the same numbers that shape the drawn body (height, age, build and every body adjustment), so a
+      // giant is a big heavy box and a girl with long legs a taller one.
+      const text = (name: string): string | undefined => (typeof o.params[name] === "string" ? (o.params[name] as string) : undefined);
+      const tune: Partial<Record<(typeof TUNE_KEYS)[number], number>> = {};
+      for (const key of TUNE_KEYS) tune[key] = numberParam(o, key, 1);
+      const look = resolveHumanLook({ height: numberParam(o, "height", 1.75) * scale[1], age: text("age"), build: text("build"), shape: text("shape"), tune });
+      const person = personBox(look.height, look.preset, look.tune);
+      if (!(person.height > 1e-6 && person.width > 1e-6 && person.depth > 1e-6)) return { ok: false, reason: "has no size to collide with" };
+      return {
+        ok: true,
+        shape: { type: "box", half: [person.width / 2, person.height / 2, person.depth / 2] },
+        offset: [0, person.height / 2, 0],
+        massKg: person.massKg,
+        approximation: "A person is simulated as one box around the body; its size and weight follow the height, build and every body adjustment, but it does not bend like a ragdoll.",
+      };
     }
     default:
       return { ok: false, reason: `is a "${o.type}", which cannot take part in physics yet (it can: ${PHYSICS_TYPES.join(", ")})` };

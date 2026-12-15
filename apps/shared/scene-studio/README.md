@@ -92,6 +92,34 @@ Physics is simulated **once**, when the scene is first run, and recorded to a bi
 
 Repeatability: the same inputs give the same bytes on the same machine (only `+ − × ÷` and `√` are used in the contact maths; `sin`/`cos`/`atan2` appear only in building a starting rotation and in water waves, and may differ in the last bit between JavaScript engines). The stored fixture is checked against a fresh bake in the tests, so an unintended solver change is noticed; regenerate with `UPDATE_SCENE_STUDIO_VECTORS=1` and bump `SOLVER_VERSION` when a change is deliberate.
 
+## One scene, five dimensions: JSON with other formats inside it
+
+The scene is always one JSON file. JSON holds the structure and the timing; where another format is the better way to say something, it travels inside the JSON instead of beside it. This is what lets a small AI model write a scene: each dimension has one small, checkable shape, and a model only has to fill in the one it needs.
+
+| Dimension | What carries it | Where it lives in the scene |
+| --- | --- | --- |
+| 1D (text, sound, numbers on a line) | JSON generators with plain lists (`numberLine`, `axis`, `chart`, …), keyframe curves | `objects` (type `generator`), `animations` |
+| 2D (a drawing) | **SVG text** inside a layer, or a rectangle, ellipse, text or image layer | `layers` (type `svg`, field `svg`) |
+| 2.5D (flat pictures with depth) | the same layers plus a `depth` number, and a camera that moves | `layers[].depth` (0 = nearest, 1 = infinitely far, unset = pinned to the screen), `camera.position` |
+| 3D (things with a shape) | a library model (glTF/GLB), or a builder type with `params` | `objects` |
+| 4D (3D that changes) | keyframes, clips and physics on those objects | `animations`, `physics`, `sim` |
+
+**SVG layers.** `{ "type": "svg", "svg": "<svg viewBox='0 0 100 60'>…</svg>", "start": 0, "end": 6 }`. The reader parses the SVG itself (`svg-subset.ts`) and draws it on the canvas; the SVG is never put in the page or loaded as an image, so it cannot run script or fetch anything. Supported: `svg`, `g`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `path` (all commands; arcs become curves), `text`/`tspan`, `defs` with linear and radial gradients, `transform`, `opacity`, fill and stroke (with dash, cap, join). Everything else (`script`, `style`, `filter`, `mask`, `clip-path`, `use`, `image`, `pattern`, event attributes) is left out with a warning. Limits: 60 000 characters, 800 elements, 20 000 path segments, 24 gradients, nesting depth 32. Write it on one line with single quotes so it sits inside a JSON string.
+
+**2.5D.** A layer with `depth` slides against the camera: the shift is `-(camera.x - start.x) × (1 - depth) × 0.1 × pictureHeight` horizontally (and the same vertically), so far layers barely move and near layers move most. See `parallax()` in `frame-state.ts`.
+
+**Formats that are not accepted** (the AI instructions say so): Lottie, USD, OBJ, STL, MIDI, SRT and node graphs. Their ideas are covered by generators, keyframes and `physics`.
+
+**Small models.** `buildCompactAiInstructions()` (button "Short AI instructions for small models") gives about 14 000 characters: strict rules, a pick-a-dimension step, four worked examples and only the types a small model needs. The full `buildAiInstructions()` stays the reference. Pasted scenes go through a repair pass (`repair-scene.ts`) that fixes common slips of weaker models (wrong field names, numbers written with units, `[time, value]` keyframes, a missing `</svg>`, raw line breaks or double quotes inside the SVG text, single-quoted JSON). Each fix is shown as a "repaired" warning and the corrected JSON is offered; a scene that is already valid is never touched.
+
+## Bodies, scenery and ground (3D)
+
+- **Character body.** `character` objects take `age`, `build`, `shape` (a named body shape), `top`, `bottom` (including `gown` and `skirt`) and thirteen single adjustments, each a multiplier from 0.4 to 2.5 (default 1): `legLength`, `torsoLength`, `armLength`, `neckLength`, `headSize`, `shoulderWidth`, `chest`, `waist`, `hips`, `armGirth`, `legGirth`, `handSize`, `footSize`. They multiply on top of age, build and shape. The same numbers change the skin of a rigged person (`body-tune.ts`), the clothes that follow it, and the physics box and mass (`personBox`, `bodyMassKg`), so "make him taller" and "make him heavier" agree. `height` goes up to 40 m, so a giant is a normal character.
+- **Scenery.** `scatter` objects place many copies of one library kit (`oak`, `pine`, `birch`, `palm`, `cactus`, `bush`, `rock`, `boulder`, `grass`, `flowers`, `logs`, `cloud`, `village`, `snowtree`, `snowrock`, `deadtree`, …) at their real heights. The layout (`scatter-plan.ts`) is a pure function of the settings and `seed`, so a scene is the same on every device; copies stay clear of each other and of the `avoid` list. Only the coloured models of the asset pack are used; the renderer draws 35 % of the count on a low-quality phone and 70 % on medium. The `realistic` look draws them; the drawn looks (`cartoon`, `pencil`, `ink`, `flat`, `line`) skip them with a note.
+- **Ground.** A ground plane gets a tiling picture (`grass`, `sand`, `snow`, `dirt`, `rock`) and gentle hills (`relief`, `terrainSeed`) that stay flat across the stage. Library models stand on the hills at the right height.
+- **The director** chooses a recipe from the place word ("park", "forest", "beach", "desert", "mountain", "arctic", "street", …) and adds ground, scenery, haze and clouds; the note says what it added.
+- The shapes drawn in code (`tree`, `bush`, `rock`, `house`, …) remain only as the fallback for an offline device or a model that fails to download.
+
 ## Projects and zip input
 
 A project is a zip with `scene.json`, the person's asset files and a `project.json` manifest holding each file's SHA-256. The reader treats every zip as hostile: at most 120 MiB archive, 400 entries, 50 MiB per file, 250 MiB expanded, a 1 MiB scene; path tricks such as `..` are refused, as are overlapping or lying entries, duplicate names (including names that differ only by capital letters) and password-protected zips. Zip64 and multi-disk archives are not supported.
@@ -106,7 +134,7 @@ Both native readers are plain code with no dependencies (their own small JSON pa
 | Tests | `apps/android/app/src/test/java/com/chastech/env/scenestudio/` | `apps/ios/enVTests/NativeSceneStudioTests.swift` |
 | Status | Compiled and run on the JVM against every vector file (27 tests pass) | **Written but never compiled** (no Swift compiler was available); not yet in the Xcode project: see `apps/ios/NATIVE_SCENE_STUDIO.md` |
 
-They cover reading, defaults, frame state, animation, particles, water, poses, camera maths and the look presets. They do **not** draw anything yet: the native 3D renderers (Filament on Android, RealityKit on iOS) and the native video export are not built, and the native tool is not in the native catalogs. The vector files above are what a future renderer's numbers must match.
+The native readers were written before the `svg` layer type, `layers[].depth`, the `scatter` object and the character body adjustments, so they do not know them yet: their layer-type lists (`LAYER_TYPES` in `SceneReader.kt`, `layerTypes` in `NativeSceneStudioReader.swift`) stop at `image`, so an `svg` layer is not a layer type they accept, and `depth`, `scatter` and the body adjustments are not read, until the readers are updated. They cover reading, defaults, frame state, animation, particles, water, poses, camera maths and the look presets. They do **not** draw anything yet: the native 3D renderers (Filament on Android, RealityKit on iOS) and the native video export are not built, and the native tool is not in the native catalogs. The vector files above are what a future renderer's numbers must match.
 
 ## Assumptions to confirm (not yet approved)
 

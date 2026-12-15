@@ -82,6 +82,17 @@ function assetSearchTerms(asset: SceneStudioAssetEntry): Set<string> {
   for (const noisy of ASSET_NOISE) terms.delete(noisy);
   return terms;
 }
+/**
+ * True for the models that are the same shapes as a coloured one but plain grey: the second copy of the 150-model nature pack (ids 0151
+ * to 0300) and the "textured" tree pack, whose models carry no textures. They stay in the catalogue and can be named by id, but a search
+ * for a noun lists the coloured copy first.
+ */
+export function isPlainGreyAsset(asset: { id: string; pack: string }): boolean {
+  if (asset.pack.endsWith("textured_lowpoly_trees")) return true;
+  if (!asset.pack.endsWith("150_lowpoly_nature_models")) return false;
+  const number = Number(/^library\/nature_batch\d+_(\d+)_/.exec(asset.id)?.[1]);
+  return number > 150;
+}
 function rankedSceneStudioAssets(query: string): SceneStudioAssetEntry[] {
   const words = tokenize(query);
   if (!words.length) return [];
@@ -92,7 +103,7 @@ function rankedSceneStudioAssets(query: string): SceneStudioAssetEntry[] {
     for (const word of expanded) if (terms.has(word)) score += words.includes(word) ? 12 : 4;
     if (words.some((word) => asset.words.includes(word))) score += 3;
     return { asset, score };
-  }).filter((v) => v.score > 0).sort((a,b) => b.score-a.score || a.asset.id.localeCompare(b.asset.id)).map((v) => v.asset);
+  }).filter((v) => v.score > 0).sort((a,b) => b.score-a.score || Number(isPlainGreyAsset(a.asset)) - Number(isPlainGreyAsset(b.asset)) || a.asset.id.localeCompare(b.asset.id)).map((v) => v.asset);
 }
 export function searchSceneStudioAssets(query: string, limit = 16): SceneStudioAssetEntry[] {
   const max = Math.max(1, Math.min(48, Math.floor(limit)));

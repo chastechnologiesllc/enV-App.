@@ -820,7 +820,8 @@
               "rect",
               "ellipse",
               "text",
-              "image"
+              "image",
+              "svg"
             ]
           },
           "plane": {
@@ -920,6 +921,17 @@
           "asset": {
             "type": "string",
             "maxLength": 200
+          },
+          "svg": {
+            "type": "string",
+            "maxLength": 60000,
+            "description": "Layers of type svg: the drawing as SVG text, a safe subset (shapes, paths, gradients, text; no scripts, filters, images or links). The picture keeps its shape and is fitted and centred in the layer's size; with no size and no position it fills the picture."
+          },
+          "depth": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "2.5D parallax: 0 is nearest (slides most when the camera moves) and 1 is infinitely far (never moves). Leave it out to pin the layer to the picture."
           }
         }
       }

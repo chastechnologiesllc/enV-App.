@@ -65,9 +65,10 @@ const CORE_NOUNS: readonly NounEntry[] = [
   // people
   { id: "girl", words: ["girl", "daughter", "lass"], role: "actor", type: "character", height: 1.3, colour: "#ec7ab0" },
   { id: "boy", words: ["boy", "son", "lad"], role: "actor", type: "character", height: 1.4, colour: "#3f7fd9" },
-  { id: "child", words: ["child", "kid", "toddler"], plurals: ["children", "kids", "toddlers"], role: "actor", type: "character", height: 1.1, colour: "#f2c230" },
+  { id: "child", words: ["child", "kid", "toddler", "baby", "infant"], plurals: ["children", "kids", "toddlers", "babies", "infants"], role: "actor", type: "character", height: 1.1, colour: "#f2c230" },
   { id: "woman", words: ["woman", "lady", "mother", "mum", "mom", "grandmother", "grandma"], plurals: ["women", "ladies", "mothers", "mums", "moms"], role: "actor", type: "character", height: 1.7, colour: "#8b5fbf" },
   { id: "man", words: ["man", "gentleman", "father", "dad", "grandfather", "grandpa"], plurals: ["men", "fathers", "dads"], role: "actor", type: "character", height: 1.8, colour: "#4f9d5d" },
+  { id: "giant", words: ["giant", "titan", "ogre", "colossus"], plurals: ["giants", "titans", "ogres"], role: "actor", type: "character", height: 5.5, colour: "#8b6b4a" },
   { id: "teacher", words: ["teacher", "professor", "lecturer", "tutor"], role: "actor", type: "character", height: 1.75, colour: "#d64545" },
   { id: "person", words: ["person", "human", "hero", "guy", "someone", "character", "figure", "stick figure", "friend", "stranger", "traveller", "traveler", "runner", "worker", "student", "farmer", "doctor", "chef", "driver"], plurals: ["people", "heroes", "stick figures", "figures", "friends", "students", "workers", "strangers", "runners"], role: "actor", type: "character", height: 1.75, colour: "#f4b942" },
   // trees and plants
@@ -223,7 +224,7 @@ export const COLOURS: Readonly<Record<string, string>> = {
 };
 
 /** Size words and how much they scale a default size. */
-export const SIZE_WORDS: Readonly<Record<string, number>> = { tiny: 0.5, small: 0.7, little: 0.7, mini: 0.6, big: 1.5, large: 1.5, huge: 2.2, giant: 2.6, enormous: 2.6, tall: 1.4 };
+export const SIZE_WORDS: Readonly<Record<string, number>> = { tiny: 0.5, small: 0.7, little: 0.7, mini: 0.6, short: 0.85, big: 1.5, large: 1.5, huge: 2.2, giant: 2.6, gigantic: 3.2, enormous: 2.6, colossal: 4, towering: 1.7, tall: 1.4 };
 
 export const NUMBER_WORDS: Readonly<Record<string, number>> = {
   a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, couple: 2, pair: 2, few: 3, several: 4, some: 3, many: 6, dozen: 12, lots: 8, bunch: 6, group: 4, row: 4, stack: 3, pile: 4, line: 4,

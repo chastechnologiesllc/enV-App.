@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkManifest, creditsFor, libraryLookup } from "./assets.ts";
 import type { AssetManifest } from "./assets.ts";
-import { buildAiInstructions, buildFixRequest, EXAMPLE_2D, EXAMPLE_3D, EXAMPLE_PENCIL } from "./prompt.ts";
+import { buildAiInstructions, buildFixRequest, EXAMPLE_2D, EXAMPLE_3D, EXAMPLE_PENCIL, EXAMPLE_SVG } from "./prompt.ts";
 import { BUILDERS, BUILDER_TYPES, BUILT_IN_CLIPS, checkAgainstRegistry, resolveParam, resolveParams } from "./registry.ts";
 import { LIMITS } from "./constants.ts";
 import { parseScene, validateScene } from "./validate.ts";
@@ -142,7 +142,7 @@ test("AI instructions: mention every builder, enum and limit, and their examples
   for (const w of ["quaternion", "rotationOrder", "+Y is up", "+y is DOWN", "shots", "environment", "bloom", "my-model.glb", "none are bundled yet"]) assert.ok(text.includes(w), w);
   assert.ok(text.includes(String(LIMITS.maxObjects)) && text.includes(String(LIMITS.maxDurationSeconds)));
   assert.ok(!/https?:\/\//.test(text), "no URLs in the instructions");
-  for (const ex of [EXAMPLE_3D, EXAMPLE_2D, EXAMPLE_PENCIL]) {
+  for (const ex of [EXAMPLE_3D, EXAMPLE_2D, EXAMPLE_PENCIL, EXAMPLE_SVG]) {
     const r = validateScene(JSON.parse(JSON.stringify(ex)), { knownTypes: BUILDER_TYPES });
     assert.ok(r.ok && r.scene, JSON.stringify(r.issues));
     assert.deepEqual(r.issues, []);
@@ -154,7 +154,7 @@ test("AI instructions: mention every builder, enum and limit, and their examples
     count++;
     assert.ok(parseScene("```json\n" + m[1] + "\n```", { knownTypes: BUILDER_TYPES }).ok);
   }
-  assert.equal(count, 3);
+  assert.equal(count, 4, "the 3D, 2D, pencil and SVG-with-depth examples");
 });
 
 test("fix request: lists every error with path, message and fix; echoes the scene; handles warnings and huge scenes", () => {

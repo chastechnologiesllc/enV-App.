@@ -45,8 +45,8 @@ test("voice support explains what is missing, in order, and always selects the q
 });
 
 test("the browser check reads real globals safely", () => {
-  assert.deepEqual(detectVoiceEnvironment({ isSecureContext: true, Worker: function () {}, WebAssembly: {}, navigator: { gpu: {} } }), { secureContext: true, hasWorker: true, hasWebAssembly: true, hasWebGpu: true });
-  assert.deepEqual(detectVoiceEnvironment({}), { secureContext: false, hasWorker: false, hasWebAssembly: false, hasWebGpu: false });
+  assert.deepEqual(detectVoiceEnvironment({ isSecureContext: true, Worker: function () {}, WebAssembly: {}, navigator: { gpu: {} } }), { secureContext: true, hasWorker: true, hasWebAssembly: true, hasWebGpu: true, hasSimd: undefined });
+  assert.deepEqual(detectVoiceEnvironment({}), { secureContext: false, hasWorker: false, hasWebAssembly: false, hasWebGpu: false, hasSimd: undefined });
   assert.equal(detectVoiceEnvironment({ navigator: { gpu: null } }).hasWebGpu, false);
 });
 

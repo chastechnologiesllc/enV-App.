@@ -66,6 +66,44 @@ export const EXAMPLE_PENCIL = {
   captions: { enabled: false },
 } as const;
 
+/**
+ * A flat picture made of SVG drawings, with depth: a sky, hills and a boy slide past each other as the camera drifts right (2.5D).
+ * Inside the SVG strings attributes use single quotes, so the text sits inside JSON without any escaping.
+ */
+export const EXAMPLE_SVG = {
+  version: SCENE_FORMAT_VERSION,
+  settings: { width: 1280, height: 720, fps: 30, duration: 6, background: "#e8f6ff" },
+  look: { preset: "flat", dimension: "2d" },
+  camera: { position: [0, 0, 10], lookAt: [0, 0, 0] },
+  layers: [
+    {
+      id: "sky",
+      type: "svg",
+      depth: 1,
+      svg: "<svg viewBox='0 0 160 90'><defs><linearGradient id='s' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#7ec8ff'/><stop offset='1' stop-color='#e8f6ff'/></linearGradient></defs><rect width='160' height='90' fill='url(#s)'/><circle cx='125' cy='22' r='9' fill='#fff3b0'/></svg>",
+    },
+    {
+      id: "hills",
+      type: "svg",
+      depth: 0.7,
+      position: [640, 360],
+      size: [1920, 720],
+      svg: "<svg viewBox='0 0 240 90'><path d='M0 90 L0 60 Q40 30 80 58 T160 56 T240 52 L240 90 Z' fill='#8fbf6a'/><path d='M0 90 L0 74 Q50 56 100 72 T240 68 L240 90 Z' fill='#5f9f4a'/></svg>",
+    },
+    {
+      id: "boy",
+      type: "svg",
+      depth: 0.25,
+      position: [640, 480],
+      size: [220, 440],
+      svg: "<svg viewBox='0 0 100 200'><ellipse cx='50' cy='194' rx='26' ry='5' fill='#000000' fill-opacity='.18'/><rect x='34' y='120' width='13' height='68' rx='6' fill='#2f3b52'/><rect x='53' y='120' width='13' height='68' rx='6' fill='#2f3b52'/><path d='M33 76 L14 108 M67 76 L86 108' stroke='#e0b48f' stroke-width='11' stroke-linecap='round'/><path d='M30 62 Q50 52 70 62 L74 126 L26 126 Z' fill='#e4572e'/><path d='M29 60 L10 90 L24 99 L40 70 Z M71 60 L90 90 L76 99 L60 70 Z' fill='#e4572e'/><circle cx='50' cy='38' r='20' fill='#e0b48f'/><path d='M29 40 C26 12 74 12 71 40 C66 28 58 24 50 24 C42 24 34 28 29 40 Z' fill='#2b2118'/><circle cx='43' cy='41' r='2.5' fill='#222222'/><circle cx='57' cy='41' r='2.5' fill='#222222'/><path d='M43 50 Q50 56 57 50' stroke='#222222' stroke-width='2' fill='none' stroke-linecap='round'/></svg>",
+    },
+    { id: "title", type: "text", text: "A summer day", position: [640, 90], font: "display", fontSize: 72, color: "#ffffff", strokeColor: "#2f3b52", strokeWidth: 6 },
+  ],
+  animations: [{ target: "camera", property: "position", easing: "easeInOut", keyframes: [{ time: 0, value: [0, 0, 10] }, { time: 6, value: [3, 0, 10] }] }],
+  captions: { enabled: false },
+} as const;
+
 /** A short maths lesson drawn with generators in the flat look: a title, a graph that draws itself, a name tag. Offered as a ready-made example in the screen, not in the chatbot text. */
 export const EXAMPLE_LESSON = {
   version: SCENE_FORMAT_VERSION,
@@ -187,8 +225,26 @@ TOP-LEVEL FIELDS
 
 2D LAYER RULES (same as Lottie, SVG and canvas)
 - Pixels. Origin is the top-left corner. +x is right, +y is DOWN. Rotation is in degrees, clockwise.
-- Layer types: ${list(LAYER_TYPES)}. Fields: "plane": "front" | "back", "position": [x, y], "size": [w, h], "anchor": [0 to 1, 0 to 1] (default centre), "scale": number or [x, y], "rotation", "opacity" 0 to 1, "start" and "end" in seconds, "color", "text", "font" (${list(FONTS)}), "fontSize", "strokeColor", "strokeWidth", "asset" (for images).
+- Layer types: ${list(LAYER_TYPES)}. Fields: "plane": "front" | "back", "position": [x, y], "size": [w, h], "anchor": [0 to 1, 0 to 1] (default centre), "scale": number or [x, y], "rotation", "opacity" 0 to 1, "start" and "end" in seconds, "color", "text", "font" (${list(FONTS)}), "fontSize", "strokeColor", "strokeWidth", "asset" (for images), "svg" (the drawing, for layers of type "svg"), "depth" (0 to 1, for parallax).
 - Layers are drawn in list order; later layers sit on top. "solid" fills the whole canvas.
+
+WHICH FORMAT FOR WHICH DIMENSION
+The scene is always one JSON object. JSON holds the structure, positions, timing and settings; a picture inside it can be drawn in the format that suits its dimension. Use the simplest format that fits, and write only the fields that dimension needs.
+- 1D (a line, numbers, a trace): generators ("numberLine", "axis", "graph", "chart") with their data as short lists of numbers in "params". Changes over time are "animations": a list of { "time": seconds, "value": number } keyframes (a curve).
+- 2D (a flat picture): "layers". Draw shapes, characters, scenery, logos and icons as "svg" layers (SVG text inside the JSON). Use "text" layers for words and "image" layers only for an uploaded picture.
+- 2.5D (flat layers with depth): several "svg" or "image" layers, each with a "depth" from 0 (nearest) to 1 (far away, never moves), then animate the "camera" "position" with keyframes. Near layers slide more than far ones, like parallax in a film. A layer with no "depth" stays fixed to the picture (use that for titles).
+- 3D (a world): "objects" (built-in types and catalogue models in "asset"), "lights", "camera" and "environment". People, animals and plants are shaped with "params" (height, build, chest, legLength...), not new geometry.
+- 4D (3D over time): the same objects with "animations" (keyframe curves), "clip" (a model's own animation), "motion" and "physics".
+- Tables and data (more than 4 numbers per item): generator "params" take lists, such as the values of a "chart".
+- Node graphs, Lottie, USD, OBJ, STL, MIDI and subtitle files are not accepted. Say what you want in the formats above.
+
+SVG DRAWINGS (for layers of type "svg")
+- The drawing is SVG text in the layer's "svg" field. Write it on ONE line and use SINGLE quotes for every attribute inside it, never double quotes, so the JSON stays valid. Example: "svg": "<svg viewBox='0 0 100 100'><circle cx='50' cy='50' r='40' fill='#e4572e'/></svg>"
+- Always give a viewBox. The picture keeps its shape and is centred inside the layer's "size". A layer with no "size" and no "position" fills the whole picture, centred.
+- Allowed: path (M L H V C S Q T A Z), rect (with rx), circle, ellipse, line, polyline, polygon, text, g, linearGradient, radialGradient, stop. Attributes: fill, stroke, stroke-width, stroke-linecap, stroke-linejoin, stroke-dasharray, opacity, fill-opacity, stroke-opacity, fill-rule, transform (translate, scale, rotate, skewX, skewY, matrix), style='fill:#ff0000', font-size, font-family, font-weight, text-anchor. Colours are #hex, rgb() or basic names. A gradient fill is fill='url(#id)' with the gradient inside <defs>.
+- NOT allowed (left out): script, style sheets, class, filter, mask, clipPath, pattern, use, image, links, animation tags. Animate the layer from JSON instead: "animations" on the layer's "position", "scale", "rotation" or "opacity".
+- Draw on a simple grid such as 0 0 100 100 and build things from a few shapes: a head is a circle, a body is a rounded rect or a path, arms and legs are thick lines with stroke-linecap='round'. Keep it under about 40 shapes.
+- To make a part move on its own (an arm, a wheel, a cloud), draw it as its own "svg" layer and animate that layer.
 
 ANIMATION
 "animations": [ { "target": id, "property": name, "easing": ${list(EASINGS)}, "loop": false, "keyframes": [ { "time": seconds, "value": ... } ] } ]
@@ -274,6 +330,11 @@ EXAMPLE (2D)
 ${JSON.stringify(EXAMPLE_2D, null, 2)}
 \`\`\`
 
+EXAMPLE (2D drawing with SVG and depth)
+\`\`\`json
+${JSON.stringify(EXAMPLE_SVG, null, 2)}
+\`\`\`
+
 EXAMPLE (hand-drawn pencil look)
 \`\`\`json
 ${JSON.stringify(EXAMPLE_PENCIL, null, 2)}
@@ -281,6 +342,114 @@ ${JSON.stringify(EXAMPLE_PENCIL, null, 2)}
 
 Now wait for the person to describe the scene they want.`);
   return out.join("\n");
+}
+
+// ---- the short instructions, for small or free AI models ------------------------------------------------------
+
+/** 1D worked example for the short instructions: a curve drawn on axes. */
+export const COMPACT_1D = {
+  version: SCENE_FORMAT_VERSION,
+  settings: { width: 1280, height: 720, duration: 6, background: "#ffffff" },
+  look: { preset: "flat", dimension: "1d" },
+  camera: { type: "orthographic", position: [0, 0, 10], lookAt: [0, 0, 0] },
+  objects: [{ id: "plot", type: "generator", generator: "graph", position: [0, 0, 0], size: [10, 5.6, 1], params: { expression: "x^2 - 3", xMin: -4, xMax: 4, yMin: -4, yMax: 10, yStep: 2, draw: 3 } }],
+} as const;
+
+/** 2D worked example for the short instructions: a drawing made of SVG shapes, with a title. */
+export const COMPACT_2D = {
+  version: SCENE_FORMAT_VERSION,
+  settings: { width: 1280, height: 720, duration: 4, background: "#bfe6ff" },
+  look: { preset: "flat", dimension: "2d" },
+  layers: [
+    { id: "sun", type: "svg", position: [1000, 140], size: [160, 160], svg: "<svg viewBox='0 0 100 100'><circle cx='50' cy='50' r='34' fill='#ffd23f'/></svg>" },
+    { id: "house", type: "svg", position: [400, 470], size: [360, 300], svg: "<svg viewBox='0 0 120 100'><rect x='15' y='45' width='90' height='50' fill='#e4572e'/><polygon points='5,48 60,8 115,48' fill='#7a3b1d'/><rect x='50' y='62' width='20' height='33' fill='#ffe8c2'/></svg>" },
+    { id: "title", type: "text", text: "Our house", position: [640, 80], font: "display", fontSize: 72, color: "#ffffff", strokeColor: "#2f3b52", strokeWidth: 6 },
+  ],
+  animations: [{ target: "sun", property: "position", easing: "easeInOut", keyframes: [{ time: 0, value: [1000, 140] }, { time: 4, value: [1000, 110] }] }],
+} as const;
+
+/** 2.5D worked example for the short instructions: far hills, a near tree, a camera that drifts right. */
+export const COMPACT_25D = {
+  version: SCENE_FORMAT_VERSION,
+  settings: { width: 1280, height: 720, duration: 5, background: "#bfe6ff" },
+  look: { preset: "flat", dimension: "2d" },
+  camera: { position: [0, 0, 10], lookAt: [0, 0, 0] },
+  layers: [
+    { id: "hills", type: "svg", depth: 0.8, position: [640, 450], size: [1500, 540], svg: "<svg viewBox='0 0 200 72'><path d='M0 72 L0 40 Q50 6 100 38 T200 34 L200 72 Z' fill='#8fbf6a'/></svg>" },
+    { id: "tree", type: "svg", depth: 0.2, position: [800, 470], size: [260, 420], svg: "<svg viewBox='0 0 60 100'><rect x='26' y='60' width='8' height='40' fill='#7a3b1d'/><circle cx='30' cy='36' r='28' fill='#2f8f4e'/></svg>" },
+  ],
+  animations: [{ target: "camera", property: "position", keyframes: [{ time: 0, value: [0, 0, 10] }, { time: 5, value: [3, 0, 10] }] }],
+} as const;
+
+/** 3D worked example for the short instructions: a tuned character in a meadow with trees from the real model pack. */
+export const COMPACT_3D = {
+  version: SCENE_FORMAT_VERSION,
+  settings: { width: 1280, height: 720, duration: 6 },
+  camera: { position: [0, 1.5, 6], lookAt: [0, 1, 0], fov: 40 },
+  environment: { preset: "day" },
+  objects: [
+    { id: "ground", type: "plane", color: "#6f9f52", size: [600, 600, 1], rotation: [-90, 0, 0], params: { surface: "grass", relief: 4 } },
+    { id: "trees", type: "scatter", params: { kit: "birch", count: 14, innerRadius: 9, outerRadius: 60, arc: 200, avoid: [0, 0, 3] } },
+    { id: "boy", type: "character", position: [0, 0, 0], params: { height: 1.3, age: "child", top: "tshirt", shirt: "#e4572e", hairColor: "#5a3a1a", chest: 1.1, appearanceKeys: ["shirt", "hairColor"] } },
+  ],
+  animations: [{ target: "boy", property: "position", easing: "easeInOut", keyframes: [{ time: 0, value: [-2, 0, 0] }, { time: 6, value: [2, 0, 0] }] }],
+} as const;
+
+/** The first sentence of a description, cut short, for the short list of object types. */
+const brief = (text: string, max = 78): string => {
+  const first = text.split(/(?<=[.!?])\s/)[0].trim();
+  return first.length <= max ? first : `${first.slice(0, max - 1).trimEnd()}…`;
+};
+
+/**
+ * The short version of the AI instructions, for small, free or offline models that cannot hold the full text or keep many rules in mind.
+ * It leaves out everything optional and gives the model a fixed route: pick one kind, copy its skeleton, change the values. The rules a
+ * weak model breaks most (JSON slips, lists, units, SVG quotes) are stated first, and the app repairs the slips it can (repair-scene.ts).
+ * Examples are the same objects a test checks against the validator, so this text cannot drift from what the app accepts.
+ */
+export function buildCompactAiInstructions(options: InstructionOptions = {}): string {
+  const types = BUILDERS.filter((b) => b.type !== "generator" && b.type !== "group" && b.type !== "scatter").map((b) => `- "${b.type}": ${brief(b.description)}`);
+  const generators = GENERATORS.filter((g) => g.ready).map((g) => g.name);
+  const catalogue = searchSceneStudioAssets(options.assetQuery?.trim() || "human tree animal", 12).map((asset) => `${asset.id} (${sceneStudioAssetLabel(asset)})`);
+  const code = (value: unknown) => `\`\`\`json\n${JSON.stringify(value)}\n\`\`\``;
+  return [
+    `You turn a description into ONE scene for Scene Studio, written as JSON. Answer with one code block of JSON and then one short sentence. Nothing else. Do not ask questions: choose something sensible.`,
+    `RULES (the app refuses the scene if you break these)
+1. Double quotes on every name and every piece of text. No comments. No trailing commas.
+2. Numbers are plain numbers: 90, not "90°" or "90 degrees". Times are seconds.
+3. A point is a list: [x, y, z] in 3D, [x, y] in 2D. Never {"x": 1}.
+4. Colours are "#rrggbb".
+5. Every object and layer has a unique "id": letters, digits, _ or - only, starting with a letter. No spaces.
+6. Never write code. Never use web addresses. Only use the names listed here.
+7. At most ${LIMITS.maxObjects} objects, ${LIMITS.maxLayers} layers, ${LIMITS.maxDurationSeconds} seconds.`,
+    `STEP 1 - PICK ONE KIND, then copy its example below and change the values. Leave out anything you do not need.
+- 1D: a line, numbers, a graph.  Use "objects" with type "generator".  Generators: ${generators.join(", ")}.
+- 2D: a flat picture, a poster, a cartoon, a diagram.  Use "layers"; draw things as "svg" layers.
+- 2.5D: a flat picture with depth.  2D layers each with "depth" (0 nearest to 1 far), and animate the "camera" "position".
+- 3D: a world with people, animals, trees and rooms.  Use "objects".`,
+    `1D EXAMPLE\n${code(COMPACT_1D)}`,
+    `2D EXAMPLE\n${code(COMPACT_2D)}`,
+    `2.5D EXAMPLE: layers with "depth" and a camera that drifts (near layers slide more)\n${code(COMPACT_25D)}`,
+    `3D EXAMPLE\n${code(COMPACT_3D)}`,
+    `SVG RULES (for "svg" layers)
+- Write the drawing on ONE line inside "svg" and use SINGLE quotes for every attribute inside it, never double quotes.
+- Always give a viewBox, like viewBox='0 0 100 100'. The picture is fitted and centred in the layer's "size".
+- Use only: path, rect, circle, ellipse, line, polyline, polygon, text, g, linearGradient, radialGradient, stop. Use fill, stroke, stroke-width, opacity and transform. No script, style, filter, image or use.
+- Build things from simple shapes: a head is a circle, a body is a rect, arms and legs are thick lines with stroke-linecap='round'.
+- Something that moves on its own is its own "svg" layer, moved by "animations".`,
+    `ANIMATION: "animations": [{ "target": "id", "property": "position", "easing": "easeInOut", "keyframes": [{ "time": 0, "value": [0, 0, 0] }, { "time": 4, "value": [3, 0, 0] }] }]
+- Properties: position, rotation (degrees), scale, opacity, color, visible. For layers, position is [x, y]. For the camera, target is "camera".
+- Keyframe times must go up, never back.`,
+    `3D RULES
+- Metres. +Y is up. The ground is y = 0. A person is about 1.75 m tall. The camera looks down -Z, so put it at a positive z.
+- Always add a ground: { "type": "plane", "rotation": [-90, 0, 0], "size": [600, 600, 1] }. Add "scatter" objects for trees, rocks and grass ("kit": pine, birch, oak, palm, bush, grass, flowers, rock, cactus, cloud).
+- A person is { "type": "character", "params": { "height": 1.75, "age": "adult", "top": "tshirt", "shirt": "#e4572e", "hairColor": "#222222", "appearanceKeys": ["shirt", "hairColor"] } }. Change the body with chest, waist, hips, legLength, torsoLength, armLength, shoulderWidth, headSize (1 is normal, 1.3 is bigger, 0.8 is smaller). A giant has a big "height". "bottom" can be trousers, shorts, skirt or gown.`,
+    `OBJECT TYPES (use exactly these names in "type"; settings go in "params")\n${types.join("\n")}`,
+    catalogue.length ? `MODELS you may put in an object's "asset" field:\n  ${catalogue.join("\n  ")}` : "",
+    `Now wait for the person to describe the scene they want.`,
+  ]
+    .filter((part) => part !== "")
+    .join("\n\n");
 }
 
 const MAX_ECHO_CHARS = 60_000;

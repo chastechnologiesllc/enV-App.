@@ -79,9 +79,10 @@ test("things that cannot be honoured are said in plain words, never silently dro
       { target: "wall", property: "scale", keyframes: [{ time: 0, value: [1, 1, 1] }, { time: 1, value: [2, 1, 1] }] },
     ],
   );
-  assert.deepEqual(codesOf(s).sort(), ["physics-animation-conflict", "physics-animation-conflict", "physics-approximated", "physics-unknown-material", "physics-unsupported", "physics-unsupported", "physics-with-parent"]);
+  // a person is simulated as one box that follows their height, build and body adjustments, and is said to be approximated (not a ragdoll)
+  assert.deepEqual(codesOf(s).sort(), ["physics-animation-conflict", "physics-animation-conflict", "physics-approximated", "physics-approximated", "physics-unknown-material", "physics-unsupported", "physics-with-parent"]);
   // the unsupported ones are not bodies
-  assert.deepEqual(planPhysics(s).bodies.map((b) => b.id), ["floor", "can", "bob", "wall"]);
+  assert.deepEqual(planPhysics(s).bodies.map((b) => b.id), ["floor", "person", "can", "bob", "wall"]);
 });
 
 test("falling bodies with nothing solid under them get a warning", () => {

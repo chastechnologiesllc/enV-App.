@@ -6,6 +6,7 @@
  */
 import { MAX_GENERATORS, MAX_ITEM_CHARS, MAX_SPEECH, MAX_SPEECH_CHARS, MAX_SUBJECTS, emptyBrief, nameToId } from "./director-brief.ts";
 import { SKIN_TONES } from "./director-brief.ts";
+import { BODY_VOCABULARY, bodyWordsFrom } from "./director-body-words.ts";
 import type { Brief, BriefGenerator, BriefSubject, FigureAppearance } from "./director-brief.ts";
 import {
   CAMERA_WORDS, CHART_WORDS, COLOURS, DIMENSION_WORDS, FORMAT_WORDS, IGNORED_WORDS, LOOK_WORDS, MAX_COUNT, NOUNS, NUMBER_WORDS, PLACES, SIZE_WORDS, SKY_WORDS, WEATHER_WORDS, nounIndex, verbIndex,
@@ -135,6 +136,33 @@ interface Token {
 }
 
 const BOUNDARY_WORDS: ReadonlySet<string> = new Set(["then", "while", "but", "after", "before", "meanwhile", "until", "once", "when", "so"]);
+/** Body-part words that are also names of catalogue models. Only these need the check below. */
+const BODY_PART_NOUNS: ReadonlySet<string> = new Set(["chest", "head", "hand", "hands", "arm", "arms", "leg", "legs", "foot", "feet", "neck", "back"]);
+const POSSESSIVES: ReadonlySet<string> = new Set(["his", "her", "their", "my", "your", "its"]);
+/** Words that say the thing is an object in the scene: "a wooden chest", "next to a chest", "opening a treasure chest". */
+const OBJECT_CUES: ReadonlySet<string> = new Set([
+  "wooden", "treasure", "locked", "unlocked", "closed", "open", "opening", "opened", "toy", "metal", "iron", "golden", "gold", "storage", "pirate", "stone", "marble",
+  "next", "beside", "near", "behind", "carrying", "holding", "finds", "finding", "found", "filled", "full", "inside", "onto", "under", "above", "on", "of",
+]);
+
+/**
+ * Whether a body-part word that is also a catalogue model name ("chest") describes a person: after a body word or his/her/their ("a big chest",
+ * "his chest"), or after "with" when a person was just named ("a man with a chest"), and without a word that makes it an object.
+ */
+function isBodyPartMention(tokens: readonly { text: string }[], at: number, mentions: readonly { kind: string; entry?: NounEntry }[]): boolean {
+  const before: string[] = [];
+  for (let b = at - 1; b >= 0 && b >= at - 4; b--) {
+    const w = tokens[b].text;
+    if (/^[,.;!?:]$/.test(w) || BOUNDARY_WORDS.has(w)) break;
+    before.push(w);
+  }
+  if (before.length > 0 && POSSESSIVES.has(before[0])) return true;
+  if (before.some((w) => OBJECT_CUES.has(w))) return false;
+  if (before.length > 0 && BODY_VOCABULARY.has(before[0])) return true;
+  const personBefore = [...mentions].reverse().find((m) => m.kind === "noun" || m.kind === "boundary");
+  return before.includes("with") && personBefore?.kind === "noun" && personBefore.entry?.role === "actor";
+}
+
 const PRONOUNS: ReadonlySet<string> = new Set(["she", "he", "they", "it", "them", "him", "her"]);
 const FILLER_ADJECTIVES: ReadonlySet<string> = new Set(["old", "young", "happy", "sad", "angry", "cute", "funny", "friendly", "wooden", "tall", "short", "lonely", "brave", "clever", "fast", "slow", "lazy", "tiny", "fluffy", "shiny", "pretty", "beautiful", "ugly", "scary", "strange", "magic", "magical", "lost", "new", "two-legged"]);
 const DETERMINERS: ReadonlySet<string> = new Set(["a", "an", "the", "some", "this", "that", "these", "those", "his", "her", "their", "its", "my", "our", "another", "each", "every", "all", "of"]);
@@ -150,7 +178,7 @@ const NOT_NAMES: ReadonlySet<string> = new Set([
 function isKnownWord(word: string): boolean {
   return (
     NOUN_INDEX.map.has(word) || VERB_INDEX.has(word) || Object.prototype.hasOwnProperty.call(COLOURS, word) || Object.prototype.hasOwnProperty.call(SIZE_WORDS, word) ||
-    Object.prototype.hasOwnProperty.call(NUMBER_WORDS, word) || IGNORED_WORDS.has(word) || BOUNDARY_WORDS.has(word) || PRONOUNS.has(word) || FILLER_ADJECTIVES.has(word) || NOT_NAMES.has(word)
+    Object.prototype.hasOwnProperty.call(NUMBER_WORDS, word) || IGNORED_WORDS.has(word) || BOUNDARY_WORDS.has(word) || PRONOUNS.has(word) || FILLER_ADJECTIVES.has(word) || NOT_NAMES.has(word) || BODY_VOCABULARY.has(word)
   );
 }
 
@@ -236,17 +264,28 @@ function appearanceFromTokens(tokens: readonly Token[], start: number, end: numb
   else if (/\bbaldheaded\b|\bbald\b/.test(after)) appearance.hair = "bald";
 
   const colourPattern = Object.keys(COLOURS).sort((a, b) => b.length - a.length).map(escape).join("|");
-  const garment = "(?:shirt|t[ -]?shirt|top|jacket|coat|dress|uniform|sweater|hoodie|jeans|trousers|pants|shorts)";
+  const garment = "(?:shirt|t[ -]?shirt|top|jacket|coat|dress|gown|robe|frock|uniform|sweater|hoodie|jeans|trousers|pants|shorts|skirt|vest|tee)";
   const clothingPattern = new RegExp("\\b(?:wearing|wears|dressed\\s+in|with|in)?\\s+(?:a|an|the)?\\s*(" + colourPattern + ")\\s+(" + garment + ")\\b", "g");
   for (const clothing of after.matchAll(clothingPattern)) {
     const colour = COLOURS[clothing[1] as string];
     const garmentName = clothing[2] as string;
-    if (/jeans|trousers|pants|shorts/.test(garmentName)) appearance.pants = colour;
+    if (/jeans|trousers|pants|shorts|skirt/.test(garmentName)) appearance.pants = colour;
     else {
       appearance.shirt = colour;
-      if (garmentName === "dress" || garmentName === "uniform") appearance.pants = colour;
+      if (/^(dress|gown|robe|frock|uniform)$/.test(garmentName)) appearance.pants = colour;
     }
   }
+  // body, age and clothes: "a girl in a gown", "a boy with a big chest and long legs", "an old bearded man", "a 2 m tall man"
+  const body = bodyWordsFrom(traitTokens.join(" "));
+  if (body.age) appearance.age = body.age;
+  if (body.build) appearance.build = body.build;
+  if (body.shape) appearance.shape = body.shape;
+  if (body.top) appearance.top = body.top;
+  if (body.bottom) appearance.bottom = body.bottom;
+  if (body.footwear) appearance.footwear = body.footwear;
+  if (body.beard) appearance.beard = true;
+  if (body.tune) appearance.tune = body.tune;
+  if (body.height !== undefined) appearance.height = body.height;
   return Object.keys(appearance).length > 0 ? appearance : undefined;
 }
 
@@ -582,6 +621,23 @@ export function parseBrief(prompt: string): Brief {
         matched = { ...hit, len: phrase.length };
         break;
       }
+    }
+    // "a giant man" / "a giant boy": giant is a size here, the noun is the person after it
+    if (matched && matched.entry.id === "giant") {
+      for (let look = i + matched.len; look < Math.min(tokens.length, i + matched.len + 3); look++) {
+        const next = (PHRASE_TOKENS.get(tokens[look].text) ?? []).some((phrase) => {
+          if (!phrase.every((word, offset) => tokens[look + offset]?.text === word)) return false;
+          const hit = NOUN_INDEX.map.get(phrase.join(" "));
+          return (hit?.entry.role === "actor" || hit?.entry.role === "standin") && hit.entry.id !== "giant";
+        });
+        if (next) { matched = null; break; }
+        if (!DETERMINERS.has(tokens[look].text) && !FILLER_ADJECTIVES.has(tokens[look].text) && !Object.prototype.hasOwnProperty.call(COLOURS, tokens[look].text) && !Object.prototype.hasOwnProperty.call(SIZE_WORDS, tokens[look].text)) break;
+      }
+    }
+    // "a man with a big chest", "his head": a part of a person's body, not a treasure chest or a statue's head
+    if (matched && matched.entry.type === "asset" && matched.len === 1 && BODY_PART_NOUNS.has(t.text) && isBodyPartMention(tokens, i, mentions)) {
+      i++;
+      continue;
     }
     if (matched) {
       // In "a tower of five wooden crates", tower describes the group of crates. Keep "tower" as an

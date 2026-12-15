@@ -15,7 +15,7 @@ test("every noun is a type the renderer knows, with a usable size, colour and id
     if (n.colour) assert.match(n.colour, /^#[0-9a-f]{6}$/, n.id);
     if (n.size) assert.ok(n.size.every((v) => v > 0 && v < 100), n.id);
     if (n.role === "standin") assert.ok(n.note && n.note.includes(`"${n.id}"`), `${n.id} needs a stand-in note that names it`);
-    if (n.role === "actor") assert.ok((n.height ?? 0) > 0.5 && (n.height ?? 0) < 3, n.id);
+    if (n.role === "actor") assert.ok((n.height ?? 0) > 0.5 && (n.height ?? 0) <= 40, n.id); // "a giant" is a person of 5.5 m; 40 m is the tallest a body can be set to
   }
 });
 

@@ -98,7 +98,27 @@ test("the Director selects catalogue GLBs for people, animals, plants and catalo
   assert.ok(byId("sheep")?.asset?.includes("sheep"));
   assert.ok(byId("pig")?.asset?.includes("pig"));
   assert.ok(byId("catalog_chair")?.asset?.includes("chair"));
-  assert.ok(scene.objects.some((object: any) => object.type === "tree" && String(object.asset ?? "").startsWith("library/")));
+  assert.ok(
+    scene.objects.some((object: any) => object.type === "scatter" && object.params?.kit === "oak"),
+    "the park is planted with real tree models from the asset library (scatter groups), not drawn shapes",
+  );
+});
+
+test("snow or winter puts the person on snow, unless a place says otherwise", () => {
+  const ground = (prompt: string) => make(prompt).scene.objects.find((o: any) => o.id === "ground") as any;
+  assert.equal(ground("a girl in the snow").params?.surface, "snow");
+  assert.equal(ground("a girl in winter").params?.surface, "snow");
+  assert.equal(ground("it was snowing in a park").params?.surface, "grass", "a park is a park, with snow falling on it");
+  assert.equal(ground("a boy on a beach while it snows").params?.surface, "sand");
+});
+
+test("a chest on a person's body is not a treasure chest, but a chest in the scene still is", () => {
+  const chestAssets = (prompt: string) => make(prompt).scene.objects.filter((o: any) => String(o.asset ?? "").includes("_chest"));
+  assert.equal(chestAssets("a muscular man with a big chest").length, 0, "a big chest describes the man's body");
+  assert.equal(chestAssets("a woman with her hands on her chest").length, 0);
+  assert.equal(chestAssets("a boy standing next to a wooden chest").length, 1);
+  assert.equal(chestAssets("a pirate opening a treasure chest").length, 1);
+  assert.equal(chestAssets("chest").length, 1);
 });
 
 test("things that fall get physics and something solid to land on; towers are stacked, not overlapping", () => {
@@ -125,8 +145,10 @@ test("water gets a hidden floor under it and floating things start above the sur
 
 test("a place dresses the scene, but never replaces what the person asked for", () => {
   const park = make("a girl walks in a park");
-  assert.ok(idsOf(park.scene).filter((id) => /^tree\d$/.test(id)).length >= 3);
-  assert.ok(park.notes.some((n) => n.includes("park")));
+  const groups = idsOf(park.scene).filter((id) => id.startsWith("scenery-"));
+  assert.ok(groups.length >= 3, "a park is dressed with several groups of library models");
+  assert.ok(groups.includes("scenery-oak") && groups.includes("scenery-grass"));
+  assert.ok(park.notes.some((n) => n.includes("scenery models from the asset library")));
   const mine = make("two trees and a girl in a park");
   assert.equal(idsOf(mine.scene).filter((id) => /^tree\d*$/.test(id)).length, 2, "the two asked-for trees are not topped up");
 });
@@ -193,7 +215,7 @@ test("too many things are cut to the limit with a note, and ids stay unique", ()
 test("an unknown noun in a Brief is skipped, not a crash", () => {
   const brief: Brief = { ...emptyBrief(), subjects: [{ noun: "spaceship", count: 2 }, { noun: "girl", count: 1 }] };
   const { scene } = composeScene(brief);
-  assert.deepEqual(idsOf(scene).filter((id) => id !== "ground"), ["girl"]);
+  assert.deepEqual(idsOf(scene).filter((id) => id !== "ground" && !id.startsWith("scenery-")), ["girl"]);
 });
 
 test("every artistic look composes in every dimension and video format", () => {

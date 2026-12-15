@@ -14,6 +14,10 @@ import type { Behaviour, CameraName, FormatName, GroundName, WeatherName } from 
 import { parseFormula } from "./generator-expr.ts";
 import type { SceneIssue } from "./types.ts";
 import { isPhononVoiceName } from "./voice-phonon.ts";
+import { AGE_NAMES, BOTTOM_NAMES, BUILD_NAMES, FOOTWEAR_NAMES, SHAPE_NAMES, TOP_NAMES } from "./body-look.ts";
+import type { AgeName, BottomName, BuildName, FootwearName, ShapeName, TopName } from "./body-look.ts";
+import { TUNE_KEYS, TUNE_MAX, TUNE_MIN } from "./body-tune.ts";
+import type { TuneKey } from "./body-tune.ts";
 
 export interface BriefSubject {
   /** The noun's id in the lexicon ("girl", "tree", "dog"). */
@@ -22,7 +26,7 @@ export interface BriefSubject {
   count: number;
   /** A #rrggbb colour when the person named one. */
   colour?: string;
-  /** Size multiplier (0.3 to 4) when the person said small or big. */
+  /** Size multiplier (0.3 to 12) when the person said small, big or giant. */
   scale?: number;
   behaviour?: Behaviour;
   /** The noun of another subject this one acts on (chase WHO). */
@@ -40,6 +44,18 @@ export interface FigureAppearance {
   hairColor?: string;
   shirt?: string;
   pants?: string;
+  /** Body, age and clothes of a rigged person (body-look.ts, body-tune.ts). */
+  age?: AgeName;
+  build?: BuildName;
+  shape?: ShapeName;
+  top?: TopName;
+  bottom?: BottomName;
+  footwear?: FootwearName;
+  beard?: boolean;
+  /** Multipliers on single parts of the body, 1 = unchanged. */
+  tune?: Partial<Record<TuneKey, number>>;
+  /** An absolute height in metres. */
+  height?: number;
 }
 
 /** Named human skin tones are separate from generic object colours. */
@@ -208,7 +224,7 @@ export function checkBrief(input: unknown): { brief: Brief; issues: SceneIssue[]
       else if (Object.prototype.hasOwnProperty.call(COLOURS, c.toLowerCase())) subject.colour = COLOURS[c.toLowerCase()];
       else warn(`${path}.colour`, "brief-colour", `"${c}" is not a colour the Director knows.`, "Use a colour name such as red or blue, or #rrggbb.");
     }
-    if (finite(raw.scale)) subject.scale = clamp(raw.scale, 0.3, 4);
+    if (finite(raw.scale)) subject.scale = clamp(raw.scale, 0.3, 12);
     if (typeof raw.behaviour === "string") {
       if (BEHAVIOURS.has(raw.behaviour)) subject.behaviour = raw.behaviour as Behaviour;
       else warn(`${path}.behaviour`, "brief-behaviour", `"${raw.behaviour}" is not something a subject can do.`, `Use one of: ${[...BEHAVIOURS].join(", ")}.`);
@@ -241,6 +257,40 @@ export function checkBrief(input: unknown): { brief: Brief; issues: SceneIssue[]
       if (hair !== undefined) {
         if (oneOf(hair, ["short", "long", "afro", "bun", "cap", "bald"] as const)) appearance.hair = hair;
         else warn(`${path}.appearance.hair`, "brief-appearance-hair", `"${String(hair)}" is not a supported hair style.`, "Use short, long, afro, bun, cap or bald.");
+      }
+      // body, age and clothes of a rigged person: each is checked against its list or range, and a wrong one is dropped with a warning
+      const named = <T extends string>(key: string, list: readonly T[]): T | undefined => {
+        const value = rawAppearance[key];
+        if (value === undefined) return undefined;
+        if (typeof value === "string" && (list as readonly string[]).includes(value)) return value as T;
+        warn(`${path}.appearance.${key}`, "brief-appearance-" + key, `"${String(value)}" is not a supported ${key}.`, `Use one of: ${list.join(", ")}.`);
+        return undefined;
+      };
+      const age: AgeName | undefined = named("age", AGE_NAMES);
+      const build: BuildName | undefined = named("build", BUILD_NAMES);
+      const shape: ShapeName | undefined = named("shape", SHAPE_NAMES);
+      const top: TopName | undefined = named("top", TOP_NAMES);
+      const bottom: BottomName | undefined = named("bottom", BOTTOM_NAMES);
+      const footwear: FootwearName | undefined = named("footwear", FOOTWEAR_NAMES);
+      if (age) appearance.age = age;
+      if (build) appearance.build = build;
+      if (shape) appearance.shape = shape;
+      if (top) appearance.top = top;
+      if (bottom) appearance.bottom = bottom;
+      if (footwear) appearance.footwear = footwear;
+      if (typeof rawAppearance.beard === "boolean") appearance.beard = rawAppearance.beard;
+      if (finite(rawAppearance.height)) appearance.height = clamp(rawAppearance.height, 0.3, 40);
+      if (isRecord(rawAppearance.tune)) {
+        const tune: Partial<Record<TuneKey, number>> = {};
+        for (const key of Object.keys(rawAppearance.tune)) {
+          const value = rawAppearance.tune[key];
+          if (!(TUNE_KEYS as readonly string[]).includes(key) || !finite(value)) {
+            warn(`${path}.appearance.tune.${key}`, "brief-appearance-tune", `"${key}" is not a body adjustment the Director knows.`, `Use numbers for: ${TUNE_KEYS.join(", ")}.`);
+            continue;
+          }
+          tune[key as TuneKey] = clamp(value, TUNE_MIN, TUNE_MAX);
+        }
+        if (Object.keys(tune).length > 0) appearance.tune = tune;
       }
       if (Object.keys(appearance).length > 0) subject.appearance = appearance;
     } else if (raw.appearance !== undefined) {

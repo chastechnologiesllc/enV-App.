@@ -17,7 +17,7 @@ import { captionGroups, toSrt } from "@/lib/scene-studio/captions";
 import { directScene } from "@/lib/scene-studio/director";
 import { withSimReference } from "@/lib/scene-studio/physics-session";
 import { openProject, saveProject } from "@/lib/scene-studio/project";
-import { buildAiInstructions, buildFixRequest } from "@/lib/scene-studio/prompt";
+import { buildAiInstructions, buildCompactAiInstructions, buildFixRequest } from "@/lib/scene-studio/prompt";
 import { analyseScene, downloadName, EXAMPLE_SCENES, extraNotes, fileSizeLabel, issueSummary, timeLabel } from "@/lib/scene-studio/studio-session";
 import type { SceneAnalysis } from "@/lib/scene-studio/studio-session";
 import { isJsonDocumentText, isSceneJsonText, looksLikeJsonText, normalizeSceneJsonText } from "@/lib/scene-studio/validate";
@@ -598,6 +598,12 @@ export function SceneStudioEngine() {
     const body = buildAiInstructions({ manifest, uploads: [...files.keys()], assetQuery: text });
     saveBytes(new TextEncoder().encode(body), "scene-studio-ai-instructions.txt", "text/plain;charset=utf-8");
     flash("ok", "AI instructions downloaded as a TXT file.");
+  };
+
+  const downloadShortAiInstructions = () => {
+    const body = buildCompactAiInstructions({ uploads: [...files.keys()], assetQuery: text });
+    saveBytes(new TextEncoder().encode(body), "scene-studio-short-ai-instructions.txt", "text/plain;charset=utf-8");
+    flash("ok", "Short AI instructions (for small or free models) downloaded as a TXT file.");
   };
 
   const copy = async () => {
@@ -1200,9 +1206,11 @@ export function SceneStudioEngine() {
                         <Button size="sm" variant="outline" className="h-10" onClick={() => chooseExample("2d")}>2D</Button>
                         <Button size="sm" variant="outline" className="h-10" onClick={() => chooseExample("pencil")}>Pencil</Button>
                         <Button size="sm" variant="outline" className="h-10" onClick={() => chooseExample("lesson")}>Maths</Button>
+                        <Button size="sm" variant="outline" className="h-10" onClick={() => chooseExample("svg")}>SVG + depth</Button>
                       </div>
                       <div className="space-y-1 border-t border-border pt-3">
                         <Button size="sm" variant="ghost" className="h-10 w-full justify-start" onClick={downloadAiInstructions}><Download /> Download AI instructions (.txt)</Button>
+                        <Button size="sm" variant="ghost" className="h-10 w-full justify-start" onClick={downloadShortAiInstructions}><Download /> Short AI instructions for small models (.txt)</Button>
                         <Button size="sm" variant="ghost" className="h-10 w-full justify-start" disabled={!analysis || shown.issues.length === 0} onClick={() => void copy()}><Copy /> {copied === "fix" ? "Copied" : "Copy fix"}</Button>
                         <Button size="sm" variant="ghost" className="h-10 w-full justify-start text-danger" disabled={text === ""} onClick={() => { setText(""); setAnalysisText(""); setMade(null); setMessage(null); setAttachmentMenuOpen(false); }}><Trash2 /> Clear</Button>
                       </div>

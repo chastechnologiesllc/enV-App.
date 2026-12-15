@@ -10,6 +10,7 @@
  *  - text: centred lines of `fontSize` px. With `size[0]` above 0 the text wraps to that width; otherwise only
  *    explicit line breaks apply. The box is the measured text. `strokeWidth` is the visible outline width.
  *  - image: drawn to fit inside the box without stretching (centred).
+ *  - svg: the layer's SVG drawing, fitted inside the box without stretching (centred) and cut off at its own viewBox.
  *  - Fonts are family groups, not exact files, so letter shapes differ a little between devices:
  *    sans, serif, display (heavy, for headlines) and mono.
  */
@@ -17,12 +18,17 @@ import { captionAt } from "./captions.ts";
 import type { CaptionDraw, CaptionGroup, CaptionOptions } from "./captions.ts";
 import { wrapWords } from "./captions.ts";
 import type { LayerState } from "./frame-state.ts";
+import { drawSvg } from "./svg-draw.ts";
+import type { SvgCtx } from "./svg-draw.ts";
+import { parseSvgCached } from "./svg-subset.ts";
 import type { CaptionSettings, Scene } from "./types.ts";
 
+type SvgCtxMembers = keyof SvgCtx;
 type Ctx2DMembers =
   | "save" | "restore" | "translate" | "rotate" | "scale"
   | "fillStyle" | "strokeStyle" | "lineWidth" | "globalAlpha" | "font" | "textAlign" | "textBaseline" | "lineJoin" | "miterLimit"
-  | "fillRect" | "strokeRect" | "beginPath" | "ellipse" | "fill" | "stroke" | "fillText" | "strokeText" | "drawImage" | "measureText";
+  | "fillRect" | "strokeRect" | "beginPath" | "ellipse" | "fill" | "stroke" | "fillText" | "strokeText" | "drawImage" | "measureText"
+  | SvgCtxMembers;
 /** The part of CanvasRenderingContext2D this file uses. */
 export type Ctx2D = Pick<CanvasRenderingContext2D, Ctx2DMembers>;
 
@@ -42,6 +48,12 @@ const FONT_STACKS: Record<string, { family: string; weight: string }> = {
 export const cssFont = (font: string, sizePx: number): string => {
   const f = FONT_STACKS[font] ?? FONT_STACKS.sans;
   return `${f.weight} ${sizePx}px ${f.family}`;
+};
+
+/** Font for text inside an SVG: the family group and weight the drawing asks for. */
+const svgFont = (family: string, sizePx: number, bold: boolean): string => {
+  const f = FONT_STACKS[family] ?? FONT_STACKS.sans;
+  return `${bold ? "700" : family === "sans" || family === "serif" ? "400" : f.weight} ${sizePx}px ${f.family}`;
 };
 
 const CAPTION_FONT = (sizePx: number) => `800 ${sizePx}px ${FONT_STACKS.sans.family}`;
@@ -142,6 +154,14 @@ function drawLayer(ctx: Ctx2D, layer: LayerState, frame: { width: number; height
       ctx.strokeStyle = layer.strokeColor;
       ctx.lineWidth = layer.strokeWidth;
       ctx.stroke();
+    }
+  } else if (layer.type === "svg") {
+    const doc = layer.svg ? parseSvgCached(layer.svg).doc : undefined;
+    if (doc) drawSvg(ctx, doc, { left, top, width: w, height: h }, svgFont);
+    else {
+      ctx.fillStyle = "#5b6472";
+      ctx.globalAlpha *= 0.5;
+      ctx.fillRect(left, top, w, h);
     }
   } else if (layer.type === "image") {
     const image = layer.asset ? assets.images.get(layer.asset) : undefined;

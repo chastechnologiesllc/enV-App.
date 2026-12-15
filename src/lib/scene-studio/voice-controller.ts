@@ -7,6 +7,7 @@
  * speech API.
  */
 import { LocalVoiceEngine } from "./voice-engine.ts";
+import { hasWasmSimd } from "./voice-capability.ts";
 import type { SpeechBackend, VoiceProfile } from "./voice-engine.ts";
 import { PHONON_PROFILE } from "./voice-phonon.ts";
 import type { SpeakRequest, SpokenAudio, VoiceEngine } from "./voice.ts";
@@ -105,6 +106,8 @@ export interface VoiceEnvironment {
   hasWorker?: boolean;
   hasWebAssembly?: boolean;
   hasWebGpu?: boolean;
+  /** WebAssembly SIMD, which the model needs. Left out when it cannot be tested, which never blocks. */
+  hasSimd?: boolean;
 }
 
 export type VoiceSupport = { ok: true; path: "webgpu" | "wasm" } | { ok: false; reason: string };
@@ -117,6 +120,7 @@ export function voiceSupport(env: VoiceEnvironment): VoiceSupport {
   if (!env.secureContext) return { ok: false, reason: "The voice needs a secure page (https, or localhost while testing)." };
   if (!env.hasWorker) return { ok: false, reason: "This browser cannot run background workers, which the voice needs." };
   if (!env.hasWebAssembly) return { ok: false, reason: "This browser cannot run WebAssembly, which the voice needs." };
+  if (env.hasSimd === false) return { ok: false, reason: "This browser cannot run the voice: it lacks WebAssembly SIMD. Update the browser (Chrome 91 or newer, Safari 16.4 or newer, Firefox 89 or newer) or use a newer phone." };
   // Phonon runs on its quantized WASM (processor) build everywhere: some phones expose a WebGPU
   // adapter that then stalls, and the processor build is the one that loads on every browser.
   return { ok: true, path: "wasm" };
@@ -130,6 +134,7 @@ export function detectVoiceEnvironment(g: Record<string, unknown> = globalThis a
     hasWorker: typeof g.Worker === "function",
     hasWebAssembly: typeof g.WebAssembly === "object" && g.WebAssembly !== null,
     hasWebGpu: !!nav && typeof nav === "object" && "gpu" in nav && nav.gpu != null,
+    hasSimd: hasWasmSimd(g),
   };
 }
 

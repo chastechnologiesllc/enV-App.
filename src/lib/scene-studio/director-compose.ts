@@ -15,6 +15,11 @@ import { FORMAT_SIZES, NOUNS, PLACES } from "./director-lexicon.ts";
 import type { Behaviour, GroundName, NounEntry } from "./director-lexicon.ts";
 import { parseFormula } from "./generator-expr.ts";
 import { hash01 } from "./particles.ts";
+import { AGE_HEIGHT, standingHeight } from "./body-look.ts";
+import { frameSubjects } from "./shot-framing.ts";
+import { planEnvironment, recipeFor } from "./scene-environment.ts";
+import { getKit, kitForNoun, pickKitModel } from "./scenery-assets.ts";
+import type { Framing } from "./shot-framing.ts";
 import { constrainSceneDimension } from "./spatial-compose.ts";
 
 export type Json = Record<string, unknown>;
@@ -31,6 +36,7 @@ const NOUN_BY_ID = new Map<string, NounEntry>(NOUNS.map((n) => [n.id, n]));
 /** "tree" → "trees", "bush" → "bushes". */
 const plural = (noun: string): string => (/(s|x|ch|sh)$/.test(noun) ? `${noun}es` : `${noun}s`);
 const r3 = (v: number): number => Math.round(v * 1000) / 1000;
+const r2 = (v: number): number => Math.round(v * 100) / 100;
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 const vec = (x: number, y: number, z: number): [number, number, number] => [r3(x), r3(y), r3(z)];
 
@@ -84,6 +90,15 @@ export function composeScene(brief: Brief, options: { seed?: number } = {}): Com
 
   const drawn = brief.generators.length > 0;
   const subjects = brief.subjects.filter((s) => NOUN_BY_ID.has(s.noun));
+  // A 3D scene in the realistic look gets a world round the stage (scene-environment.ts): a textured ground, hills, haze, clouds and
+  // scatters of real models from the asset library. Drawings, 2D looks and scenes that are all water do not.
+  const scenic = !ortho && !drawn && brief.look === "realistic" && brief.ground !== "none" && brief.ground !== "paper" && subjects.some((s) => NOUN_BY_ID.get(s.noun)?.role !== "water") ;
+  // "a girl in the snow" (snow or winter, and no place that says otherwise) stands on snow
+  const defaultGround: GroundName = brief.weather.includes("snow") && !ortho ? "snow" : "grass";
+  const placeRecipe = recipeFor(brief.place, brief.ground ?? defaultGround);
+  const recipe = scenic ? placeRecipe : "none";
+  /** Room kept in the object limit for the scenery scatters. */
+  const sceneryReserve = recipe === "none" ? 0 : 10;
 
   // ---- expand the subjects into objects ------------------------------------------------------------------------------------------------------
   const used = new Set<string>(["camera", "ground", "floor", "sea", "weather", "sheet"]);
@@ -95,7 +110,7 @@ export function composeScene(brief: Brief, options: { seed?: number } = {}): Com
   };
   const insts: Inst[] = [];
   const first = new Map<BriefSubject, string>();
-  let budget = MAX_OBJECTS - 12;
+  let budget = MAX_OBJECTS - 12 - sceneryReserve;
   for (const subject of subjects) {
     const entry = NOUN_BY_ID.get(subject.noun)!;
     const count = subject.name ? 1 : Math.min(subject.count, Math.max(0, budget));
@@ -170,14 +185,21 @@ export function composeScene(brief: Brief, options: { seed?: number } = {}): Com
   const animations: Json[] = [];
 
   // ground
+  let groundPlan: ReturnType<typeof planEnvironment> | undefined;
   const needsGround = !ortho || fallers.length > 0 || movers.length > 0 || brief.ground !== undefined;
-  const groundKind: GroundName = brief.ground ?? "grass";
+  const groundKind: GroundName = brief.ground ?? defaultGround;
   const shoreFront = waterInst !== undefined && brief.ground !== undefined && brief.ground !== "none" && brief.ground !== "water";
   if (waterInst && !shoreFront && !ortho) {
     // water everywhere: no ground except a hidden floor for the physics
   } else if (brief.ground !== "none" && (needsGround || (!ortho && !drawn))) {
     const colour = GROUND_COLOUR[groundKind];
-    if (ortho) {
+    if (scenic && recipe !== "none") {
+      // the ground's surface and hills come from the setting (scene-environment.ts); a strip of land beside the sea stays flat
+      const env = planEnvironment({ place: brief.place, ground: groundKind, sky: brief.sky, weather: brief.weather, stageRadius: 8, shoreFront, seed: seed % 999983, avoid: [] });
+      groundPlan = env;
+      if (shoreFront) objects.push({ id: "ground", type: "plane", color: env.colour ?? colour, size: [300, 14, 1], rotation: [-90, 0, 0], position: vec(0, 0, 5), params: { surface: env.surface, relief: 0, seed: seed % 999983 } });
+      else objects.push({ id: "ground", type: "plane", color: env.colour ?? colour, size: [600, 600, 1], rotation: [-90, 0, 0], params: { surface: env.surface, relief: env.relief, seed: seed % 999983 } });
+    } else if (ortho) {
       objects.push({ id: "ground", type: "box", color: colour, size: [halfW * 6, 0.4, 14], position: vec(0, -0.2, 0) });
     } else if (shoreFront) {
       objects.push({ id: "ground", type: "plane", color: colour, size: [120, 14, 1], rotation: [-90, 0, 0], position: vec(0, 0, 5) });
@@ -195,7 +217,9 @@ export function composeScene(brief: Brief, options: { seed?: number } = {}): Com
       if (byNoun(noun).length > 0) continue;
       const entry = NOUN_BY_ID.get(noun);
       if (!entry) continue;
-      for (let k = 0; k < count && insts.length + dressed.length < MAX_OBJECTS - 12; k++) {
+      // trees, bushes and rocks of a place are scatters of library models (scene-environment.ts), not a few drawn ones
+      if (recipe !== "none" && ["tree", "pine", "palm", "bush", "rock"].includes(noun)) continue;
+      for (let k = 0; k < count && insts.length + dressed.length < MAX_OBJECTS - 12 - sceneryReserve; k++) {
         const id = unique(`${noun}${k + 1}`);
         dressed.push({ id, subject: { noun, count }, entry, index: k, obj: { id, type: entry.type } });
       }
@@ -258,16 +282,31 @@ export function composeScene(brief: Brief, options: { seed?: number } = {}): Com
         const appearance = i.subject.appearance ?? {};
         const appearanceKeys = (["skin", "hair", "hairColor", "shirt", "pants"] as const)
           .filter((key) => appearance[key] !== undefined);
+        // The height: an absolute one ("2 m tall") wins; an age word sets the usual height of that age; otherwise the noun's own, times
+        // any size word (giant, tiny...). A girl or woman is a little shorter than a boy or man of the same age.
+        const female = e.id === "girl" || e.id === "woman";
+        // a gown or skirt with no colour named takes the person's colour, or the noun's own
+        const dressColour = appearance.shirt ?? appearance.pants ?? colour ?? e.colour ?? "#8b3a8f";
+        const baseHeight = appearance.height ?? (appearance.age ? AGE_HEIGHT[appearance.age] * (female ? 0.95 : 1) * (appearance.age === "adult" && e.height ? e.height / 1.75 : 1) : e.height ?? 1.75);
         o.params = {
-          height: r3(clamp((e.height ?? 1.75) * s, 0.5, 3)),
+          height: r3(clamp(appearance.height !== undefined ? baseHeight : baseHeight * s, 0.5, 40)),
           skin: appearance.skin ?? "#e0b48f",
           hair: appearance.hair ?? "short",
           hairColor: appearance.hairColor ?? "#2b2118",
-          shirt: appearance.shirt ?? colour ?? "#f4b942",
-          pants: appearance.pants ?? "#2f3b52",
+          shirt: appearance.shirt ?? (appearance.bottom === "gown" ? dressColour : colour ?? "#f4b942"),
+          pants: appearance.pants ?? (appearance.bottom === "gown" || appearance.bottom === "skirt" ? dressColour : "#2f3b52"),
           appearanceKeys,
+          ...(appearance.age ? { age: appearance.age } : {}),
+          ...(appearance.build ? { build: appearance.build } : {}),
+          ...(appearance.shape ? { shape: appearance.shape } : {}),
+          ...(appearance.top ? { top: appearance.top } : {}),
+          ...(appearance.bottom ? { bottom: appearance.bottom } : {}),
+          ...(appearance.footwear ? { footwear: appearance.footwear } : {}),
+          ...(appearance.beard ? { beard: true } : {}),
+          ...appearance.tune,
         };
-        if (colour) o.color = colour;
+        // a person's colour is the shirt: when a shirt colour was named, that is the colour (it used to lose to the noun's default)
+        if (colour || appearance.shirt) o.color = appearance.shirt ?? colour;
         o.clip = "Idle";
       }
     } else if (e.type === "tree") {
@@ -298,6 +337,21 @@ export function composeScene(brief: Brief, options: { seed?: number } = {}): Com
     } else {
       if (e.params) o.params = { ...e.params };
       if (colour) o.color = colour;
+    }
+    // trees, bushes and rocks are models from the asset library's scenery kits (scenery-assets.ts), a different one for each copy, at the
+    // size such a thing really is; only a colour the person named is kept (the model has its own colours)
+    const kitName = !ortho && (e.type === "tree" || e.type === "bush" || e.type === "rock") ? kitForNoun(e.id, typeof e.params?.variant === "string" ? e.params.variant : undefined, placeRecipe) : undefined;
+    const picked = kitName ? pickKitModel(getKit(kitName), i.index, hash01(seed, i.index * 31 + e.id.length, 11)) : undefined;
+    if (picked) {
+      const modelHeight = r3(clamp(picked.height * s, 0.2, 30));
+      o.asset = picked.model.id;
+      if (e.type === "tree") o.params = { ...(o.params as Json | undefined), height: r3(Math.max(1, modelHeight)) };
+      else {
+        const width = r3(modelHeight * (e.type === "bush" ? 1.4 : 1.2));
+        o.size = [width, modelHeight, width];
+      }
+      if (i.subject.colour) o.color = i.subject.colour;
+      else delete o.color;
     }
     return o;
   };
@@ -455,7 +509,8 @@ export function composeScene(brief: Brief, options: { seed?: number } = {}): Com
       if (noun === "bush" || noun === "rock") s.obj.position = vec(x, 0, -depth);
     });
   }
-  for (const s of scenery) if (s.entry.type === "rock" && s.obj.size) s.obj.position = vec((s.obj.position as number[])[0], 0.55 * scaleOf(s), (s.obj.position as number[])[2]);
+  // a drawn rock is centred on its own middle; a model stands on its own feet
+  for (const s of scenery) if (s.entry.type === "rock" && s.obj.size) s.obj.position = vec((s.obj.position as number[])[0], s.obj.asset ? 0 : 0.55 * scaleOf(s), (s.obj.position as number[])[2]);
 
   // water
   if (waterInst) {
@@ -467,6 +522,28 @@ export function composeScene(brief: Brief, options: { seed?: number } = {}): Com
       o.size = [60, 1, 60];
       o.position = vec(0, 0, 0);
     }
+  }
+
+  // the world round the stage: scatters of library models that keep clear of the people and the things already standing
+  let envFog: { color: string; density: number } | undefined;
+  if (groundPlan !== undefined && recipe !== "none") {
+    const standing = [...insts, ...dressed].filter((i) => i.entry.role !== "water" && i.obj.generator === undefined);
+    const actors = standing.filter((i) => !isScenery(i));
+    const reach = Math.max(0, ...actors.map((i) => Math.abs((i.obj.position as number[] | undefined)?.[0] ?? 0)));
+    const stageRadius = hasMovers ? halfW * 1.7 + 1.5 : Math.max(7, reach + 4);
+    const avoid: number[] = [];
+    for (const i of standing) {
+      const at = i.obj.position as number[] | undefined;
+      if (!at || (i.entry.type === "road")) continue;
+      const size = i.obj.size as number[] | undefined;
+      const r = i.entry.type === "house" ? Math.max(size?.[0] ?? 6, size?.[2] ?? 6) / 2 + 1.5 : i.entry.type === "character" ? 1.6 : 1.4;
+      avoid.push(r2(at[0]), r2(at[2]), r2(r));
+    }
+    const env = planEnvironment({ place: brief.place, ground: groundKind, sky: brief.sky, weather: brief.weather, stageRadius, shoreFront, seed: seed % 999983, avoid });
+    const groundAt = objects.findIndex((o) => o.id === "ground");
+    objects.splice(groundAt + 1, 0, ...env.scatters);
+    envFog = env.fog;
+    if (env.note) notes.push(env.note);
   }
 
   // weather and fire
@@ -524,17 +601,36 @@ export function composeScene(brief: Brief, options: { seed?: number } = {}): Com
   // ---- camera ----------------------------------------------------------------------------------------------------------------------------------------------
   const main = movers.find((m) => m.entry.role === "actor") ?? insts.find((i) => i.entry.role === "actor") ?? movers[0] ?? insts[0];
   const mainPos = (main?.obj.position as number[] | undefined) ?? [0, 0, 0];
+  /** How the camera frames people who stand about; undefined for scenes that move, fall or draw (they keep the wide stage). */
+  function heroFraming(): Framing | undefined {
+    if (ortho || lessonOnly || drawn || movers.length > 0 || fallers.length > 0) return undefined;
+    const standing = others.filter((i) => i.entry.role !== "water" && i.obj.generator === undefined);
+    if (standing.length === 0) return undefined;
+    const heightOf = (i: Inst): number => {
+      const p = i.obj.params as Json | undefined;
+      if (i.entry.type === "character") return standingHeight(p ?? {});
+      if (i.entry.type === "asset") return Number(p?.fitHeight ?? 1.5);
+      return (i.obj.size as number[] | undefined)?.[1] ?? 1;
+    };
+    const xs = standing.map((i) => (i.obj.position as number[] | undefined)?.[0] ?? 0);
+    return frameSubjects({ height: Math.max(...standing.map(heightOf)), width: Math.max(...xs) - Math.min(...xs) + 1, fov, aspect });
+  }
   if (lessonOnly) {
     Object.assign(camera, { type: "orthographic", position: [0, 0, 10], lookAt: [0, 0, 0], fov: 40 });
   } else if (ortho) {
     Object.assign(camera, { type: "orthographic", position: [0, 2.4, cameraDistance], lookAt: [0, 2.4, 0], fov });
   } else {
-    const d = cameraDistance * (brief.camera === "wide" ? 1.35 : 1);
-    const base = { type: "perspective", position: vec(0, 1.7, d), lookAt: vec(0, 1.0, 0), fov };
+    // People standing about (nothing crosses the screen, nothing falls): stand the camera back only as far as they need, so a boy
+    // is most of the picture and not a speck in it. Scenes with movement or drawings keep the wide stage.
+    const hero = heroFraming();
+    const d = hero ? hero.distance * (brief.camera === "wide" ? 2.4 : 1) : cameraDistance * (brief.camera === "wide" ? 1.35 : 1);
+    const eyeY = hero?.eye ?? 1.7;
+    const lookY = hero?.lookAt ?? 1.0;
+    const base = { type: "perspective", position: vec(0, eyeY, d), lookAt: vec(0, lookY, 0), fov };
     Object.assign(camera, base);
     if (brief.camera === "aerial") Object.assign(camera, { position: vec(0, d * 0.9, d * 0.35), lookAt: vec(0, 0, 0) });
-    else if (brief.camera === "closeUp") Object.assign(camera, { position: vec(mainPos[0], 1.5, d * 0.38), lookAt: vec(mainPos[0], 1.1, 0) });
-    else if (brief.camera === "pushIn") animations.push({ target: "camera", property: "position", easing: "easeInOut", keyframes: [{ time: 0, value: vec(0, 1.7, d) }, { time: r3(duration), value: vec(0, 1.5, d * 0.55) }] });
+    else if (brief.camera === "closeUp") Object.assign(camera, hero ? { position: vec(mainPos[0], eyeY * 1.05, Math.max(1.3, d * 0.42)), lookAt: vec(mainPos[0], lookY * 1.3, 0) } : { position: vec(mainPos[0], 1.5, d * 0.38), lookAt: vec(mainPos[0], 1.1, 0) });
+    else if (brief.camera === "pushIn") animations.push({ target: "camera", property: "position", easing: "easeInOut", keyframes: [{ time: 0, value: vec(0, eyeY, d) }, { time: r3(duration), value: vec(0, hero ? eyeY * 0.95 : 1.5, d * 0.55) }] });
     else if (brief.camera === "track" && main) {
       const startX = mainPos[0];
       const track = animations.find((a) => a.target === main.id && a.property === "position");
@@ -595,7 +691,7 @@ export function composeScene(brief: Brief, options: { seed?: number } = {}): Com
     ...(brief.look !== "realistic" || brief.dimension ? { look: { preset: brief.look, ...(brief.dimension && LOOK_PRESET_DEFAULTS[brief.look].allowed.includes(brief.dimension) ? { dimension: brief.dimension } : {}) } } : {}),
     camera,
     ...(shots.length > 0 ? { shots } : {}),
-    environment: { preset: brief.sky, intensity: 1, skybox: !ortho && !lessonOnly, ...(brief.weather.includes("fog") ? { fog: { color: brief.sky === "night" ? "#202a3a" : "#c9ced6", density: 0.04 } } : {}) },
+    environment: { preset: brief.sky, intensity: 1, skybox: !ortho && !lessonOnly, ...(brief.weather.includes("fog") ? { fog: { color: brief.sky === "night" ? "#202a3a" : "#c9ced6", density: 0.04 } } : envFog ? { fog: envFog } : {}) },
     ...(brief.look === "realistic" && !lessonOnly ? { post: { bloom: 0.15, vignette: 0.2 } } : {}),
     objects,
     ...(overlay.layers.length > 0 ? { layers: overlay.layers } : {}),

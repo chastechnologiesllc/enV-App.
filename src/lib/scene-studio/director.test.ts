@@ -171,7 +171,7 @@ test("a model that follows the guide and writes a place gets that place dressed,
   assert.equal(r.source, "model");
   assert.equal(r.brief.place, "park");
   assert.equal(r.brief.ground, "grass");
-  assert.ok(r.scene!.objects.some((o) => o.type === "tree"), "a park has trees");
+  assert.ok(r.scene!.objects.some((o) => o.type === "scatter" && o.params?.kit === "oak"), "a park has trees (real tree models scattered across the ground)");
   const named = await directSceneWithModel("x", { name: "g2", proposeBrief: () => JSON.stringify({ place: "beach", ground: "grass", subjects: [{ noun: "boy", count: 1 }] }) });
   assert.equal(named.brief.place, "beach");
   assert.equal(named.brief.ground, "grass");

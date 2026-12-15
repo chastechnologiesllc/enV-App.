@@ -4,6 +4,11 @@ import { planPhysics } from "./physics-plan.ts";
 import { LSYSTEM_PRESET_NAMES } from "./generator-lsystem.ts";
 import { FIGURE_CLIPS, FIGURE_FACING, FIGURE_HAIR, FIGURE_MOUTHS, FIGURE_STYLES, FIGURE_VIEWS } from "./generator-figure.ts";
 import { PATTERNS } from "./generator-pattern.ts";
+import { SHAPE_NAMES } from "./body-look.ts";
+import { GROUND_SURFACES } from "./ground-surface.ts";
+import { KIT_DESCRIPTIONS, KIT_NAMES } from "./scenery-names.ts";
+import { TUNE_KEYS, TUNE_MAX, TUNE_MIN } from "./body-tune.ts";
+import type { TuneKey } from "./body-tune.ts";
 import { SOLID_SHAPES } from "./generator-solid.ts";
 import type { ParamList, ParamValue, Scene, SceneIssue } from "./types.ts";
 
@@ -42,6 +47,24 @@ const colour = (name: string, def: string, description: string): ParamSpec => ({
 const text = (name: string, maxLength: number, def: string, description: string): ParamSpec => ({ name, kind: "text", maxLength, default: def, description });
 const list = (name: string, item: "number" | "text", maxItems: number, def: ParamList, description: string): ParamSpec => ({ name, kind: "list", item, maxItems, default: def, description });
 
+/** What each adjustable part of a rigged person is called in the scene file and the prompt docs. Every one is a multiplier: 1 = as the build and age make it. */
+const TUNE_DESCRIPTIONS: Readonly<Record<TuneKey, string>> = {
+  legLength: "Length of the thighs and shins: 1.3 gives long legs, 0.8 short ones",
+  torsoLength: "Length of the trunk from hips to neck",
+  armLength: "Length of the upper arms and forearms",
+  neckLength: "Length of the neck",
+  headSize: "Size of the head on top of the age's own head size",
+  shoulderWidth: "How far apart the shoulders are",
+  chest: "Width and depth of the chest: 1.3 is a big chest, 0.8 a narrow one",
+  waist: "Width and depth of the waist",
+  hips: "Width and depth of the hips",
+  armGirth: "Thickness of the arms",
+  legGirth: "Thickness of the legs",
+  handSize: "Size of the hands",
+  footSize: "Size of the feet",
+};
+const tuneParams = (): ParamSpec[] => TUNE_KEYS.map((key) => n(key, TUNE_MIN, TUNE_MAX, 1, `Rigged person: ${TUNE_DESCRIPTIONS[key]}. A multiplier, 1 = unchanged; the skin, skeleton, poses and physics all follow it`));
+
 /** Procedural clips the built-in (code-built) character plays. Rigged GLB characters bring their own. */
 export const BUILT_IN_CLIPS = ["Idle", "Walk", "Run", "Wave", "Talk", "Swim", "Fall", "Sit"] as const;
 
@@ -60,7 +83,17 @@ export const BUILDERS: readonly BuilderSpec[] = [
   shape("cylinder", "A cylinder standing along Y. size is [diameter, height, diameter]."),
   shape("cone", "A cone pointing up. size is [diameter, height, diameter]."),
   shape("capsule", "A pill shape standing along Y."),
-  shape("plane", "A flat sheet that faces forward (+Z) like a wall. Rotate [-90, 0, 0] to lay it down as a floor that faces up. size is [width, height, 1]."),
+  {
+    type: "plane",
+    category: "shape",
+    description: "A flat sheet that faces forward (+Z) like a wall. Rotate [-90, 0, 0] to lay it down as a floor that faces up. size is [width, height, 1]. As a floor it can have a surface (grass, sand, snow, dirt, rock) and gentle hills.",
+    uses: ["size", "color", "material"],
+    params: [
+      choice("surface", GROUND_SURFACES, "flat", "What the floor looks like up close: flat (plain colour), grass, sand, snow, dirt or rock. The colour stays the colour; the surface adds the detail"),
+      n("relief", 0, 30, 0, "Height of gentle hills in metres, rising from 14 m out from the middle (the stage stays flat). 0 is a flat floor. Only for a floor laid with rotation [-90, 0, 0]"),
+      n("seed", 0, 999999, 1, "Which hills and which patches of colour (any number; the same number always gives the same ground)"),
+    ],
+  },
   { type: "torus", category: "shape", description: "A ring (donut shape).", uses: ["size", "color", "material"], params: [n("tube", 0.02, 1, 0.2, "Thickness of the ring as a fraction of its size")] },
   {
     type: "pipe",
@@ -68,6 +101,27 @@ export const BUILDERS: readonly BuilderSpec[] = [
     description: "A hollow tube you can look into (drain pipe, tunnel, sewer). Lies along the Z axis.",
     uses: ["color", "material"],
     params: [n("radius", 0.1, 20, 1, "Inner radius in metres"), n("length", 0.5, 200, 10, "Length in metres"), n("wall", 0.01, 2, 0.1, "Wall thickness in metres")],
+  },
+  {
+    type: "scatter",
+    category: "environment",
+    description: `Many copies of one kind of scenery from the asset library, spread naturally round the scene: trees, bushes, rocks, grass, cacti, clouds and village props. kit is one of: ${KIT_NAMES.map((k) => `${k} (${KIT_DESCRIPTIONS[k]})`).join("; ")}. Each is scaled to its real-world size (a pine is 9 to 16 m tall, a rock half a metre). The area from 0 to innerRadius metres out from position is kept clear for the stage.`,
+    uses: [],
+    params: [
+      choice("kit", KIT_NAMES, "oak", "Which kind of scenery"),
+      n("count", 1, 200, 20, "How many (fewer if the area is full, and fewer on a slow device)"),
+      n("innerRadius", 0, 500, 8, "Nothing closer than this many metres to the middle"),
+      n("outerRadius", 1, 600, 60, "Nothing farther than this many metres from the middle"),
+      n("arc", 10, 360, 360, "How much of a circle to fill, in degrees: 360 all round, 180 a half circle behind the stage"),
+      n("seed", 0, 999999, 1, "Which layout (any number; the same number always gives the same layout)"),
+      n("sizeScale", 0.2, 6, 1, "Makes every one bigger (2) or smaller (0.5) than its real-world size"),
+      n("nearBias", 0, 1, 0.2, "0 spreads them evenly, 1 crowds them toward the stage"),
+      n("relief", 0, 30, 0, "The hills' height of the floor they stand on (the floor's own relief value), so they stand on the ground"),
+      n("terrainSeed", 0, 999999, 1, "The floor's own seed value, so they stand on the ground"),
+      n("zMin", -1000, 1000, -1000, "Nothing farther back than this (z, in metres from position): keeps a layout to a strip of land"),
+      n("zMax", -1000, 1000, 1000, "Nothing farther forward than this (z, in metres from position)"),
+      list("avoid", "number", 90, [], "Spots to keep clear, three numbers each: x, z and radius in metres from position (the director lists the houses and props here)"),
+    ],
   },
   { type: "tree", category: "prop", description: "A tree built from simple shapes, or a library model when asset is set.", uses: ["asset", "color"], params: [choice("variant", ["oak", "pine", "palm"], "oak", "Tree kind"), n("height", 1, 30, 5, "Height in metres")] },
   { type: "bush", category: "prop", description: "A rounded bush.", uses: ["size", "color"], params: [] },
@@ -83,12 +137,21 @@ export const BUILDERS: readonly BuilderSpec[] = [
     description: "A person with an explicit, validated appearance recipe. Without a compatible asset it is built from controllable shapes and shared pose clips; with a rigged model, verified material slots can receive the requested colours.",
     uses: ["asset", "style", "color", "clip"],
     params: [
-      n("height", 0.5, 3, 1.75, "Height in metres"),
+      n("height", 0.5, 40, 1.75, "Height in metres (a giant is 4 or more)"),
       colour("skin", "#e0b48f", "Explicit skin colour when appearanceKeys includes skin"),
       choice("hair", FIGURE_HAIR, "short", "Hair silhouette for the built-in character"),
       colour("hairColor", "#2b2118", "Explicit hair colour when appearanceKeys includes hairColor"),
       colour("shirt", "#f4b942", "Explicit shirt colour when appearanceKeys includes shirt"),
       colour("pants", "#2f3b52", "Explicit trouser colour when appearanceKeys includes pants"),
+      choice("age", ["auto", "toddler", "child", "teen", "adult", "elder"], "auto", "Age: sets the head size, how slim the body is and the grey of an elder's hair. auto follows the height"),
+      choice("build", ["auto", "slim", "average", "strong"], "auto", "Body build of a rigged person. auto is slim for a child or teen and average for an adult"),
+      choice("top", ["auto", "tshirt", "longsleeve", "tank", "none"], "auto", "What a rigged person wears on the upper body (the colour is shirt). auto is a t-shirt"),
+      choice("bottom", ["auto", "trousers", "shorts", "skirt", "gown", "none"], "auto", "What a rigged person wears on the legs (the colour is pants): trousers, shorts, a knee-length skirt or a floor-length gown. auto is shorts for a boy and trousers otherwise"),
+      choice("shape", ["auto", ...SHAPE_NAMES], "auto", "A named body shape on top of age and build: athletic, bodybuilder, heavyset, stocky, lanky, hourglass, pear or bighead. The single adjustments below are multiplied on top of it"),
+      choice("footwear", ["auto", "shoes", "barefoot"], "auto", "Shoes or bare feet for a rigged person. auto is shoes"),
+      colour("shoes", "#2b2f36", "Shoe colour of a rigged person"),
+      flag("beard", false, "A beard on a rigged male person"),
+      ...tuneParams(),
       list("appearanceKeys", "text", 5, [], "Only these appearance traits were explicitly described by the user"),
     ],
     clips: BUILT_IN_CLIPS,

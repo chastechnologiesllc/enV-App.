@@ -119,6 +119,7 @@ export interface LayerState {
   strokeColor?: string;
   strokeWidth: number;
   asset?: string;
+  svg?: string;
 }
 
 export interface FrameState {
@@ -141,6 +142,18 @@ function indexTracks(tracks: readonly AnimationTrack[]): TrackIndex {
     byProperty.set(track.property, track); // a later track replaces an earlier one for the same property
   }
   return index;
+}
+
+/**
+ * How far a 2.5D layer slides, in pixels, when the camera has moved from its starting place.
+ * A metre of sideways camera movement slides the nearest layer (depth 0) by a tenth of the picture's height the other way;
+ * a layer at depth 1 is infinitely far and never moves. In between it is linear: depth 0.5 slides half as far.
+ * Moving the camera up slides layers down the picture. Moving it forward or back does nothing here (use scale for that).
+ */
+export const PARALLAX_PICTURE_FRACTION = 0.1;
+export function parallax(camera: Vec3, start: Vec3, depth: number, pictureHeight: number): Vec2 {
+  const k = (1 - Math.min(1, Math.max(0, depth))) * pictureHeight * PARALLAX_PICTURE_FRACTION;
+  return [-(camera[0] - start[0]) * k, (camera[1] - start[1]) * k];
 }
 
 const SHAKE_METRES = 0.05;
@@ -251,11 +264,17 @@ export function createFrameSampler(scene: Scene, options: FrameSamplerOptions = 
     for (const l of scene.layers) {
       const visible = asBool(get(l.id, "visible")) ?? l.visible;
       if (!layerOnScreen({ start: l.start, end: l.end, visible }, time)) continue;
+      let position = asVec2(get(l.id, "position")) ?? l.position;
+      if (l.depth !== undefined) {
+        // 2.5D parallax: a layer with a depth slides against the camera's movement, the nearer the more
+        const shift = parallax(camera.position, scene.camera.position, l.depth, scene.settings.height);
+        position = [position[0] + shift[0], position[1] + shift[1]];
+      }
       layers.push({
         id: l.id,
         type: l.type,
         plane: l.plane,
-        position: asVec2(get(l.id, "position")) ?? l.position,
+        position,
         size: l.size,
         anchor: l.anchor,
         scale: asVec2(get(l.id, "scale")) ?? l.scale,
@@ -268,6 +287,7 @@ export function createFrameSampler(scene: Scene, options: FrameSamplerOptions = 
         strokeColor: l.strokeColor,
         strokeWidth: l.strokeWidth,
         asset: l.asset,
+        svg: l.svg,
       });
     }
     return { frame, time, camera, objects, layers };

@@ -31,6 +31,8 @@ import {
   TONE_MAPPINGS,
   VISEMES,
 } from "./constants.ts";
+import { fitSvg, parseSvg } from "./svg-subset.ts";
+import type { SvgDoc } from "./svg-subset.ts";
 import type {
   AnimationTrack,
   AudioTrack,
@@ -612,7 +614,7 @@ function readObjects(ctx: Ctx, input: unknown): SceneObject[] {
   return out;
 }
 
-function readLayers(ctx: Ctx, input: unknown, duration: number): SceneLayer[] {
+function readLayers(ctx: Ctx, input: unknown, duration: number, frame: { width: number; height: number }): SceneLayer[] {
   if (input === undefined) return [];
   if (!Array.isArray(input)) {
     ctx.error("wrong-type", "$.layers", `"layers" must be a list but ${describe(input)} was given.`, `Write layers as [{ "id": "title", "type": "text", "text": "Hello" }].`);
@@ -629,7 +631,7 @@ function readLayers(ctx: Ctx, input: unknown, duration: number): SceneLayer[] {
       ctx.error("wrong-type", path, `Each layer must be an object but ${describe(item)} was given.`, `Write a layer as { "id": "title", "type": "text", "text": "Hello" }.`);
       return;
     }
-    checkKnown(ctx, item, path, ["id", "type", "plane", "position", "size", "anchor", "scale", "rotation", "opacity", "start", "end", "visible", "color", "text", "font", "fontSize", "strokeColor", "strokeWidth", "asset"]);
+    checkKnown(ctx, item, path, ["id", "type", "plane", "position", "size", "anchor", "scale", "rotation", "opacity", "start", "end", "visible", "color", "text", "font", "fontSize", "strokeColor", "strokeWidth", "asset", "svg", "depth"]);
     const id = str(ctx, item, "id", path, LIMITS.maxIdLength);
     if (id === undefined) {
       if (!has(item, "id")) ctx.error("missing-field", `${path}.id`, `This layer has no "id".`, `Give every layer a unique "id" such as "title".`);
@@ -644,12 +646,28 @@ function readLayers(ctx: Ctx, input: unknown, duration: number): SceneLayer[] {
     const start = num(ctx, item, "start", path, 0, 0, LIMITS.maxDurationSeconds);
     const end = num(ctx, item, "end", path, duration, 0, LIMITS.maxDurationSeconds);
     if (end <= start) ctx.error("bad-time-range", `${path}.end`, `Layer "${id}" ends at ${end}s, which is not after it starts at ${start}s.`, `Make "end" larger than "start".`);
+    // an `svg` layer's picture is read now, so a mistake in it is reported here and not as a blank layer later
+    const svgText = str(ctx, item, "svg", path, LIMITS.maxSvgLength);
+    let svgDoc: SvgDoc | undefined;
+    if (type === "svg") {
+      if (svgText === undefined) {
+        if (!has(item, "svg")) ctx.error("missing-field", `${path}.svg`, `SVG layer "${id}" has no "svg".`, `Set "svg" to the drawing as text, for example "<svg viewBox=\"0 0 100 100\"><circle cx=\"50\" cy=\"50\" r=\"40\" fill=\"#e4572e\"/></svg>".`);
+      } else {
+        const parsed = parseSvg(svgText);
+        for (const issue of parsed.issues) (issue.severity === "error" ? ctx.error : ctx.warn).call(ctx, issue.code, `${path}.svg`, `SVG layer "${id}": ${issue.message}`, issue.fix);
+        svgDoc = parsed.doc;
+      }
+    } else if (svgText !== undefined) {
+      ctx.warn("svg-ignored", `${path}.svg`, `Layer "${id}" has "svg" but its type is "${type}", so the drawing is ignored.`, `Set "type" to "svg", or remove "svg".`);
+    }
+    // an svg layer with no size fills the picture without stretching, centred; with a size it fits inside that box
+    const svgFit = svgDoc ? fitSvg(svgDoc, frame.width, frame.height) : undefined;
     const layer: SceneLayer = {
       id,
       type,
       plane: oneOf(ctx, item, "plane", path, LAYER_PLANES, "front"),
-      position: vec2(ctx, item, "position", path, [0, 0]),
-      size: vec2(ctx, item, "size", path, type === "text" ? [0, 0] : [100, 100]),
+      position: vec2(ctx, item, "position", path, type === "svg" ? [frame.width / 2, frame.height / 2] : [0, 0]),
+      size: vec2(ctx, item, "size", path, type === "text" ? [0, 0] : svgDoc && svgFit ? [svgDoc.width * svgFit.scale, svgDoc.height * svgFit.scale] : [100, 100]),
       anchor: vec2(ctx, item, "anchor", path, [0.5, 0.5]),
       scale: has(item, "scale") && item.scale !== undefined ? scale2Value(ctx, item.scale, `${path}.scale`, "scale") ?? [1, 1] : [1, 1],
       rotation: num(ctx, item, "rotation", path, 0, -36000, 36000),
@@ -670,6 +688,8 @@ function readLayers(ctx: Ctx, input: unknown, duration: number): SceneLayer[] {
     let asset = str(ctx, item, "asset", path, 200);
     if (asset !== undefined && !checkAssetRef(ctx, asset, `${path}.asset`)) asset = undefined;
     if (asset !== undefined) layer.asset = asset;
+    if (type === "svg" && svgText !== undefined) layer.svg = svgText;
+    if (has(item, "depth") && item.depth !== undefined) layer.depth = num(ctx, item, "depth", path, 0, 0, 1);
     if (type === "text" && (layer.text === undefined || layer.text.trim() === "")) ctx.error("missing-field", `${path}.text`, `Text layer "${id}" has no "text".`, `Add the words to show.`);
     if (type === "image" && layer.asset === undefined) ctx.error("missing-field", `${path}.asset`, `Image layer "${id}" has no "asset".`, `Set "asset" to a library image or an uploaded file name.`);
     out.push(layer);
@@ -1062,7 +1082,7 @@ export function validateScene(input: unknown, options: ValidateOptions = {}): Va
     const post = readPost(ctx, input.post);
     const objects = readObjects(ctx, input.objects);
     const shots = readShots(ctx, input.shots, settings.duration);
-    const layers = readLayers(ctx, input.layers, settings.duration);
+    const layers = readLayers(ctx, input.layers, settings.duration, settings);
     const audio = readAudio(ctx, input.audio, settings.duration);
     const animations = readAnimations(ctx, input.animations, settings.duration);
     const dialogue = readDialogue(ctx, input.dialogue, settings.duration);

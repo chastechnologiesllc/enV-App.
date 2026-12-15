@@ -12,9 +12,9 @@ import type { ObjectPlan } from "./object-plan.ts";
 import { checkUploads } from "./project.ts";
 import { checkAgainstRegistry } from "./registry.ts";
 import type { LibraryLookup } from "./registry.ts";
-import { EXAMPLE_2D, EXAMPLE_3D, EXAMPLE_LESSON, EXAMPLE_PENCIL } from "./prompt.ts";
+import { EXAMPLE_2D, EXAMPLE_3D, EXAMPLE_LESSON, EXAMPLE_PENCIL, EXAMPLE_SVG } from "./prompt.ts";
 import type { Scene, SceneIssue } from "./types.ts";
-import { parseScene } from "./validate.ts";
+import { parseSceneLenient } from "./repair-scene.ts";
 import { checkSpeech } from "./voice.ts";
 
 export interface AnalysisEnv {
@@ -41,12 +41,15 @@ export interface SceneAnalysis {
   frameCount: number;
   /** Something is drawn behind the 3D picture, so the 3D picture must be see-through. */
   seeThrough3d: boolean;
+  /** Set when the pasted text needed repairs: the scene as it was actually read, ready to replace the pasted text. */
+  repairedJson?: string;
 }
 
 const EMPTY: Omit<SceneAnalysis, "issues" | "errors" | "warnings" | "ok"> = { scene: null, plans: [], notes: [], spokenLines: [], has3d: false, frameCount: 0, seeThrough3d: false };
 
 export function analyseScene(text: string, env: AnalysisEnv): SceneAnalysis {
-  const parsed = parseScene(text);
+  // a clean scene is read exactly as written; the slips of a small AI model are repaired and listed as warnings (repair-scene.ts)
+  const parsed = parseSceneLenient(text);
   const issues: SceneIssue[] = [...parsed.issues];
   if (!parsed.ok || !parsed.scene) {
     const errors = issues.filter((i) => i.severity === "error").length;
@@ -72,17 +75,19 @@ export function analyseScene(text: string, env: AnalysisEnv): SceneAnalysis {
     has3d: scene.objects.length > 0,
     frameCount: frameCount(scene.settings),
     seeThrough3d: needsTransparent3D(scene),
+    ...(parsed.repairedJson === undefined ? {} : { repairedJson: parsed.repairedJson }),
   };
 }
 
 const sorted = (issues: SceneIssue[]): SceneIssue[] => [...issues.filter((i) => i.severity === "error"), ...issues.filter((i) => i.severity !== "error")];
 
-/** The ready-made examples the person can load to see how a scene looks: 3D, 2D, a pencil drawing and a maths lesson. */
+/** The ready-made examples the person can load to see how a scene looks: 3D, 2D, a pencil drawing, a maths lesson and an SVG drawing with depth. */
 export const EXAMPLE_SCENES = {
   "3d": JSON.stringify(EXAMPLE_3D, null, 2),
   "2d": JSON.stringify(EXAMPLE_2D, null, 2),
   pencil: JSON.stringify(EXAMPLE_PENCIL, null, 2),
   lesson: JSON.stringify(EXAMPLE_LESSON, null, 2),
+  svg: JSON.stringify(EXAMPLE_SVG, null, 2),
 } as const;
 
 /** Preview picture size: as wide as the space allows (never larger than the real video), keeping the scene's shape. */

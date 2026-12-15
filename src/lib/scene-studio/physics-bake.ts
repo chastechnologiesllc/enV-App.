@@ -11,6 +11,7 @@ import { frameCount } from "./animation.ts";
 import { createFrameSampler, eulerToQuaternion } from "./frame-state.ts";
 import { WATER_DENSITY, getMaterial } from "./physics-materials.ts";
 import { SOLVER_VERSION, physicsInputHash, planPhysics } from "./physics-plan.ts";
+import { shapeVolume } from "./physics-shapes.ts";
 import type { PhysicsPlan, PlannedBody } from "./physics-plan.ts";
 import { PhysicsWorld, quatToMat } from "./physics-solver.ts";
 import type { Body, Fluid } from "./physics-solver.ts";
@@ -123,7 +124,7 @@ export class PhysicsBaker {
         position: centre,
         quaternion: q,
         velocity: planned.kind === "dynamic" ? planned.velocity : undefined,
-        density: material.density,
+        density: planned.shape.massKg !== undefined ? planned.shape.massKg / shapeVolume(planned.shape.shape) : material.density,
         friction: material.friction,
         restitution: material.restitution,
         drag: material.drag,

@@ -24,6 +24,8 @@ export const LIMITS = {
   maxKeyframesPerTrack: 500,
   maxDialogueLines: 200,
   maxTextLength: 500,
+  /** A 2D `svg` layer's drawing, as SVG text (see svg-subset.ts). */
+  maxSvgLength: 60_000,
   maxParams: 32,
   maxDurationSeconds: 120,
   maxFps: 60,
@@ -56,7 +58,7 @@ export const ROTATION_ORDERS = ["XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"] as con
 export const ENVIRONMENT_PRESETS = ["studio", "day", "sunset", "night", "overcast", "none"] as const;
 export type EnvironmentPresetName = (typeof ENVIRONMENT_PRESETS)[number];
 export const TONE_MAPPINGS = ["aces", "neutral", "none"] as const;
-export const LAYER_TYPES = ["solid", "rect", "ellipse", "text", "image"] as const;
+export const LAYER_TYPES = ["solid", "rect", "ellipse", "text", "image", "svg"] as const;
 export const LAYER_PLANES = ["front", "back"] as const;
 export const FONTS = ["sans", "serif", "display", "mono"] as const;
 export const LIGHT_TYPES = ["sun", "ambient", "point"] as const;

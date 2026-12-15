@@ -131,6 +131,10 @@ export interface SceneLayer {
   strokeColor?: string;
   strokeWidth: number;
   asset?: string;
+  /** `svg` layers: the picture, as SVG text (a safe subset, see svg-subset.ts). */
+  svg?: string;
+  /** 2.5D parallax: 0 = nearest (slides most when the camera moves) to 1 = infinitely far (never moves). Unset = pinned to the picture. */
+  depth?: number;
 }
 
 /** A sound laid out along the time axis (works in any scene; 1D content is line-based, see `look.preset = "line"`). */

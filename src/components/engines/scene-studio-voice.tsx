@@ -7,6 +7,7 @@ import { Select } from "@/components/ui/select";
 import { DEFAULT_VOICE_PREFERENCE, VOICE_PREFERENCE_KEY, VoiceController, clearLegacyVoiceData, detectVoiceEnvironment, parseVoicePreference, serializeVoicePreference, voiceSupport } from "@/lib/scene-studio/voice-controller";
 import type { VoicePreference, VoiceState } from "@/lib/scene-studio/voice-controller";
 import { phononVoiceBackendFactory } from "@/lib/scene-studio/voice-phonon-backend";
+import { probeVoiceRuntime, voiceDiagnostics, voiceWarnings } from "@/lib/scene-studio/voice-capability";
 import { DEFAULT_PHONON_VOICE, PHONON_VOICES } from "@/lib/scene-studio/voice-phonon";
 
 const VOICE_GROUPS = [
@@ -96,6 +97,12 @@ export function VoiceControls({ controller }: { controller: VoiceController | nu
   const [testing, setTesting] = useState(false);
   const [downloadingVoice, setDownloadingVoice] = useState(false);
   const [testMessage, setTestMessage] = useState<string | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [report, setReport] = useState<string | null>(null);
+  const [copiedReport, setCopiedReport] = useState(false);
+
+  // Things worth knowing about this device (little memory, no offline storage); found out in the browser, never on the server.
+  useEffect(() => { setWarnings(voiceWarnings(probeVoiceRuntime())); }, []);
 
   useEffect(() => {
     if (!controller) return;
@@ -133,6 +140,19 @@ export function VoiceControls({ controller }: { controller: VoiceController | nu
   }, [controller, preference?.enabled, selectedVoice, state?.status]);
 
   const unsupported = activeState?.status === "unsupported";
+  const failed = activeState?.status === "failed";
+  // The exact cause and what this device can do, as plain text a person can copy and send when a voice fails.
+  const showReport = async () => {
+    const text = voiceDiagnostics(probeVoiceRuntime(), [activeState?.message, testMessage].filter(Boolean).join(" | ") || undefined);
+    setReport(text);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedReport(true);
+      window.setTimeout(() => setCopiedReport(false), 2500);
+    } catch {
+      setCopiedReport(false); // the text is shown below so it can be selected and copied by hand
+    }
+  };
   const busy = activeState?.status === "installing";
   const selectedVoiceReady = selectedVoice === "auto" || !!controller?.isVoicePrepared(selectedVoice);
   const statusText =
@@ -254,12 +274,21 @@ export function VoiceControls({ controller }: { controller: VoiceController | nu
         <p role="status" aria-live="polite" className="text-xs text-muted">{testMessage}</p>
       )}
 
-      {(unsupported || activeState?.status === "failed") && (
-        <details className="text-xs text-muted">
-          <summary className="cursor-pointer">Details</summary>
-          <p className="mt-2 whitespace-pre-wrap">{activeState?.message ?? "Voice controls are being prepared."}</p>
-        </details>
+      {warnings.length > 0 && !unsupported && warnings.map((warning) => (
+        <p key={warning} className="text-xs text-muted">{warning}</p>
+      ))}
+
+      {(unsupported || failed) && (
+        <div className="space-y-2 text-xs">
+          <p role="alert" className="whitespace-pre-wrap text-danger">{activeState?.message ?? "Voice controls are being prepared."}</p>
+          <Button size="sm" variant="outline" onClick={() => void showReport()}>{copiedReport ? "Copied" : "Copy details"}</Button>
+          {report && <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-surface-2 p-2 text-[11px] text-muted">{report}</pre>}
+        </div>
       )}
+      {!unsupported && !failed && testMessage && /did not|could not|failed|unavailable|not ready|silent|invalid|no audio/i.test(testMessage) && (
+        <Button size="sm" variant="outline" onClick={() => void showReport()}>{copiedReport ? "Copied" : "Copy details"}</Button>
+      )}
+      {!unsupported && !failed && report && <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-surface-2 p-2 text-[11px] text-muted">{report}</pre>}
     </div>
   );
 }

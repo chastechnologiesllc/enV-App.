@@ -26,6 +26,11 @@ import { waveHeightAt } from "./water.ts";
 import { getSceneStudioAsset } from "./asset-catalog.ts";
 import { humanMaterialColour } from "./human-materials.ts";
 import { chooseModelMotion } from "./model-motion.ts";
+import { resolveHumanLook } from "./body-look.ts";
+import { dressPerson } from "./babylon-human.ts";
+import { TUNE_KEYS } from "./body-tune.ts";
+import { buildGroundSurface, buildScatter } from "./babylon-scenery.ts";
+import type { DressedPerson } from "./babylon-human.ts";
 
 export interface AssetBytes {
   /** The file's bytes, or null when it is not available. */
@@ -181,11 +186,14 @@ function shapeMesh(ctx: BuildContext, type: string, o: SceneObject, p: ObjectPla
 
 function buildShape(ctx: BuildContext, o: SceneObject, p: ObjectPlan, color: string): BuiltObject {
   const kit = new Kit(ctx, o.id);
-  const mesh = kit.mesh(shapeMesh(ctx, p.type, o, p), kit.root, p.type !== "plane");
+  // a floor with a surface or hills (a field, a beach) has its own triangles and picture; a plain sheet is the usual plane
+  const ground = buildGroundSurface(kit, o, p);
+  const mesh = kit.mesh(ground?.mesh ?? shapeMesh(ctx, p.type, o, p), kit.root, p.type !== "plane");
   const [sx, sy, sz] = size3(o);
   // a capsule is 0.5 wide for a height of 1, so its width is doubled to make `size` the box it fits in
   mesh.scaling = p.type === "capsule" ? new B.Vector3(sx * 2, sy, sz * 2) : new B.Vector3(sx, sy, sz);
-  const mat = kit.tintable(`${o.id}-material`, color, lookOf(o, { roughness: 0.55, doubleSided: p.type === "plane" }));
+  const mat = kit.tintable(`${o.id}-material`, color, lookOf(o, { roughness: ground ? 0.95 : 0.55, doubleSided: p.type === "plane" }));
+  if (ground?.texture) mat.albedoTexture = ground.texture;
   mesh.material = mat;
   return kit.built();
 }
@@ -626,6 +634,8 @@ interface LoadedModel {
    * (humanoid-retarget.ts), `joints` being the model's bone nodes in the order of `humanoid.bind.names`.
    */
   driven?: { humanoid: Humanoid; joints: (B.TransformNode | undefined)[] };
+  /** Set when a stock person was dressed (body-look.ts): the shirt's material, the only thing a colour animation may recolour. */
+  person?: DressedPerson;
 }
 
 async function loadModel(kit: Kit, o: SceneObject, p: ObjectPlan, fitHeight: number): Promise<LoadedModel | null> {
@@ -641,7 +651,39 @@ async function loadModel(kit: Kit, o: SceneObject, p: ObjectPlan, fitHeight: num
       m.receiveShadows = true;
       kit.ctx.shadows?.addShadowCaster(m);
     }
-    if (fitHeight > 0 && result.meshes.length > 0) {
+    // The library's two rigged bodies are fitted to the person asked for: proportions, clothes, hair, skin (babylon-human.ts).
+    // Any other model keeps the old behaviour.
+    let person: DressedPerson | undefined;
+    if (p.type === "character" && getSceneStudioAsset(p.asset.name)?.role === "humanoid-body") {
+      const keys = Array.isArray(p.params.appearanceKeys) ? p.params.appearanceKeys.filter((value): value is string => typeof value === "string") : [];
+      const said = new Set(keys);
+      const look = resolveHumanLook({
+        height: fitHeight > 0 ? fitHeight : num(p, "height"),
+        age: str(p, "age"), build: str(p, "build"), shape: str(p, "shape"), top: str(p, "top"), bottom: str(p, "bottom"), footwear: str(p, "footwear"),
+        hair: said.has("hair") ? str(p, "hair") : undefined,
+        hairColor: said.has("hairColor") ? str(p, "hairColor") : undefined,
+        skin: str(p, "skin"), shirt: str(p, "shirt"), pants: str(p, "pants"), shoes: str(p, "shoes"),
+        beard: p.params.beard === true,
+        tune: Object.fromEntries(TUNE_KEYS.map((key) => [key, num(p, key)])),
+        female: p.asset.name === "library/people_human_02",
+        explicit: keys,
+      });
+      try {
+        person = await dressPerson({ scene: kit.ctx.scene, shadows: kit.ctx.shadows, getBytes: (name) => kit.ctx.assets.get(name) }, result, bytes, look, { skin: said.has("skin"), hairColor: said.has("hairColor") }, fit);
+      } catch {
+        person = undefined;
+        kit.ctx.notes.push("The clothes, hair and proportions could not be fitted to \"" + p.asset.name + "\", so the model is shown as it is.");
+      }
+      if (person) kit.disposables.push(...person.disposables);
+    }
+    if (person) {
+      // `height` is the person's height with the age and build's own shape; the person's own adjustments (longer legs...) change it from there
+      if (fitHeight > 0 && person.referenceHeight > 1e-6) {
+        const k = fitHeight / person.referenceHeight;
+        fit.scaling.scaleInPlace(k);
+        fit.position.y = -person.extent.minY * k; // feet on the ground
+      }
+    } else if (fitHeight > 0 && result.meshes.length > 0) {
       const { min, max } = result.meshes[0].getHierarchyBoundingVectors(true);
       const h = max.y - min.y;
       if (h > 1e-6) {
@@ -655,7 +697,7 @@ async function loadModel(kit: Kit, o: SceneObject, p: ObjectPlan, fitHeight: num
       if (material instanceof B.PBRMaterial) useStandardFalloff(material);
       else if (material instanceof B.MultiMaterial) for (const sub of material.subMaterials) if (sub instanceof B.PBRMaterial) useStandardFalloff(sub);
     }
-    if (p.type === "character") {
+    if (p.type === "character" && !person) {
       const keys = Array.isArray(p.params.appearanceKeys) ? p.params.appearanceKeys.filter((value): value is string => typeof value === "string") : [];
       const requested = new Set(keys);
       const appearance = {
@@ -689,14 +731,14 @@ async function loadModel(kit: Kit, o: SceneObject, p: ObjectPlan, fitHeight: num
       }
     }
     for (const g of result.animationGroups) g.stop();
-    const driven = p.type === "character" ? humanoidDriver(bytes, result.transformNodes) : undefined;
+    const driven = p.type === "character" ? (person ? { humanoid: person.humanoid, joints: person.joints } : humanoidDriver(bytes, result.transformNodes)) : undefined;
     // A character with neither usable clips nor a compatible humanoid rig must go through
     // the engine's built-in character builder below, not remain frozen in the GLB bind pose.
     if (p.type === "character" && result.animationGroups.length === 0 && !driven) {
       kit.ctx.notes.push("The model \"" + p.asset.name + "\" has no usable animation clips or compatible humanoid rig, so the built-in animated character was used instead.");
       return null;
     }
-    return { kit, groups: result.animationGroups, driven };
+    return { kit, groups: result.animationGroups, driven, person };
   } catch {
     return null;
   } finally {
@@ -993,7 +1035,9 @@ export async function buildObject(ctx: BuildContext, o: SceneObject, plan: Objec
         : (o.size?.[1] ?? 0);
     const model = await loadModel(kit, o, plan, configuredHeight);
     if (model) {
-      if (o.color) for (const m of kit.root.getChildMeshes()) if (m.material instanceof B.PBRMaterial) kit.tinted.push(m.material);
+      // A person's colour is their shirt. The noun's default colour used to multiply the whole body, which turned the skin dark green.
+      if (model.person?.shirt) kit.tinted.push(model.person.shirt);
+      else if (o.color && plan.type !== "character") for (const m of kit.root.getChildMeshes()) if (m.material instanceof B.PBRMaterial) kit.tinted.push(m.material);
       built = kit.built(modelUpdater(model));
     } else {
       ctx.notes.push("The model \"" + modelName + "\" could not be downloaded or imported, so the built-in " + plan.type + " builder was used instead.");
@@ -1036,6 +1080,7 @@ export async function buildObject(ctx: BuildContext, o: SceneObject, plan: Objec
         case "streetlamp": buildStreetlamp(kit, o, plan); break;
         case "car": buildCar(kit, o, plan); break;
         case "crate": buildCrate(kit, o); break;
+        case "scatter": await buildScatter(kit, o, plan); break;
         case "pipe": buildPipe(kit, o, plan); break;
         case "text": buildTextPlane(kit, o, plan); break;
         case "billboard": await buildBillboard(kit, o, plan); break;
