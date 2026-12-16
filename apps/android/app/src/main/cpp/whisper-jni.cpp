@@ -1,0 +1,81 @@
+#include <jni.h>
+#include <algorithm>
+#include <cstdint>
+#include <sstream>
+#include <string>
+#include <vector>
+#include "whisper.h"
+
+namespace {
+std::string json_escape(const char * input) {
+    std::string out;
+    for (const unsigned char ch : std::string(input ? input : "")) {
+        switch (ch) {
+            case '"': out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
+            default: if (ch < 0x20) out += ' '; else out += static_cast<char>(ch);
+        }
+    }
+    return out;
+}
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_chastech_env_NativeWhisperBindings_initialize(JNIEnv * env, jobject, jstring path) {
+    const char * model_path = env->GetStringUTFChars(path, nullptr);
+    if (!model_path) return 0;
+    auto params = whisper_context_default_params();
+    params.use_gpu = false;
+    whisper_context * ctx = whisper_init_from_file_with_params(model_path, params);
+    env->ReleaseStringUTFChars(path, model_path);
+    return reinterpret_cast<jlong>(ctx);
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_chastech_env_NativeWhisperBindings_transcribe(JNIEnv * env, jobject, jlong handle, jfloatArray pcm, jstring language, jboolean translate, jint threads) {
+    auto * ctx = reinterpret_cast<whisper_context *>(handle);
+    if (!ctx || !pcm) return env->NewStringUTF("[]");
+    const jsize count = env->GetArrayLength(pcm);
+    if (count <= 0 || count > 30 * WHISPER_SAMPLE_RATE) return env->NewStringUTF("[]");
+    jboolean is_copy = JNI_FALSE;
+    jfloat * samples = env->GetFloatArrayElements(pcm, &is_copy);
+    const char * language_code = language ? env->GetStringUTFChars(language, nullptr) : nullptr;
+    auto params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
+    params.print_realtime = false;
+    params.print_progress = false;
+    params.print_timestamps = false;
+    params.print_special = false;
+    params.translate = translate == JNI_TRUE;
+    params.language = (!language_code || std::string(language_code).empty() || std::string(language_code) == "auto") ? nullptr : language_code;
+    params.n_threads = std::max(1, std::min(2, static_cast<int>(threads)));
+    params.no_context = true;
+    params.single_segment = false;
+    params.no_timestamps = false;
+    params.suppress_blank = true;
+
+    const int result = whisper_full(ctx, params, samples, count);
+    std::ostringstream output;
+    output << "[";
+    if (result == 0) {
+        const int segments = whisper_full_n_segments(ctx);
+        for (int i = 0; i < segments; ++i) {
+            if (i) output << ",";
+            output << "{\"text\":\"" << json_escape(whisper_full_get_segment_text(ctx, i))
+                   << "\",\"start\":" << (static_cast<double>(whisper_full_get_segment_t0(ctx, i)) / 100.0)
+                   << ",\"end\":" << (static_cast<double>(whisper_full_get_segment_t1(ctx, i)) / 100.0) << "}";
+        }
+    }
+    output << "]";
+    if (language_code) env->ReleaseStringUTFChars(language, language_code);
+    env->ReleaseFloatArrayElements(pcm, samples, JNI_ABORT);
+    return env->NewStringUTF(output.str().c_str());
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_chastech_env_NativeWhisperBindings_release(JNIEnv *, jobject, jlong handle) {
+    auto * ctx = reinterpret_cast<whisper_context *>(handle);
+    if (ctx) whisper_free(ctx);
+}
