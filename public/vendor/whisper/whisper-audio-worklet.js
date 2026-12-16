@@ -29,13 +29,8 @@ class EnVWhisperCaptureProcessor extends AudioWorkletProcessor {
       this.buffer[this.offset++] = sample / channels.length;
       if (this.offset === this.capacity) {
         const completed = this.buffer;
-        // Preserve a short tail for the next 30-second window without keeping
-        // the transferred chunk alive in the worklet's memory.
-        const overlap = completed.slice(completed.length - Math.min(24_000, completed.length));
         this.buffer = new Float32Array(this.capacity);
-        this.buffer.set(overlap);
-        overlap.fill(0);
-        this.offset = Math.min(24_000, completed.length);
+        this.offset = 0;
         this.paused = true;
         this.port.postMessage({ type: "audio", samples: completed }, [completed.buffer]);
         break;
