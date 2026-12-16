@@ -17,9 +17,7 @@ function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DATABASE, 1);
     request.onupgradeneeded = () => {
-      if (!request.result.objectStoreNames.contains(STORE)) {
-        request.result.createObjectStore(STORE, { keyPath: "id" });
-      }
+      if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE, { keyPath: "id" });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Local model storage could not be opened."));
@@ -34,9 +32,7 @@ async function readStoredModel(): Promise<StoredModel | null> {
       request.onsuccess = () => resolve((request.result as StoredModel | undefined) ?? null);
       request.onerror = () => reject(request.error ?? new Error("The local model cache could not be read."));
     });
-  } finally {
-    db.close();
-  }
+  } finally { db.close(); }
 }
 
 async function writeStoredModel(model: StoredModel): Promise<void> {
@@ -49,9 +45,7 @@ async function writeStoredModel(model: StoredModel): Promise<void> {
       tx.onerror = () => reject(tx.error ?? new Error("The model could not be saved to local storage."));
       tx.onabort = () => reject(tx.error ?? new Error("The model cache write was interrupted."));
     });
-  } finally {
-    db.close();
-  }
+  } finally { db.close(); }
 }
 
 async function removeStoredModel(): Promise<void> {
@@ -63,80 +57,62 @@ async function removeStoredModel(): Promise<void> {
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error("The invalid model cache could not be removed."));
     });
-  } finally {
-    db.close();
-  }
+  } finally { db.close(); }
 }
 
-async function sha256(blob: Blob): Promise<string> {
+async function digestBlob(blob: Blob): Promise<string> {
   const bytes = await blob.arrayBuffer();
-  try {
-    const digest = await crypto.subtle.digest("SHA-256", bytes);
-    return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, "0")).join("");
-  } finally {
-    // The ArrayBuffer becomes unreachable when this function returns.
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, "0")).join("");
+}
+
+async function getStoredAndVerify(): Promise<StoredModel | null> {
+  const stored = await readStoredModel();
+  if (!stored || stored.bytes !== WHISPER_BASE_MODEL.bytes || stored.blob.size !== WHISPER_BASE_MODEL.bytes ||
+      stored.sha256 !== WHISPER_BASE_MODEL.sha256) return null;
+  if (await digestBlob(stored.blob) !== WHISPER_BASE_MODEL.sha256) {
+    await removeStoredModel();
+    return null;
   }
+  return stored;
 }
 
 export async function isWhisperBaseInstalled(): Promise<boolean> {
   if (!("indexedDB" in globalThis) || !("caches" in globalThis) || !("crypto" in globalThis)) return false;
-  const stored = await readStoredModel();
-  if (!stored || stored.bytes !== WHISPER_BASE_MODEL.bytes || stored.blob.size !== WHISPER_BASE_MODEL.bytes ||
-      stored.sha256 !== WHISPER_BASE_MODEL.sha256) {
-    return false;
-  }
-  return true;
+  return (await getStoredAndVerify()) !== null;
 }
 
-export async function installWhisperBase(options: {
-  signal?: AbortSignal;
-  onProgress?: (progress: number) => void;
-} = {}): Promise<void> {
+export async function installWhisperBase(options: { signal?: AbortSignal; onProgress?: (progress: number) => void } = {}): Promise<void> {
   if (!("indexedDB" in globalThis) || !("caches" in globalThis) || !crypto.subtle) {
-    throw new Error("This browser does not support the secure offline storage required for local transcription.");
+    throw new Error("This browser does not support secure offline storage required for local transcription.");
   }
   const estimate = await navigator.storage?.estimate?.();
   const available = typeof estimate?.quota === "number" && typeof estimate?.usage === "number"
-    ? estimate.quota - estimate.usage
-    : undefined;
-  if (available !== undefined && available < WHISPER_BASE_MODEL.bytes * 1.2) {
-    throw new Error("There is not enough available device storage to install the 57 MB transcription model safely.");
+    ? estimate.quota - estimate.usage : undefined;
+  if (available !== undefined && available < WHISPER_BASE_MODEL.bytes * 1.3) {
+    throw new Error("There is not enough available device storage to install the 57 MiB transcription model.");
   }
   if (navigator.storage?.persist) {
-    try { await navigator.storage.persist(); } catch { /* storage remains usable, though the browser may evict it */ }
+    try { await navigator.storage.persist(); } catch { /* Non-persistent storage can still be used. */ }
   }
 
   const runtimeCache = await caches.open(MODEL_CACHE);
   const runtimeRequest = new Request(new URL(WHISPER_BASE_MODEL.runtimeUrl, location.origin).href);
-  let runtimeResponse = await runtimeCache.match(runtimeRequest);
-  if (!runtimeResponse) {
-    const response = await fetch(runtimeRequest, { signal: options.signal, credentials: "same-origin", cache: "no-cache" });
-    if (!response.ok) throw new Error("The on-device Whisper runtime could not be installed.");
-    await runtimeCache.put(runtimeRequest, response.clone());
-    runtimeResponse = response;
+  if (!(await runtimeCache.match(runtimeRequest))) {
+    const runtimeResponse = await fetch(runtimeRequest, { signal: options.signal, credentials: "same-origin", cache: "no-cache" });
+    if (!runtimeResponse.ok) throw new Error("The local Whisper runtime could not be installed.");
+    await runtimeCache.put(runtimeRequest, runtimeResponse);
   }
-  if (!runtimeResponse.ok) throw new Error("The cached Whisper runtime is invalid.");
 
-  const existing = await readStoredModel();
-  if (existing && existing.bytes === WHISPER_BASE_MODEL.bytes && existing.blob.size === WHISPER_BASE_MODEL.bytes &&
-      existing.sha256 === WHISPER_BASE_MODEL.sha256) {
-    options.onProgress?.(100);
-    return;
-  }
-  if (existing) await removeStoredModel();
-
+  const existing = await getStoredAndVerify();
+  if (existing) { options.onProgress?.(100); return; }
   const response = await fetch(WHISPER_BASE_MODEL.url, {
-    signal: options.signal,
-    mode: "cors",
-    credentials: "omit",
-    redirect: "follow",
-    cache: "no-store",
+    signal: options.signal, mode: "cors", credentials: "omit", redirect: "follow", cache: "no-store",
   });
   if (!response.ok || !response.body) throw new Error("The Whisper model download failed. Check your connection and try again.");
   const declaredLength = Number(response.headers.get("content-length") ?? 0);
-  if (declaredLength && declaredLength !== WHISPER_BASE_MODEL.bytes) {
-    throw new Error("The model host returned an unexpected file size. The download was rejected.");
-  }
+  if (declaredLength && declaredLength !== WHISPER_BASE_MODEL.bytes) throw new Error("The model host returned an unexpected file size.");
+
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let received = 0;
@@ -152,30 +128,20 @@ export async function installWhisperBase(options: {
         options.onProgress?.(Math.min(99, Math.floor(received / WHISPER_BASE_MODEL.bytes * 100)));
       }
     }
-  } finally {
-    reader.releaseLock();
-  }
-  if (received !== WHISPER_BASE_MODEL.bytes) throw new Error("The model download was incomplete. No model was installed.");
+  } finally { reader.releaseLock(); }
+
+  if (received !== WHISPER_BASE_MODEL.bytes) throw new Error("The model download was incomplete. It was not installed.");
   const blob = new Blob(chunks, { type: "application/octet-stream" });
   chunks.length = 0;
-  const digest = await sha256(blob);
-  if (digest !== WHISPER_BASE_MODEL.sha256) throw new Error("The Whisper model failed its SHA-256 integrity check. The file was discarded.");
-  await writeStoredModel({
-    id: WHISPER_BASE_MODEL.id,
-    blob,
-    bytes: WHISPER_BASE_MODEL.bytes,
-    sha256: digest,
-    installedAt: Date.now(),
-  });
+  const digest = await digestBlob(blob);
+  if (digest !== WHISPER_BASE_MODEL.sha256) throw new Error("The Whisper model failed its SHA-256 integrity check.");
+  await writeStoredModel({ id: WHISPER_BASE_MODEL.id, blob, bytes: WHISPER_BASE_MODEL.bytes, sha256: digest, installedAt: Date.now() });
   options.onProgress?.(100);
 }
 
 export async function loadWhisperBaseBytes(): Promise<ArrayBuffer> {
-  const stored = await readStoredModel();
-  if (!stored || stored.bytes !== WHISPER_BASE_MODEL.bytes || stored.blob.size !== WHISPER_BASE_MODEL.bytes ||
-      stored.sha256 !== WHISPER_BASE_MODEL.sha256) {
-    throw new Error("The local Whisper model is missing or incomplete. Install it before transcribing.");
-  }
+  const stored = await getStoredAndVerify();
+  if (!stored) throw new Error("The local Whisper model is missing or failed verification. Install it again.");
   return stored.blob.arrayBuffer();
 }
 
