@@ -6,6 +6,12 @@ on:
     paths:
       - ".github/workflows/whisper-local-integration.yml"
       - "scripts/gen-catalog.mjs"
+      - "scripts/export-native-catalog.mjs"
+      - "scripts/export-native-execution-matrix.mjs"
+      - "scripts/check-execution-policy.mjs"
+      - "scripts/check-native-coverage.mjs"
+      - "scripts/check-native-backend-dispatch.mjs"
+      - "scripts/check-native-backend-forms.mjs"
       - "scripts/whisper/**"
       - "src/components/engines/local-whisper-video-to-text-engine.tsx"
       - "src/components/engines/whisper*"
