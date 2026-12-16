@@ -85,6 +85,12 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
+    externalNativeBuild {
+        cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" }
+    }
+    defaultConfig.externalNativeBuild {
+        cmake { cppFlags += "-std=c++17"; arguments += listOf("-DANDROID_STL=c++_shared") }
+    }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }
 
@@ -122,6 +128,7 @@ dependencies {
     // Optional Google ads are disabled unless a publisher and UMP message setup are supplied.
     implementation("com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.6.0")
     implementation("com.google.android.ump:user-messaging-platform:4.0.0")
+    // Native whisper.cpp is built with the Android NDK; only model weights are downloaded to app-private storage on first use.
     // Bundled on-device OCR model; no runtime model download or remote service.
     implementation("com.google.mlkit:text-recognition:16.0.1")
     // Bundled, on-device face landmarks and tracking for original local camera effects.
