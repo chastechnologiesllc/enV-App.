@@ -3,6 +3,7 @@
 #include <emscripten/bind.h>
 #include <algorithm>
 #include <cstdint>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -32,7 +33,7 @@ emscripten::val transcribe(emscripten::val audio, std::string language, bool tra
     if (!g_context) throw std::runtime_error("Whisper model is not loaded.");
     const int count = audio["length"].as<int>();
     if (count <= 0 || count > 30 * WHISPER_SAMPLE_RATE) {
-        throw std::runtime_error("Each local transcription segment must contain between 1 sample and 30 seconds of audio.");
+        throw std::runtime_error("Audio segment must contain between 1 sample and 30 seconds.");
     }
 
     std::vector<float> pcm(static_cast<size_t>(count));
@@ -48,13 +49,14 @@ emscripten::val transcribe(emscripten::val audio, std::string language, bool tra
     params.print_special = false;
     params.translate = translate;
     params.language = language.empty() || language == "auto" ? nullptr : language.c_str();
-    params.n_threads = std::max(1, std::min(4, requested_threads));
+    params.n_threads = std::max(1, std::min(2, requested_threads));
     params.no_context = true;
     params.single_segment = false;
     params.no_timestamps = false;
     params.suppress_blank = true;
 
     if (whisper_full(g_context, params, pcm.data(), static_cast<int>(pcm.size())) != 0) {
+        std::fill(pcm.begin(), pcm.end(), 0.0f);
         throw std::runtime_error("Whisper could not transcribe this audio segment.");
     }
 
@@ -67,6 +69,7 @@ emscripten::val transcribe(emscripten::val audio, std::string language, bool tra
         item.set("end", static_cast<double>(whisper_full_get_segment_t1(g_context, i)) / 100.0);
         result.call<void>("push", item);
     }
+    std::fill(pcm.begin(), pcm.end(), 0.0f);
     return result;
 }
 }
