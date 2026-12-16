@@ -9,8 +9,6 @@ export const WHISPER_BASE_MODEL = {
 
 const DATABASE = "env-local-models";
 const STORE = "models";
-const MODEL_CACHE = "env-whisper-runtime-v1";
-
 type StoredModel = { id: string; blob: Blob; bytes: number; sha256: string; installedAt: number };
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -76,7 +74,7 @@ async function getStoredModel(): Promise<StoredModel | null> {
 }
 
 export async function isWhisperBaseInstalled(): Promise<boolean> {
-  if (!("indexedDB" in globalThis) || !("caches" in globalThis) || !("crypto" in globalThis)) return false;
+  if (!("indexedDB" in globalThis) || !("crypto" in globalThis)) return false;
   return (await getStoredModel()) !== null;
 }
 
@@ -98,12 +96,13 @@ export async function installWhisperBase(options: { signal?: AbortSignal; onProg
     try { await navigator.storage.persist(); } catch { /* Non-persistent storage can still be used. */ }
   }
 
-  const runtimeCache = await caches.open(MODEL_CACHE);
+  // A same-origin fetch is captured by enV's existing service worker asset
+  // cache, so the runtime is available offline without keeping a duplicate copy.
   const runtimeRequest = new Request(new URL(WHISPER_BASE_MODEL.runtimeUrl, location.origin).href);
-  if (!(await runtimeCache.match(runtimeRequest))) {
-    const runtimeResponse = await fetch(runtimeRequest, { signal: options.signal, credentials: "same-origin", cache: "no-cache" });
-    if (!runtimeResponse.ok) throw new Error("The local Whisper runtime could not be installed.");
-    await runtimeCache.put(runtimeRequest, runtimeResponse);
+  const runtimeResponse = await fetch(runtimeRequest, { signal: options.signal, credentials: "same-origin", cache: "no-cache" });
+  const runtimeType = (runtimeResponse.headers.get("content-type") ?? "").toLowerCase();
+  if (!runtimeResponse.ok || !/javascript|ecmascript/.test(runtimeType)) {
+    throw new Error("The local Whisper runtime could not be installed on this device.");
   }
 
   const existing = await getStoredAndVerify();
@@ -149,5 +148,4 @@ export async function loadWhisperBaseBytes(): Promise<ArrayBuffer> {
 
 export async function clearWhisperBaseCache(): Promise<void> {
   await removeStoredModel();
-  await caches.delete(MODEL_CACHE);
 }
