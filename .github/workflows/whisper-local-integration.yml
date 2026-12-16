@@ -12,6 +12,7 @@ on:
       - "scripts/check-native-coverage.mjs"
       - "scripts/check-native-backend-dispatch.mjs"
       - "scripts/check-native-backend-forms.mjs"
+      - "scripts/coming-soon-deep-audit.mjs"
       - "scripts/whisper/**"
       - "src/components/engines/local-whisper-video-to-text-engine.tsx"
       - "src/components/engines/whisper*"
