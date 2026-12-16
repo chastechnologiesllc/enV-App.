@@ -127,7 +127,7 @@ internal object NativeWhisperVideoEngine {
         val model = NativeWhisperModel.installedFile(context)
         require(model.isFile && model.length() == 59_707_625L) { "Install the Whisper model on this device first." }
         val memory = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        require(memory.memoryClass >= 256) { "This device does not expose enough app memory for Whisper Base. Close other apps and try again." }
+        require(memory.memoryClass >= 512) { "This device's app memory limit is too low for Whisper Base. Use a device with at least a 512 MB app memory class." }
         val nativeContext = NativeWhisperBindings.initialize(model.absolutePath)
         check(nativeContext != 0L) { "Whisper could not load the local model." }
         val results = StringBuilder()
