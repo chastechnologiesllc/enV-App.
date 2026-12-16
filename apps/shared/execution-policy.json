@@ -172,12 +172,14 @@
         "implementation": "src/components/engines/local-whisper-video-to-text-engine.tsx; src/lib/transcription/whisper-model.ts; scripts/whisper/wasm/"
       },
       "android": {
-        "mode": "unsupported",
-        "next": "Native whisper.cpp JNI runtime, device-local Base Q5_1 model cache, and streaming MediaExtractor/MediaCodec audio decoder."
+        "mode": "local",
+        "implementation": "apps/android/app/src/main/java/com/chastech/env/NativeWhisperVideoToText.kt; apps/android/app/src/main/cpp/whisper-jni.cpp",
+        "scope": "Native MediaExtractor/MediaCodec decoding, 30-second 16 kHz audio blocks and on-device whisper.cpp JNI inference."
       },
       "ios": {
-        "mode": "unsupported",
-        "next": "Native whisper.cpp XCFramework, device-local Base Q5_1 model cache, and streaming AVAssetReader audio decoder."
+        "mode": "local",
+        "implementation": "apps/ios/enV/NativeWhisperVideoToText.swift; apps/ios/WhisperRuntime/Package.swift",
+        "scope": "Native AVAssetReader decoding, 30-second 16 kHz audio blocks and on-device whisper.cpp XCFramework inference."
       },
       "remoteFallback": false,
       "consent": "required"
