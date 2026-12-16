@@ -113,12 +113,17 @@ private final class NativeWhisperContext {
         params.no_timestamps = false
         params.suppress_blank = true
 
-        let result: Int32 = try language == "auto"
-            ? whisper_full(context, params, samples, Int32(samples.count))
-            : language.withCString { code in
-                params.language = code
-                return whisper_full(context, params, samples, Int32(samples.count))
+        let result: Int32 = samples.withUnsafeBufferPointer { buffer in
+            guard let baseAddress = buffer.baseAddress else { return -1 }
+            if language == "auto" {
+                params.language = nil
+                return whisper_full(context, params, baseAddress, Int32(samples.count))
             }
+            return language.withCString { code in
+                params.language = code
+                return whisper_full(context, params, baseAddress, Int32(samples.count))
+            }
+        }
         guard result == 0 else { throw NativeWhisperError.message("Whisper could not transcribe this audio segment.") }
 
         let count = Int(whisper_full_n_segments(context))
@@ -156,7 +161,7 @@ private enum NativeWhisperVideoEngine {
         guard let track = tracks.first else {
             throw NativeWhisperError.message("The selected video does not contain an audio track.")
         }
-        let duration = try await asset.load(.duration).seconds
+        let duration = (try await asset.load(.duration)).seconds
         let reader = try AVAssetReader(asset: asset)
         let output = AVAssetReaderTrackOutput(
             track: track,
