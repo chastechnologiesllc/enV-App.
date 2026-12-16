@@ -64,6 +64,7 @@ jobs:
       - name: Regenerate canonical tool registry and native catalogues
         run: |
           node --experimental-strip-types scripts/gen-catalog.mjs
+          node scripts/update-home-tools.mjs
           npm run export:native-catalog
           npm run export:native-execution-matrix
 
@@ -124,6 +125,8 @@ jobs:
           generated_paths=(
             package-lock.json
             src/data/catalog.ts
+            src/data/home-tools.json
+            public/catalog-runtime/
             apps/shared/catalog.json
             apps/shared/native-engine-inventory.json
             apps/shared/native-execution-matrix.json
