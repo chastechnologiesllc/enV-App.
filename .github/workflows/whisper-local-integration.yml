@@ -1,0 +1,140 @@
+name: Video to Text — local Whisper integration
+
+on:
+  push:
+    branches: [feat/video-to-text-local-whisper-base]
+    paths:
+      - ".github/workflows/whisper-local-integration.yml"
+      - "scripts/gen-catalog.mjs"
+      - "scripts/whisper/**"
+      - "src/components/engines/local-whisper-video-to-text-engine.tsx"
+      - "src/components/engines/whisper*"
+      - "src/lib/transcription/**"
+      - "src/components/tools/tool-engine.tsx"
+      - "src/lib/offline/local-operation-policy.mjs"
+      - "apps/android/**"
+      - "apps/ios/**"
+      - "apps/shared/**"
+      - "src/data/catalog.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: whisper-local-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-and-catalog:
+    name: Generate catalogue, build local WebAssembly runtime and verify Web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out the integration branch
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: feat/video-to-text-local-whisper-base
+          token: ${{ github.token }}
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Regenerate canonical tool registry and native catalogues
+        run: |
+          node --experimental-strip-types scripts/gen-catalog.mjs
+          npm run export:native-catalog
+          npm run export:native-execution-matrix
+
+      - name: Build whisper.cpp browser runtime with Emscripten
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace \
+            emscripten/emsdk:3.1.64 \
+            bash -lc '
+              set -euo pipefail
+              git clone --depth 1 --branch v1.7.5 --recurse-submodules --shallow-submodules https://github.com/ggml-org/whisper.cpp.git /tmp/whisper.cpp
+              emcmake cmake -S scripts/whisper/wasm -B /tmp/env-whisper-wasm \
+                -DWHISPER_CPP_SOURCE_DIR=/tmp/whisper.cpp \
+                -DCMAKE_BUILD_TYPE=Release
+              cmake --build /tmp/env-whisper-wasm --target env-whisper-wasm --parallel 2
+              test -s public/vendor/whisper/whisper-runtime.js
+            '
+          runtime_bytes="$(wc -c < public/vendor/whisper/whisper-runtime.js)"
+          echo "Compiled browser runtime: $runtime_bytes bytes"
+          test "$runtime_bytes" -gt 100000
+          test "$runtime_bytes" -lt 30000000
+          if find public -type f \( -name "ggml-*.bin" -o -name "*.onnx" -o -name "*.tflite" \) | grep -q .; then
+            echo "Model weights must never be committed to enV hosting." >&2
+            exit 1
+          fi
+
+      - name: Verify local execution policy and native coverage
+        run: |
+          npm run check:execution-policy
+          npm run check:native-coverage
+          npm run check:native-executability
+          npm run check:native-backend-dispatch
+          npm run check:native-backend-forms
+          npm run check:catalog
+          npm run check:catalog-runtime
+
+      - name: Typecheck Web application
+        run: npm run typecheck
+
+      - name: Build production Web application
+        run: npm run build
+
+      - name: Lint Web application
+        run: npm run lint
+
+      - name: Commit generated catalogue and runtime (never model weights)
+        id: generated
+        shell: bash
+        run: |
+          set -euo pipefail
+          generated_paths=(
+            src/data/catalog.ts
+            apps/shared/catalog.json
+            apps/shared/native-engine-inventory.json
+            apps/shared/native-execution-matrix.json
+            public/vendor/whisper/whisper-runtime.js
+          )
+          git diff --check
+          if git diff --quiet -- "${generated_paths[@]}"; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "${generated_paths[@]}"
+          git commit -m "build(whisper): generate local runtime and catalogues"
+          git push origin "HEAD:feat/video-to-text-local-whisper-base"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch authoritative Android and iOS build workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for workflow in android-build.yml ios-build.yml; do
+            curl --fail-with-body --silent --show-error \
+              -X POST "https://api.github.com/repos/${GH_REPOSITORY}/actions/workflows/${workflow}/dispatches" \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              -d '{"ref":"feat/video-to-text-local-whisper-base"}'
+          done
