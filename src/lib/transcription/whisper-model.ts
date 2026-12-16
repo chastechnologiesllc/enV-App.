@@ -84,7 +84,8 @@ export async function installWhisperBase(options: { signal?: AbortSignal; onProg
   if (!("indexedDB" in globalThis) || !("caches" in globalThis) || !crypto.subtle) {
     throw new Error("This browser does not support secure offline storage required for local transcription.");
   }
-  if (typeof navigator.deviceMemory === "number" && navigator.deviceMemory < 4) {
+  const deviceMemory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  if (typeof deviceMemory === "number" && deviceMemory < 4) {
     throw new Error("Whisper Base needs a device with at least 4 GB of RAM for safe local inference.");
   }
   const estimate = await navigator.storage?.estimate?.();
