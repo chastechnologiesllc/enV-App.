@@ -6,7 +6,7 @@ import { ErrorBanner } from "@/components/tools/error-banner";
 import { FileDropzone } from "@/components/tools/file-dropzone";
 import { downloadBlob } from "@/lib/utils";
 import { installWhisperBase, isWhisperBaseInstalled, loadWhisperBaseBytes } from "@/lib/transcription/whisper-model";
-import { WHISPER_CAPTURE_WORKLET } from "./whisper-audio-capture.worklet";
+import { WHISPER_CAPTURE_WORKLET_URL } from "./whisper-audio-capture.worklet";
 
 type Segment = { text: string; start: number; end: number };
 type WorkerResponse =
@@ -95,7 +95,6 @@ export function LocalWhisperVideoToTextEngine() {
     let capture: AudioWorkletNode | null = null;
     let mutedOutput: GainNode | null = null;
     let mediaUrl: string | null = null;
-    let workletUrl: string | null = null;
     let samplesProcessed = 0;
     let nextId = 0;
     let queue: Promise<void> = Promise.resolve();
@@ -118,8 +117,7 @@ export function LocalWhisperVideoToTextEngine() {
       try { context = new AudioContext({ sampleRate: 16_000 }); }
       catch { context = new AudioContext(); }
       if (context.sampleRate !== 16_000) throw new Error("This browser cannot provide the 16 kHz audio stream required by Whisper.");
-      workletUrl = URL.createObjectURL(new Blob([WHISPER_CAPTURE_WORKLET], { type: "text/javascript" }));
-      await context.audioWorklet.addModule(workletUrl);
+      await context.audioWorklet.addModule(WHISPER_CAPTURE_WORKLET_URL);
       mediaSource = context.createMediaElementSource(video);
       capture = new AudioWorkletNode(context, "env-whisper-capture", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
       mutedOutput = context.createGain();
@@ -189,7 +187,6 @@ export function LocalWhisperVideoToTextEngine() {
       if (video) { video.pause(); video.removeAttribute("src"); video.load(); video.remove(); }
       if (context && context.state !== "closed") await context.close().catch(() => undefined);
       if (mediaUrl) URL.revokeObjectURL(mediaUrl);
-      if (workletUrl) URL.revokeObjectURL(workletUrl);
       worker?.terminate();
       setTranscribing(false);
       telemetry?.finish(failed ? "failure" : "success", failed ? "LOCAL_TRANSCRIPTION_FAILED" : undefined);
