@@ -214,8 +214,20 @@ const iosToolIds = readImplementedIds(
   "apps/ios/native-family-coverage",
 );
 const toolsById = new Map(canonicalRuntimeTools.map((tool) => [tool.id, tool]));
+// These IDs are native sub-tool routes with dedicated screens/dispatchers, not
+// standalone records in the canonical tool catalogue. Keep their native coverage
+// auditable without incorrectly requiring a separate catalogue card for each route.
+const nativeOnlyRouteAliases = new Set([
+  "audio-joiner-local",
+  "audio-metronome",
+  "audio-recorder",
+  "audio-tone-generator",
+]);
 for (const [platform, ids] of [["Android", androidToolIds], ["iOS", iosToolIds]]) {
-  const invalid = [...ids].filter((id) => !toolsById.has(id) || toolsById.get(id).status === "planned");
+  const invalid = [...ids].filter((id) => {
+    const tool = toolsById.get(id);
+    return tool ? tool.status === "planned" : !nativeOnlyRouteAliases.has(id);
+  });
   if (invalid.length) {
     throw new Error(`${platform} coverage manifest contains unknown or planned IDs: ${invalid.join(", ")}`);
   }
