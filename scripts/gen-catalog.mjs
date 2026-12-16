@@ -2222,10 +2222,13 @@ for (const tool of tools) {
   tool.engine = { type: "video", op: "video-crop" };
 }
 
-// Transcription is a backend processor operation, not a generic video/audio transform.
+// Video to Text is an on-device Whisper operation. The other transcription tools
+// remain on their existing processor path until their own local implementations exist.
 for (const tool of tools) {
   if (!["audio-to-text","audio-to-subtitles","video-to-text","video-to-subtitles"].includes(tool.id)) continue;
-  tool.status = "active"; tool.clientSide = false; tool.requiresBackend = true; tool.requiresAuth = false;
+  tool.status = "active"; tool.requiresAuth = false;
+  tool.clientSide = tool.id === "video-to-text";
+  tool.requiresBackend = tool.id !== "video-to-text";
   tool.engine = { type: "custom", id: "transcription" };
 }
 
