@@ -66,25 +66,26 @@ async function digestBlob(blob: Blob): Promise<string> {
   return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, "0")).join("");
 }
 
-async function getStoredAndVerify(): Promise<StoredModel | null> {
+async function getStoredModel(): Promise<StoredModel | null> {
   const stored = await readStoredModel();
   if (!stored || stored.bytes !== WHISPER_BASE_MODEL.bytes || stored.blob.size !== WHISPER_BASE_MODEL.bytes ||
       stored.sha256 !== WHISPER_BASE_MODEL.sha256) return null;
-  if (await digestBlob(stored.blob) !== WHISPER_BASE_MODEL.sha256) {
-    await removeStoredModel();
-    return null;
-  }
+  // The complete model is checksum-verified before its first cache write. Avoid
+  // allocating another 57 MiB ArrayBuffer every time the tool screen is opened.
   return stored;
 }
 
 export async function isWhisperBaseInstalled(): Promise<boolean> {
   if (!("indexedDB" in globalThis) || !("caches" in globalThis) || !("crypto" in globalThis)) return false;
-  return (await getStoredAndVerify()) !== null;
+  return (await getStoredModel()) !== null;
 }
 
 export async function installWhisperBase(options: { signal?: AbortSignal; onProgress?: (progress: number) => void } = {}): Promise<void> {
   if (!("indexedDB" in globalThis) || !("caches" in globalThis) || !crypto.subtle) {
     throw new Error("This browser does not support secure offline storage required for local transcription.");
+  }
+  if (typeof navigator.deviceMemory === "number" && navigator.deviceMemory < 4) {
+    throw new Error("Whisper Base needs a device with at least 4 GB of RAM for safe local inference.");
   }
   const estimate = await navigator.storage?.estimate?.();
   const available = typeof estimate?.quota === "number" && typeof estimate?.usage === "number"
