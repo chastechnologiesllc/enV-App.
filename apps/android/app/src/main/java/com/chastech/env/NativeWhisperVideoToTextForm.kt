@@ -55,6 +55,9 @@ fun NativeWhisperVideoToTextForm() {
 
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
             selectedVideo = uri
             selectedName = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "Selected video"
             output = ""
@@ -67,7 +70,7 @@ fun NativeWhisperVideoToTextForm() {
                 runCatching {
                     withContext(Dispatchers.IO) {
                         context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(output) }
-                            ?: error("Could not open the selected destination.")
+                            ?: throw IllegalStateException("Could not open the selected destination.")
                     }
                 }.onFailure { error = it.message ?: "Transcript export failed." }
             }
@@ -86,7 +89,7 @@ fun NativeWhisperVideoToTextForm() {
         installProgress = 0f
         scope.launch {
             runCatching {
-                NativeWhisperModel.install(context) { percent -> installProgress = percent / 100f }
+                NativeWhisperModel.install(context) { percent -> scope.launch { installProgress = percent / 100f } }
             }.onSuccess {
                 installed = true
                 showInstall = false
@@ -108,7 +111,7 @@ fun NativeWhisperVideoToTextForm() {
         scope.launch {
             runCatching {
                 NativeWhisperVideoEngine.transcribe(context, uri, language.trim().ifBlank { "auto" }, translate) { fraction ->
-                    progress = fraction.coerceIn(0f, 1f)
+                    scope.launch { progress = fraction.coerceIn(0f, 1f) }
                 }
             }.onSuccess {
                 output = it
