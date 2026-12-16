@@ -55,6 +55,12 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Apply non-breaking dependency security fixes
+        run: |
+          npm audit fix --no-fund
+          npm run audit:dependencies
+          npm ci --no-audit --no-fund
+
       - name: Regenerate canonical tool registry and native catalogues
         run: |
           node --experimental-strip-types scripts/gen-catalog.mjs
@@ -96,9 +102,13 @@ jobs:
           npm run check:native-backend-forms
           npm run check:catalog
           npm run check:catalog-runtime
+          node scripts/coming-soon-deep-audit.mjs
 
       - name: Typecheck Web application
         run: npm run typecheck
+
+      - name: Run Web tests
+        run: npm test
 
       - name: Build production Web application
         run: npm run build
@@ -112,6 +122,7 @@ jobs:
         run: |
           set -euo pipefail
           generated_paths=(
+            package-lock.json
             src/data/catalog.ts
             apps/shared/catalog.json
             apps/shared/native-engine-inventory.json
