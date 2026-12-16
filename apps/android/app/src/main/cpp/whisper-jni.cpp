@@ -57,20 +57,27 @@ Java_com_chastech_env_NativeWhisperBindings_transcribe(JNIEnv * env, jobject, jl
     params.suppress_blank = true;
 
     const int result = whisper_full(ctx, params, samples, count);
+    if (language_code) env->ReleaseStringUTFChars(language, language_code);
+    std::fill(samples, samples + count, 0.0f);
+    env->ReleaseFloatArrayElements(pcm, samples, JNI_ABORT);
+    if (result != 0) {
+        jclass exception = env->FindClass("java/lang/IllegalStateException");
+        if (exception) env->ThrowNew(exception, "Whisper failed to transcribe this audio segment.");
+        return nullptr;
+    }
+
     std::ostringstream output;
     output << "[";
-    if (result == 0) {
-        const int segments = whisper_full_n_segments(ctx);
-        for (int i = 0; i < segments; ++i) {
-            if (i) output << ",";
-            output << "{\"text\":\"" << json_escape(whisper_full_get_segment_text(ctx, i))
-                   << "\",\"start\":" << (static_cast<double>(whisper_full_get_segment_t0(ctx, i)) / 100.0)
-                   << ",\"end\":" << (static_cast<double>(whisper_full_get_segment_t1(ctx, i)) / 100.0) << "}";
-        }
+    const int segments = whisper_full_n_segments(ctx);
+    for (int i = 0; i < segments; ++i) {
+        if (i) output << ",";
+        output << "{\\"text\\":\\"" << json_escape(whisper_full_get_segment_text(ctx, i))
+               << "\\",\\"start\\":"
+               << (static_cast<double>(whisper_full_get_segment_t0(ctx, i)) / 100.0)
+               << ",\\"end\\":"
+               << (static_cast<double>(whisper_full_get_segment_t1(ctx, i)) / 100.0) << "}";
     }
     output << "]";
-    if (language_code) env->ReleaseStringUTFChars(language, language_code);
-    env->ReleaseFloatArrayElements(pcm, samples, JNI_ABORT);
     return env->NewStringUTF(output.str().c_str());
 }
 
