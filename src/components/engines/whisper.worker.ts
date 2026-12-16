@@ -3,38 +3,44 @@ import { WHISPER_BASE_MODEL } from "@/lib/transcription/whisper-model";
 type WhisperSegment = { text: string; start: number; end: number };
 type WorkerRequest =
   | { type: "load"; model: ArrayBuffer }
-  | { type: "transcribe"; id: number; audio: ArrayBuffer; language: string; translate: boolean; offset: number }
+  | { type: "transcribe"; id: number; audio: ArrayBuffer; language: string; translate: boolean }
   | { type: "release" };
 
-declare const createWhisperModule: (options?: Record<string, unknown>) => Promise<{
+type WhisperRuntime = {
   FS: { writeFile(path: string, data: Uint8Array): void; unlink(path: string): void };
   initModel(path: string): boolean;
   releaseModel(): void;
   transcribe(audio: Float32Array, language: string, translate: boolean, threads: number): WhisperSegment[];
-}>;
+};
+type WhisperFactory = (options?: Record<string, unknown>) => Promise<WhisperRuntime>;
 
-let modulePromise: ReturnType<typeof createWhisperModule> | null = null;
-let whisper: Awaited<ReturnType<typeof createWhisperModule>> | null = null;
+let modulePromise: Promise<WhisperRuntime> | null = null;
+let whisper: WhisperRuntime | null = null;
 let busy = false;
 
-async function loadRuntime() {
+async function loadRuntime(): Promise<WhisperRuntime> {
   if (!modulePromise) {
-    const request = new Request(new URL(WHISPER_BASE_MODEL.runtimeUrl, self.location.origin).href);
-    const cached = await caches.match(request);
-    if (!cached) throw new Error("The local Whisper runtime is not installed. Open the setup panel and install it first.");
-    const source = await cached.text();
-    const runtimeBlob = new Blob([source], { type: "text/javascript" });
-    const runtimeUrl = URL.createObjectURL(runtimeBlob);
-    try {
-      importScripts(runtimeUrl);
-    } finally {
-      URL.revokeObjectURL(runtimeUrl);
-    }
-    if (typeof createWhisperModule !== "function") throw new Error("The local Whisper runtime could not be initialized.");
-    modulePromise = createWhisperModule({ print: () => undefined, printErr: () => undefined });
+    modulePromise = (async () => {
+      const request = new Request(new URL(WHISPER_BASE_MODEL.runtimeUrl, self.location.origin).href);
+      const cached = await caches.match(request);
+      if (!cached) throw new Error("The on-device Whisper runtime is not installed. Reopen Video to Text and install its dependencies.");
+      const source = await cached.text();
+      const runtimeBlob = new Blob([source], { type: "text/javascript" });
+      const runtimeUrl = URL.createObjectURL(runtimeBlob);
+      try {
+        const runtimeModule = await import(/* @vite-ignore */ runtimeUrl) as { default?: WhisperFactory };
+        const factory = runtimeModule.default;
+        if (typeof factory !== "function") throw new Error("The Whisper runtime entry point is invalid.");
+        return await factory({ print: () => undefined, printErr: () => undefined });
+      } finally {
+        URL.revokeObjectURL(runtimeUrl);
+      }
+    })().catch((error) => {
+      modulePromise = null;
+      throw error;
+    });
   }
-  whisper = await modulePromise;
-  return whisper;
+  return modulePromise;
 }
 
 self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
@@ -44,10 +50,17 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       if (busy) throw new Error("Whisper is currently transcribing another segment.");
       const runtime = await loadRuntime();
       const bytes = new Uint8Array(message.model);
-      runtime.FS.writeFile("/whisper-base-q5_1.bin", bytes);
-      bytes.fill(0);
-      if (!runtime.initModel("/whisper-base-q5_1.bin")) throw new Error("Whisper rejected the installed model file.");
+      try {
+        runtime.FS.writeFile("/whisper-base-q5_1.bin", bytes);
+      } finally {
+        bytes.fill(0);
+      }
+      if (!runtime.initModel("/whisper-base-q5_1.bin")) {
+        runtime.FS.unlink("/whisper-base-q5_1.bin");
+        throw new Error("Whisper rejected the installed model file.");
+      }
       runtime.FS.unlink("/whisper-base-q5_1.bin");
+      whisper = runtime;
       self.postMessage({ type: "ready" });
       return;
     }
@@ -56,8 +69,9 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       busy = true;
       const audio = new Float32Array(message.audio);
       try {
-        const segments = whisper.transcribe(audio, message.language, message.translate, Math.max(1, Math.min(4, Math.floor((navigator.hardwareConcurrency || 2) / 2))));
-        self.postMessage({ type: "result", id: message.id, offset: message.offset, segments });
+        const threads = Math.max(1, Math.min(2, Math.floor((navigator.hardwareConcurrency || 2) / 3) || 1));
+        const segments = whisper.transcribe(audio, message.language, message.translate, threads);
+        self.postMessage({ type: "result", id: message.id, segments });
       } finally {
         audio.fill(0);
         busy = false;
@@ -65,11 +79,9 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       return;
     }
     if (message.type === "release") {
-      if (whisper) {
-        whisper.releaseModel();
-        whisper = null;
-        modulePromise = null;
-      }
+      if (whisper) whisper.releaseModel();
+      whisper = null;
+      modulePromise = null;
       self.postMessage({ type: "released" });
     }
   } catch (error) {
