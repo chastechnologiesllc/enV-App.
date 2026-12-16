@@ -165,6 +165,22 @@
         "scope": "native product/SKU/order/inventory/pricing/discount/shipping/return calculations and local workflow outputs; live store/carrier operations require an explicitly authorised integration"
       },
       "remoteFallback": false
+    },
+    "video-transcription": {
+      "web": {
+        "mode": "local",
+        "implementation": "src/components/engines/local-whisper-video-to-text-engine.tsx; src/lib/transcription/whisper-model.ts; scripts/whisper/wasm/"
+      },
+      "android": {
+        "mode": "unsupported",
+        "next": "Native whisper.cpp JNI runtime, device-local Base Q5_1 model cache, and streaming MediaExtractor/MediaCodec audio decoder."
+      },
+      "ios": {
+        "mode": "unsupported",
+        "next": "Native whisper.cpp XCFramework, device-local Base Q5_1 model cache, and streaming AVAssetReader audio decoder."
+      },
+      "remoteFallback": false,
+      "consent": "required"
     }
   },
   "rules": [
