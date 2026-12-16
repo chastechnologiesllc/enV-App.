@@ -52,8 +52,7 @@ private enum NativeWhisperBaseModel {
 
         let partial = destination.appendingPathExtension("part")
         try? FileManager.default.removeItem(at: partial)
-        try FileManager.default.copyItem(at: temporary, to: partial)
-        try? FileManager.default.removeItem(at: temporary)
+        try FileManager.default.moveItem(at: temporary, to: partial)
         try? FileManager.default.removeItem(at: destination)
         try FileManager.default.moveItem(at: partial, to: destination)
         progress(1)
@@ -263,6 +262,7 @@ struct NativeWhisperVideoToTextView: View {
     @State private var installed = false
     @State private var showImporter = false
     @State private var videoURL: URL?
+    @State private var hasSecurityScope = false
     @State private var language = "auto"
     @State private var translate = false
     @State private var transcribing = false
@@ -293,6 +293,12 @@ struct NativeWhisperVideoToTextView: View {
                 .disabled(transcribing)
             Toggle("Translate to English", isOn: $translate).disabled(transcribing)
 
+            if installing {
+                ProgressView()
+                Text("Installing Whisper Base on this device…").font(.caption).foregroundStyle(Color.envMuted)
+            } else if !installed {
+                Button("Install offline model") { showInstall = true }.buttonStyle(.bordered)
+            }
             if transcribing {
                 ProgressView(value: progress)
                 Text("Transcribing locally · \(Int(progress * 100))%").font(.caption).foregroundStyle(Color.envMuted)
@@ -324,19 +330,22 @@ struct NativeWhisperVideoToTextView: View {
             installed = NativeWhisperBaseModel.isInstalled()
             showInstall = !installed
         }
+        .onDisappear {
+            if hasSecurityScope, let videoURL {
+                videoURL.stopAccessingSecurityScopedResource()
+                hasSecurityScope = false
+            }
+        }
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.movie, .mpeg4Movie, .quickTimeMovie], allowsMultipleSelection: false) { result in
             switch result {
             case .success(let urls):
                 guard let url = urls.first else { return }
+                if hasSecurityScope, let previous = videoURL { previous.stopAccessingSecurityScopedResource() }
                 let access = url.startAccessingSecurityScopedResource()
-                defer { if access { url.stopAccessingSecurityScopedResource() } }
-                let local = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "-" + url.lastPathComponent)
-                do {
-                    try FileManager.default.copyItem(at: url, to: local)
-                    videoURL = local
-                    transcript = ""
-                    error = ""
-                } catch { self.error = error.localizedDescription }
+                videoURL = url
+                hasSecurityScope = access
+                transcript = ""
+                error = ""
             case .failure(let failure):
                 error = failure.localizedDescription
             }
@@ -377,10 +386,12 @@ struct NativeWhisperVideoToTextView: View {
         transcribing = true
         transcript = ""
         error = ""
+        let selectedLanguage = language.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "auto" : language.trimmingCharacters(in: .whitespacesAndNewlines)
+        let shouldTranslate = translate
         Task {
             do {
                 let text = try await Task.detached(priority: .userInitiated) {
-                    try await NativeWhisperVideoEngine.transcribe(video: videoURL, language: language.isEmpty ? "auto" : language, translate: translate) { value in
+                    try await NativeWhisperVideoEngine.transcribe(video: videoURL, language: selectedLanguage, translate: shouldTranslate) { value in
                         Task { @MainActor in progress = value }
                     }
                 }.value
