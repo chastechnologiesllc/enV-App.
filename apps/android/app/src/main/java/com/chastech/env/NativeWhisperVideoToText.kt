@@ -179,7 +179,7 @@ internal object NativeWhisperVideoEngine {
             var sourceFrames = 0L
             var nextOutputPosition = 0.0
             var previous: Float? = null
-            val ratio = sourceRate.toDouble() / TARGET_RATE
+            var ratio = sourceRate.toDouble() / TARGET_RATE
             val info = MediaCodec.BufferInfo()
             var inputEnded = false
             var outputEnded = false
@@ -218,6 +218,7 @@ internal object NativeWhisperVideoEngine {
                         val decodedFormat = decoder.outputFormat
                         sourceRate = decodedFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                         channels = decodedFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                        ratio = sourceRate.toDouble() / TARGET_RATE
                     }
                     outputIndex >= 0 -> {
                         val buffer = decoder.getOutputBuffer(outputIndex)
