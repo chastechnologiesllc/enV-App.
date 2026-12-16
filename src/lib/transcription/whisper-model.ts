@@ -5,6 +5,7 @@ export const WHISPER_BASE_MODEL = {
   sha256: "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
   fileName: "ggml-base-q5_1.bin",
   runtimeUrl: "/vendor/whisper/whisper-runtime.js",
+  workletUrl: "/vendor/whisper/whisper-audio-worklet.js",
 } as const;
 
 const DATABASE = "env-local-models";
@@ -103,6 +104,13 @@ export async function installWhisperBase(options: { signal?: AbortSignal; onProg
   const runtimeType = (runtimeResponse.headers.get("content-type") ?? "").toLowerCase();
   if (!runtimeResponse.ok || !/javascript|ecmascript/.test(runtimeType)) {
     throw new Error("The local Whisper runtime could not be installed on this device.");
+  }
+  const workletResponse = await fetch(new URL(WHISPER_BASE_MODEL.workletUrl, location.origin), {
+    signal: options.signal, credentials: "same-origin", cache: "no-cache",
+  });
+  const workletType = (workletResponse.headers.get("content-type") ?? "").toLowerCase();
+  if (!workletResponse.ok || !/javascript|ecmascript/.test(workletType)) {
+    throw new Error("The local audio-processing dependency could not be installed on this device.");
   }
 
   const existing = await getStoredAndVerify();
