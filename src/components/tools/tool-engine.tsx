@@ -51,6 +51,7 @@ const MockupsCategoryEngine = lazy(() => import("@/components/engines/mockups-ca
 const SocialEngine = lazy(() => import("@/components/engines/social-engine").then((m) => ({ default: m.SocialEngine })));
 const CelebrationEngine = lazy(() => import("@/components/engines/celebration-engine").then((m) => ({ default: m.CelebrationEngine })));
 const TranscriptionEngine = lazy(() => import("@/components/engines/transcription-engine").then((m) => ({ default: m.TranscriptionEngine })));
+const LocalWhisperVideoToTextEngine = lazy(() => import("@/components/engines/local-whisper-video-to-text-engine").then((m) => ({ default: m.LocalWhisperVideoToTextEngine })));
 const ImageToolsEngine = lazy(() => import("@/components/engines/image-tools-engine").then((m) => ({ default: m.ImageToolsEngine })));
 const DocumentToolsEngine = lazy(() => import("@/components/engines/document-tools-engine").then((m) => ({ default: m.DocumentToolsEngine })));
 const BackendToolEngine = lazy(() => import("@/components/engines/backend-tool-engine").then((m) => ({ default: m.BackendToolEngine })));
@@ -100,9 +101,10 @@ function ToolEngineView({ tool, initialMode, initialAction, initialOp }: ToolEng
   // The E-commerce family is implemented by its shared local workflow engine.
   if (tool.category === "ecommerce") return <EcommerceEngine toolId={tool.id} />;
   if (tool.status === "planned") return <ComingSoonPanel tool={tool} />;
-  // Transcription has a file-oriented contract even though it is served by a
-  // backend processor. Keep it ahead of the generic custom-backend fallback,
-  // which is intended for JSON/text tools and cannot accept media files.
+  // Video to Text is a separate on-device Whisper workflow; other transcription
+  // tools continue to use their existing processor until independently migrated.
+  if (tool.id === "video-to-text") return <LocalWhisperVideoToTextEngine />;
+  // The remaining transcription tools use the existing file-oriented processor.
   if (tool.engine.type === "custom" && tool.engine.id === "transcription") {
     const format = tool.id.endsWith("-subtitles") ? "srt" : "txt";
     return <TranscriptionEngine mode={tool.category === "audio" ? "audio" : "video"} format={format} />;
