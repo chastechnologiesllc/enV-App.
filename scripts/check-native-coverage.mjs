@@ -81,8 +81,22 @@ const readIds = (platform) => {
 };
 const android = readIds('android');
 const ios = readIds('ios');
+const nativeOnlyRouteAliases = new Set([
+  'audio-joiner-local', 'audio-metronome', 'audio-recorder', 'audio-tone-generator',
+]);
+for (const id of nativeOnlyRouteAliases) {
+  if (!nativeAnalyzerEngine.includes(id) && id !== 'audio-recorder') {
+    throw new Error(`Android native audio engine is missing internal route ${id}.`);
+  }
+  if (!iosAnalyzerRoutes.includes(id)) {
+    throw new Error(`iOS native audio dispatcher is missing internal route ${id}.`);
+  }
+}
 const validate = (label, ids) => {
-  const invalid = [...ids].filter((id) => !byId.has(id) || !['active', 'beta'].includes(byId.get(id).status));
+  const invalid = [...ids].filter((id) => {
+    const tool = byId.get(id);
+    return tool ? !['active', 'beta'].includes(tool.status) : !nativeOnlyRouteAliases.has(id);
+  });
   if (invalid.length) throw new Error(`${label} contains unknown/planned IDs: ${invalid.join(', ')}`);
 };
 validate('Android', android); validate('iOS', ios);
