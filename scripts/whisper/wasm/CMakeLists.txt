@@ -2,10 +2,10 @@ cmake_minimum_required(VERSION 3.20)
 project(env_whisper_wasm LANGUAGES C CXX)
 
 if(NOT EMSCRIPTEN)
-  message(FATAL_ERROR "The enV browser Whisper runtime must be built with Emscripten.")
+  message(FATAL_ERROR "The browser Whisper runtime must be built with Emscripten.")
 endif()
 if(NOT DEFINED WHISPER_CPP_SOURCE_DIR OR NOT EXISTS "${WHISPER_CPP_SOURCE_DIR}/CMakeLists.txt")
-  message(FATAL_ERROR "WHISPER_CPP_SOURCE_DIR must point to the pinned whisper.cpp checkout.")
+  message(FATAL_ERROR "WHISPER_CPP_SOURCE_DIR must point to the pinned whisper.cpp source checkout.")
 endif()
 
 set(WHISPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -24,6 +24,7 @@ target_compile_features(env-whisper-wasm PRIVATE cxx_std_17)
 target_link_options(env-whisper-wasm PRIVATE
   "--bind"
   "-sMODULARIZE=1"
+  "-sEXPORT_ES6=1"
   "-sEXPORT_NAME=createWhisperModule"
   "-sENVIRONMENT=worker"
   "-sSINGLE_FILE=1"
@@ -31,12 +32,14 @@ target_link_options(env-whisper-wasm PRIVATE
   "-sEXPORTED_RUNTIME_METHODS=['FS']"
   "-sALLOW_MEMORY_GROWTH=1"
   "-sINITIAL_MEMORY=268435456"
-  "-sMAXIMUM_MEMORY=1073741824"
+  "-sMAXIMUM_MEMORY=805306368"
   "-sSTACK_SIZE=8388608"
   "-sASSERTIONS=0"
 )
+set(_whisper_output "${CMAKE_SOURCE_DIR}/../../../public/vendor/whisper")
+file(MAKE_DIRECTORY "${_whisper_output}")
 set_target_properties(env-whisper-wasm PROPERTIES
   OUTPUT_NAME "whisper-runtime"
   SUFFIX ".js"
-  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/../../../public/vendor/whisper"
+  RUNTIME_OUTPUT_DIRECTORY "${_whisper_output}"
 )
