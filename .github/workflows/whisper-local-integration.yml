@@ -119,7 +119,7 @@ jobs:
             public/vendor/whisper/whisper-runtime.js
           )
           git diff --check
-          if git diff --quiet -- "${generated_paths[@]}"; then
+          if [[ -z "$(git status --porcelain -- "${generated_paths[@]}")" ]]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
