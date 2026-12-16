@@ -21,20 +21,13 @@ let busy = false;
 async function loadRuntime(): Promise<WhisperRuntime> {
   if (!modulePromise) {
     modulePromise = (async () => {
-      const request = new Request(new URL(WHISPER_BASE_MODEL.runtimeUrl, self.location.origin).href);
-      const cached = await caches.match(request);
-      if (!cached) throw new Error("The on-device Whisper runtime is not installed. Reopen Video to Text and install its dependencies.");
-      const source = await cached.text();
-      const runtimeBlob = new Blob([source], { type: "text/javascript" });
-      const runtimeUrl = URL.createObjectURL(runtimeBlob);
-      try {
-        const runtimeModule = await import(/* @vite-ignore */ runtimeUrl) as { default?: WhisperFactory };
-        const factory = runtimeModule.default;
-        if (typeof factory !== "function") throw new Error("The Whisper runtime entry point is invalid.");
-        return await factory({ print: () => undefined, printErr: () => undefined });
-      } finally {
-        URL.revokeObjectURL(runtimeUrl);
-      }
+      const runtimeUrl = new URL(WHISPER_BASE_MODEL.runtimeUrl, self.location.origin).href;
+      // Import the version-pinned same-origin runtime directly. This avoids
+      // blob: script execution and therefore does not require weakening CSP.
+      const runtimeModule = await import(/* @vite-ignore */ runtimeUrl) as { default?: WhisperFactory };
+      const factory = runtimeModule.default;
+      if (typeof factory !== "function") throw new Error("The Whisper runtime entry point is invalid.");
+      return await factory({ print: () => undefined, printErr: () => undefined });
     })().catch((error) => {
       modulePromise = null;
       throw error;
