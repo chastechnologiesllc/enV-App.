@@ -9,6 +9,8 @@ import android.net.Uri
 import android.os.StatFs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.coroutineContext
 import org.json.JSONArray
 import java.io.File
 import java.net.HttpURLConnection
@@ -62,6 +64,7 @@ internal object NativeWhisperModel {
                     val buffer = ByteArray(64 * 1024)
                     var received = 0L
                     while (true) {
+                        coroutineContext.ensureActive()
                         val count = input.read(buffer)
                         if (count < 0) break
                         received += count
@@ -163,8 +166,8 @@ internal object NativeWhisperVideoEngine {
             require(track >= 0 && format != null) { "The selected video has no decodable audio track." }
             extractor.selectTrack(track)
             val mime = format!!.getString(MediaFormat.KEY_MIME)!!
-            val sourceRate = format!!.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-            val channels = format!!.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            var sourceRate = format!!.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            var channels = format!!.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
             val durationUs = if (format!!.containsKey(MediaFormat.KEY_DURATION)) format!!.getLong(MediaFormat.KEY_DURATION) else 0L
             decoder = MediaCodec.createDecoderByType(mime)
             decoder.configure(format, null, null, 0)
@@ -211,10 +214,15 @@ internal object NativeWhisperVideoEngine {
 
                 val outputIndex = decoder.dequeueOutputBuffer(info, 10_000)
                 when {
-                    outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> Unit
+                    outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                        val decodedFormat = decoder.outputFormat
+                        sourceRate = decodedFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                        channels = decodedFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                    }
                     outputIndex >= 0 -> {
                         val buffer = decoder.getOutputBuffer(outputIndex)
                         if (buffer != null && info.size > 0) {
+                            buffer.order(ByteOrder.nativeOrder())
                             buffer.position(info.offset); buffer.limit(info.offset + info.size)
                             val pcmEncoding = runCatching { decoder.outputFormat.getInteger(MediaFormat.KEY_PCM_ENCODING) }.getOrDefault(android.media.AudioFormat.ENCODING_PCM_16BIT)
                             val frameBytes = channels * if (pcmEncoding == android.media.AudioFormat.ENCODING_PCM_FLOAT) 4 else 2
