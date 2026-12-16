@@ -151,6 +151,9 @@ private enum NativeWhisperVideoEngine {
         translate: Bool,
         progress: @escaping @Sendable (Double) -> Void
     ) async throws -> String {
+        guard ProcessInfo.processInfo.physicalMemory >= 3_000_000_000 else {
+            throw NativeWhisperError.message("This device has too little memory for Whisper Base. Use a device with at least 3 GB of RAM.")
+        }
         let model = try NativeWhisperBaseModel.fileURL()
         guard NativeWhisperBaseModel.isInstalled() else {
             throw NativeWhisperError.message("Install Whisper Base on this device before transcribing.")
@@ -326,9 +329,10 @@ struct NativeWhisperVideoToTextView: View {
                 .background(Color.envCard, in: RoundedRectangle(cornerRadius: 12))
             }
         }
-        .onAppear {
-            installed = NativeWhisperBaseModel.isInstalled()
-            showInstall = !installed
+        .task {
+            let ready = await Task.detached(priority: .utility) { NativeWhisperBaseModel.isInstalled() }.value
+            installed = ready
+            showInstall = !ready
         }
         .onDisappear {
             if hasSecurityScope, let videoURL {
