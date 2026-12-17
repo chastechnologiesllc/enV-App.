@@ -207,14 +207,15 @@ export function LocalWhisperVideoToTextEngine() {
       <section role="dialog" aria-modal="true" aria-labelledby="whisper-install-title" className="w-full max-w-md rounded-2xl border border-border bg-surface p-5 shadow-2xl">
         <div className="flex items-start gap-3">
           <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><Download className="size-5" aria-hidden="true" /></div>
-          <div><h2 id="whisper-install-title" className="text-base font-semibold">Prepare offline transcription</h2><p className="mt-1 text-sm text-muted">Install Whisper Base multilingual on this device once. The model is downloaded directly from its publisher, verified and cached locally. Your video is never uploaded.</p></div>
+          <div><h2 id="whisper-install-title" className="text-base font-semibold">Prepare offline transcription</h2><p className="mt-1 text-sm text-muted">Install the browser runtime and Whisper Base multilingual once. Both are version-pinned, verified and cached on this device; the model downloads directly from its publisher. Your video is never uploaded.</p></div>
         </div>
         <div className="my-4 rounded-xl border border-border bg-surface-2 p-3 text-sm">
-          <div className="flex items-center justify-between"><span className="font-medium">Whisper Base Q5_1</span><span className="tabular-nums text-muted">57 MiB</span></div>
-          <p className="mt-1 text-xs text-muted">One-time installation · cached on this device · offline reuse</p>
+          <div className="flex items-center justify-between"><span className="font-medium">whisper.cpp browser runtime</span><span className="text-xs text-muted">Pinned build</span></div>
+          <div className="mt-2 flex items-center justify-between"><span className="font-medium">Whisper Base Q5_1 multilingual model</span><span className="tabular-nums text-muted">57 MiB</span></div>
+          <p className="mt-1 text-xs text-muted">Both dependencies are verified and cached on this device for offline reuse.</p>
           {installing ? <div className="mt-3"><div className="h-2 overflow-hidden rounded-full bg-border"><div className="h-full rounded-full bg-accent" style={{ width: `${installProgress}%` }} /></div><p className="mt-1 text-right text-xs text-muted">{installProgress}%</p></div> : null}
         </div>
-        <div className="flex justify-end gap-2"><Button variant="ghost" disabled={installing} onClick={() => setDialog(false)}>Not now</Button><Button disabled={installing} onClick={() => void install()}>{installing ? "Installing…" : "Install on this device"}</Button></div>
+        <div className="flex justify-end gap-2"><Button variant="ghost" disabled={installing} onClick={() => setDialog(false)}>Not now</Button><Button disabled={installing} onClick={() => void install()}>{installing ? "Installing dependencies…" : "Install on this device"}</Button></div>
       </section>
     </div> : null}
 
