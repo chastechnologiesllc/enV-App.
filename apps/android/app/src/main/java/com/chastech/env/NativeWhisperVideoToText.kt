@@ -46,6 +46,7 @@ internal object NativeWhisperModel {
             progress(100); return@withContext
         }
         val partial = File(modelDir, "$FILE_NAME.part")
+        var lastReportedProgress = -1
         partial.delete()
         val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20_000
@@ -71,7 +72,8 @@ internal object NativeWhisperModel {
                         require(received <= MODEL_BYTES) { "The downloaded model exceeded its expected size." }
                         digest.update(buffer, 0, count)
                         output.write(buffer, 0, count)
-                        progress(min(99, (received * 100 / MODEL_BYTES).toInt()))
+                        val percent = min(99, (received * 100 / MODEL_BYTES).toInt())
+                        if (percent != lastReportedProgress) { lastReportedProgress = percent; progress(percent) }
                     }
                     buffer.fill(0)
                     require(received == MODEL_BYTES) { "The Whisper model download was incomplete." }
@@ -158,6 +160,7 @@ internal object NativeWhisperVideoEngine {
     private suspend fun decode(uri: Uri, context: Context, onProgress: (Float) -> Unit, consume: (FloatArray, Double) -> Unit) {
         val extractor = MediaExtractor()
         var decoder: MediaCodec? = null
+        var activeChunk: FloatArray? = null
         try {
             extractor.setDataSource(context, uri, null)
             var track = -1
@@ -179,6 +182,7 @@ internal object NativeWhisperVideoEngine {
             decoder.start()
 
             val chunk = FloatArray(CHUNK_SAMPLES)
+            activeChunk = chunk
             var chunkSize = 0
             var totalOutput = 0L
             var sourceFrames = 0L
@@ -275,6 +279,7 @@ internal object NativeWhisperVideoEngine {
             chunk.fill(0f)
             onProgress(1f)
         } finally {
+            activeChunk?.fill(0f)
             runCatching { decoder?.stop() }
             runCatching { decoder?.release() }
             extractor.release()

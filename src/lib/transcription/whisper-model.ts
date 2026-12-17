@@ -183,7 +183,9 @@ export async function installWhisperBase(options: { signal?: AbortSignal; onProg
 
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
+  const blobParts: BlobPart[] = [];
   let received = 0;
+  let blob: Blob | null = null;
   try {
     while (true) {
       const { done, value } = await reader.read();
@@ -196,17 +198,32 @@ export async function installWhisperBase(options: { signal?: AbortSignal; onProg
         options.onProgress?.(Math.min(99, 15 + Math.floor(received / WHISPER_BASE_MODEL.bytes * 84)));
       }
     }
-  } finally { reader.releaseLock(); }
-
-  if (received !== WHISPER_BASE_MODEL.bytes) throw new Error("The model download was incomplete. It was not installed.");
-  const blobParts: BlobPart[] = chunks.map((chunk) => {
-    if (!(chunk.buffer instanceof ArrayBuffer)) {
-      throw new Error("The downloaded model buffer is not compatible with secure local storage.");
+    if (received !== WHISPER_BASE_MODEL.bytes) throw new Error("The model download was incomplete. It was not installed.");
+    for (const chunk of chunks) {
+      if (!(chunk.buffer instanceof ArrayBuffer)) {
+        throw new Error("The downloaded model buffer is not compatible with secure local storage.");
+      }
+      blobParts.push(new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength));
     }
-    return new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength);
-  });
-  const blob = new Blob(blobParts, { type: "application/octet-stream" });
-  chunks.length = 0;
+    // Blob takes its own immutable copy. Wipe the streamed download buffers and
+    // drop every reference before allocating the digest ArrayBuffer below.
+    blob = new Blob(blobParts, { type: "application/octet-stream" });
+    for (const chunk of chunks) chunk.fill(0);
+    chunks.length = 0;
+    blobParts.length = 0;
+  } catch (cause) {
+    for (const chunk of chunks) chunk.fill(0);
+    for (const part of blobParts) if (part instanceof Uint8Array) part.fill(0);
+    await reader.cancel(cause).catch(() => undefined);
+    throw cause;
+  } finally {
+    reader.releaseLock();
+    for (const chunk of chunks) chunk.fill(0);
+    for (const part of blobParts) if (part instanceof Uint8Array) part.fill(0);
+    chunks.length = 0;
+    blobParts.length = 0;
+  }
+  if (!blob) throw new Error("The downloaded model could not be prepared for local storage.");
   const digest = await digestBlob(blob);
   if (digest !== WHISPER_BASE_MODEL.sha256) throw new Error("The Whisper model failed its SHA-256 integrity check.");
   const installedAt = Date.now();

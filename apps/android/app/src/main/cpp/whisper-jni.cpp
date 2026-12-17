@@ -42,7 +42,17 @@ Java_com_chastech_env_NativeWhisperBindings_transcribe(JNIEnv * env, jobject, jl
     if (count <= 0 || count > 30 * WHISPER_SAMPLE_RATE) return env->NewStringUTF("[]");
     jboolean is_copy = JNI_FALSE;
     jfloat * samples = env->GetFloatArrayElements(pcm, &is_copy);
+    if (!samples) {
+        jclass exception = env->FindClass("java/lang/OutOfMemoryError");
+        if (exception) env->ThrowNew(exception, "Could not allocate the local Whisper audio buffer.");
+        return nullptr;
+    }
     const char * language_code = language ? env->GetStringUTFChars(language, nullptr) : nullptr;
+    if (language && !language_code) {
+        std::fill(samples, samples + count, 0.0f);
+        env->ReleaseFloatArrayElements(pcm, samples, JNI_ABORT);
+        return nullptr;
+    }
     auto params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
     params.print_realtime = false;
     params.print_progress = false;

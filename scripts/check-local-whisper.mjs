@@ -27,6 +27,9 @@ assert.ok(localDispatch >= 0 && backendDispatch > localDispatch, "The local Vide
 
 const webEngine = read("src/components/engines/local-whisper-video-to-text-engine.tsx");
 assert.match(webEngine, /new Worker\(new URL\("\.\/whisper\.worker\.ts"/);
+assert.match(webEngine, /worker\.addEventListener\("error"/);
+assert.match(webEngine, /worker\.addEventListener\("messageerror"/);
+assert.match(webEngine, /video\.preload = "metadata"/);
 assert.match(webEngine, /loadWhisperBaseBytes\(\)/);
 assert.match(webEngine, /URL\.createObjectURL\(file\)/);
 assert.match(webEngine, /createMediaElementSource\(video\)/);
@@ -48,6 +51,13 @@ assert.ok(webModel.includes("WHISPER_BASE_MODEL"), "The Web installer must use t
 assert.ok(webModelConfig.includes(model.sha256), "Web must pin the shared model checksum.");
 assert.ok(webModelConfig.includes(model.source), "Web must download only the pinned upstream artifact.");
 assert.match(webModel, /digestBlob\(stored\.blob\)/);
+const blobCreation = webModel.indexOf("blob = new Blob(blobParts");
+const streamedBufferWipe = webModel.indexOf("for (const chunk of chunks) chunk.fill(0)", blobCreation);
+const digestAfterWipe = webModel.indexOf("digestBlob(blob)", blobCreation);
+assert.ok(blobCreation >= 0 && streamedBufferWipe > blobCreation && digestAfterWipe > streamedBufferWipe,
+  "The original streamed model buffers must be zeroed before allocating the full digest buffer.");
+assert.match(webModel, /await reader\.cancel\(cause\)/, "A failed download must cancel its reader and release partial buffers.");
+assert.match(webModel, /blobParts\.length = 0/);
 assert.match(webModel, /indexedDB/);
 assert.match(webModel, /navigator\.storage\?\.persist/);
 assert.match(webModel, /WHISPER_BASE_MODEL\.bytes/);
@@ -97,6 +107,11 @@ const androidBackendDispatch = androidMain.indexOf("NativeBackendEngine.supports
 assert.ok(androidNativeDispatch >= 0 && androidBackendDispatch > androidNativeDispatch, "Android must classify Video to Text locally before backend routing.");
 assert.match(androidMain, /NativeWhisperVideoToTextForm\(\)/);
 const android = read("apps/android/app/src/main/java/com/chastech/env/NativeWhisperVideoToText.kt");
+assert.match(android, /activeChunk\?\.fill\(0f\)/);
+assert.match(android, /lastReportedProgress/);
+const androidJni = read("apps/android/app/src/main/cpp/whisper-jni.cpp");
+assert.match(androidJni, /if \(!samples\)/);
+assert.match(androidJni, /OutOfMemoryError/);
 assert.match(android, /MediaExtractor/);
 assert.match(android, /MediaCodec/);
 assert.match(android, /TARGET_RATE\s*=\s*16_000/);
@@ -124,6 +139,8 @@ assert.match(iosViews, /if tool\.id == "video-to-text" \|\| tool\.id == "music-d
 const ios = read("apps/ios/enV/NativeWhisperVideoToText.swift");
 assert.match(ios, /AVAssetReader/);
 assert.match(ios, /AVAssetReaderTrackOutput/);
+assert.match(ios, /defer \{ if reader\.status == \.reading \{ reader\.cancelReading\(\) \} \}/);
+assert.match(ios, /defer \{ whisper\.release\(\) \}/);
 assert.match(ios, /AVSampleRateKey:\s*16_000/);
 assert.match(ios, /30 \* 16_000/);
 assert.match(ios, /whisper_full\(/);

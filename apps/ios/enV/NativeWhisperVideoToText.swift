@@ -184,8 +184,10 @@ private enum NativeWhisperVideoEngine {
         guard reader.startReading() else {
             throw NativeWhisperError.message(reader.error?.localizedDescription ?? "The video audio decoder could not start.")
         }
+        defer { if reader.status == .reading { reader.cancelReading() } }
 
         let whisper = try NativeWhisperContext(model: model)
+        defer { whisper.release() }
         var chunk = [Float]()
         chunk.reserveCapacity(30 * 16_000)
         var lines = [String]()
@@ -240,7 +242,6 @@ private enum NativeWhisperVideoEngine {
             throw NativeWhisperError.message(reader.error?.localizedDescription ?? "The video's audio could not be decoded.")
         }
         try consume(&chunk)
-        whisper.release()
         progress(1)
         guard !lines.isEmpty else { throw NativeWhisperError.message("No speech segments were returned. The video may not contain speech.") }
         return lines.joined(separator: "\n")

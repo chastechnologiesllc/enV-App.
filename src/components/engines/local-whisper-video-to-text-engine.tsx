@@ -19,15 +19,36 @@ function workerRequest<T extends WorkerResponse["type"]>(worker: Worker, message
     const listener = (event: MessageEvent<WorkerResponse>) => {
       const data = event.data;
       if (data.type === "error" && (data.id === undefined || id === undefined || data.id === id)) {
-        worker.removeEventListener("message", listener);
+        cleanup();
         reject(new Error(data.message));
       } else if (data.type === expected && (id === undefined || !("id" in data) || data.id === id)) {
-        worker.removeEventListener("message", listener);
+        cleanup();
         resolve(data as Extract<WorkerResponse, { type: T }>);
       }
     };
+    const onWorkerError = (event: ErrorEvent) => {
+      event.preventDefault();
+      cleanup();
+      reject(new Error(event.message || "The local Whisper worker stopped unexpectedly."));
+    };
+    const onMessageError = () => {
+      cleanup();
+      reject(new Error("The local Whisper worker returned an unreadable response."));
+    };
+    const cleanup = () => {
+      worker.removeEventListener("message", listener);
+      worker.removeEventListener("error", onWorkerError);
+      worker.removeEventListener("messageerror", onMessageError);
+    };
     worker.addEventListener("message", listener);
-    worker.postMessage(message, transfer);
+    worker.addEventListener("error", onWorkerError);
+    worker.addEventListener("messageerror", onMessageError);
+    try {
+      worker.postMessage(message, transfer);
+    } catch (cause) {
+      cleanup();
+      reject(cause instanceof Error ? cause : new Error("The local Whisper worker request could not be sent."));
+    }
   });
 }
 
@@ -113,7 +134,7 @@ export function LocalWhisperVideoToTextEngine() {
       await workerRequest(worker, { type: "load", model }, [model], "ready");
 
       video = document.createElement("video");
-      video.preload = "auto";
+      video.preload = "metadata";
       video.playsInline = true;
       video.muted = true;
       video.src = mediaUrl = URL.createObjectURL(file);
