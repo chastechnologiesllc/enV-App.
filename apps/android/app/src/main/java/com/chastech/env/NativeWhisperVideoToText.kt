@@ -29,7 +29,7 @@ internal object NativeWhisperModel {
     private const val MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/c521a4b02f422512d734391fdf08bb08c0862f68/ggml-base-q5_1.bin"
     private const val FILE_NAME = "ggml-base-q5_1.bin"
 
-    fun installedFile(context: Context): File = File(File(context.filesDir, "models/whisper"), FILE_NAME)
+    fun installedFile(context: Context): File = File(File(context.noBackupFilesDir, "models/whisper"), FILE_NAME)
 
     suspend fun isInstalled(context: Context): Boolean = withContext(Dispatchers.IO) {
         val file = installedFile(context)
@@ -39,7 +39,7 @@ internal object NativeWhisperModel {
     suspend fun install(context: Context, progress: (Int) -> Unit) = withContext(Dispatchers.IO) {
         val modelDir = installedFile(context).parentFile ?: error("Local model directory unavailable.")
         if (!modelDir.exists() && !modelDir.mkdirs()) error("Unable to create local model storage.")
-        val stat = StatFs(context.filesDir.absolutePath)
+        val stat = StatFs(context.noBackupFilesDir.absolutePath)
         val available = stat.availableBytes
         require(available >= MODEL_BYTES * 2) { "Not enough free device storage. Whisper Base needs about 120 MB free for a safe install." }
         if (installedFile(context).let { it.isFile && it.length() == MODEL_BYTES && sha256(it) == SHA256 }) {
