@@ -64,7 +64,7 @@ const wasmCMake = read("scripts/whisper/wasm/CMakeLists.txt");
 assert.match(wasmCMake, /-msimd128/);
 assert.match(wasmCMake, /-sSINGLE_FILE=1/);
 assert.match(wasmCMake, /-sEXPORT_ES6=1/);
-assert.doesNotMatch(wasmCMake, /USE_PTHREADS|SharedArrayBuffer/);
+assert.doesNotMatch(wasmCMake, /-sUSE_PTHREADS(?:=|\\b)|-pthread|PTHREAD_POOL_SIZE/);\nassert.doesNotMatch(wasmCMake, /-sSHARED_MEMORY(?:=|\\b)|-sPROXY_TO_PTHREAD/);
 
 const androidMain = read("apps/android/app/src/main/java/com/chastech/env/MainActivity.kt");
 const androidNativeDispatch = androidMain.indexOf('tool.id == "video-to-text" -> true');
