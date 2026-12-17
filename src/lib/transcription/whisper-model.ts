@@ -13,7 +13,6 @@ export const WHISPER_BASE_MODEL = {
 
 const DATABASE = "env-local-models";
 const STORE = "models";
-const WHISPER_RUNTIME_CACHE = "env-whisper-runtime-whisper.cpp-v1.7.5-env1";
 let verifiedInstalledAt: number | null = null;
 type StoredModel = { id: string; blob: Blob; bytes: number; sha256: string; installedAt: number };
 
@@ -102,7 +101,7 @@ async function getStoredAndVerify(): Promise<StoredModel | null> {
 async function isWhisperRuntimeCached(): Promise<boolean> {
   if (!("caches" in globalThis) || !/^[a-f0-9]{64}$/.test(WHISPER_RUNTIME_MANIFEST.sha256) ||
       !Number.isSafeInteger(WHISPER_RUNTIME_MANIFEST.bytes) || WHISPER_RUNTIME_MANIFEST.bytes <= 0) return false;
-  const cache = await caches.open(WHISPER_RUNTIME_CACHE);
+  const cache = await caches.open(WHISPER_RUNTIME_MANIFEST.cacheName);
   const request = new Request(new URL(WHISPER_BASE_MODEL.runtimeUrl, location.origin).href);
   const response = await cache.match(request);
   return Boolean(response && response.headers.get("x-env-whisper-runtime-sha256") === WHISPER_RUNTIME_MANIFEST.sha256 &&
