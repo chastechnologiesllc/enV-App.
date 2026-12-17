@@ -108,17 +108,22 @@ jobs:
           set -euo pipefail
           runtime_bytes="$(wc -c < .artifacts/whisper/whisper-runtime.js)"
           runtime_sha256="$(sha256sum .artifacts/whisper/whisper-runtime.js | cut -d ' ' -f1)"
-          export WHISPER_RUNTIME_BYTES="$runtime_bytes" WHISPER_RUNTIME_SHA256="$runtime_sha256"
+          runtime_branch="whisper-runtime-v1.7.5-${runtime_sha256:0:16}"
+          echo "WHISPER_RUNTIME_BRANCH=$runtime_branch" >> "$GITHUB_ENV"
+          export WHISPER_RUNTIME_BYTES="$runtime_bytes" WHISPER_RUNTIME_SHA256="$runtime_sha256" WHISPER_RUNTIME_BRANCH="$runtime_branch"
           node --input-type=module <<'NODE'
           import { readFileSync, writeFileSync } from "node:fs";
           const bytes = Number(process.env.WHISPER_RUNTIME_BYTES);
           const digest = process.env.WHISPER_RUNTIME_SHA256;
-          const source = "https://cdn.jsdelivr.net/gh/exploreofficialzz-star/enV@whisper-runtime-v1.7.5-env1/whisper-runtime.js";
-          if (!Number.isSafeInteger(bytes) || bytes <= 0 || !/^[a-f0-9]{64}$/.test(digest || "")) throw new Error("Invalid Whisper runtime metadata.");
+          const runtimeBranch = process.env.WHISPER_RUNTIME_BRANCH;
+          const source = `https://cdn.jsdelivr.net/gh/exploreofficialzz-star/enV@${runtimeBranch}/whisper-runtime.js`;
+          const cacheName = `env-whisper-runtime-${runtimeBranch}`;
+          if (!Number.isSafeInteger(bytes) || bytes <= 0 || !/^[a-f0-9]{64}$/.test(digest || "") || !/^whisper-runtime-v1[.]7[.]5-[a-f0-9]{16}$/.test(runtimeBranch || "")) throw new Error("Invalid Whisper runtime metadata.");
           const manifest = [
             "export const WHISPER_RUNTIME_MANIFEST = {",
-            '  version: "whisper.cpp-v1.7.5-env1",',
+            `  version: "whisper.cpp-v1.7.5-${digest.slice(0,16)}",`,
             `  url: "${source}",`,
+            `  cacheName: "${cacheName}",`,
             `  bytes: ${bytes},`,
             `  sha256: "${digest}",`,
             "} as const;",
@@ -166,7 +171,7 @@ jobs:
           set -euo pipefail
           runtime_repo="$(mktemp -d)"
           git init "$runtime_repo"
-          git -C "$runtime_repo" checkout --orphan whisper-runtime-v1.7.5-env1
+          git -C "$runtime_repo" checkout --orphan "$WHISPER_RUNTIME_BRANCH"
           cp .artifacts/whisper/whisper-runtime.js "$runtime_repo/whisper-runtime.js"
           git -C "$runtime_repo" config user.name "github-actions[bot]"
           git -C "$runtime_repo" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -174,7 +179,7 @@ jobs:
           git -C "$runtime_repo" commit -m "build(whisper): publish pinned browser runtime"
           git -C "$runtime_repo" remote add origin "https://github.com/${GH_REPOSITORY}.git"
           auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          GIT_TERMINAL_PROMPT=0 git -C "$runtime_repo" -c http.extraheader="AUTHORIZATION: basic $auth" push --force origin HEAD:refs/heads/whisper-runtime-v1.7.5-env1
+          GIT_TERMINAL_PROMPT=0 git -C "$runtime_repo" -c http.extraheader="AUTHORIZATION: basic $auth" push --force origin "HEAD:refs/heads/$WHISPER_RUNTIME_BRANCH"
 
       - name: Commit generated catalogue and runtime manifest (never model weights or runtime files)
         id: generated
