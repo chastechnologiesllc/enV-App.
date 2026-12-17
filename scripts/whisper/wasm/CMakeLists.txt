@@ -41,7 +41,11 @@ target_link_options(env-whisper-wasm PRIVATE
   "-sSTACK_SIZE=8388608"
   "-sASSERTIONS=0"
 )
-set(_whisper_output "${CMAKE_BINARY_DIR}/runtime")
+if(DEFINED WHISPER_RUNTIME_OUTPUT_DIR AND NOT WHISPER_RUNTIME_OUTPUT_DIR STREQUAL "")
+  set(_whisper_output "${WHISPER_RUNTIME_OUTPUT_DIR}")
+else()
+  set(_whisper_output "${CMAKE_BINARY_DIR}/runtime")
+endif()
 file(MAKE_DIRECTORY "${_whisper_output}")
 set_target_properties(env-whisper-wasm PROPERTIES
   OUTPUT_NAME "whisper-runtime"
