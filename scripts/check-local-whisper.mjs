@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { parseGeneratedCatalog } from "./catalog-reader.mjs";
 
 const read = (path) => readFileSync(path, "utf8");
@@ -54,7 +53,7 @@ const worker = read("src/components/engines/whisper.worker.ts");
 assert.match(worker, /new URL\(WHISPER_BASE_MODEL\.runtimeUrl, self\.location\.origin\)/);
 assert.match(worker, /import\(\/\* @vite-ignore \*\/ runtimeUrl\)/);
 assert.match(worker, /runtime\.FS\.writeFile/);
-assert.match(worker, /runtime\.releaseModel\(\)/);
+assert.match(worker, /whisper\.releaseModel\(\)/);
 assert.match(worker, /audio\.fill\(0\)/);
 const worklet = read("public/vendor/whisper/whisper-audio-worklet.js");
 assert.match(worklet, /ENV_WHISPER_SAMPLE_RATE = 16_000/);
@@ -87,9 +86,9 @@ const androidCMake = read("apps/android/app/src/main/cpp/CMakeLists.txt");
 assert.ok(androidCMake.includes("51c6961c7b64b406833f4b6a4a20e67142f69225"), "Android native runtime source must be pinned to the reviewed whisper.cpp commit.");
 assert.match(androidCMake, /FetchContent_MakeAvailable\(whisper_cpp\)/);
 const jni = read("apps/android/app/src/main/cpp/whisper-jni.cpp");
-assert.match(jni, /R"\(\{"text":\)"\)/);
-assert.match(jni, /R"\(,"start":\)"/);
-assert.match(jni, /R"\(,"end":\)"/);
+assert.ok(jni.includes('R"({"text":")"'));
+assert.ok(jni.includes('R"(","start":)"'));
+assert.ok(jni.includes('R"(,"end":)"'));
 
 const iosViews = read("apps/ios/enV/ToolViews.swift");
 const iosNativeDispatch = iosViews.indexOf('if tool.id == "video-to-text" {');
