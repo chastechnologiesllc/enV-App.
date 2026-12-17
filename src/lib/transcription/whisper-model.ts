@@ -66,8 +66,12 @@ async function removeStoredModel(): Promise<void> {
 
 async function digestBlob(blob: Blob): Promise<string> {
   const bytes = await blob.arrayBuffer();
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, "0")).join("");
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, "0")).join("");
+  } finally {
+    new Uint8Array(bytes).fill(0);
+  }
 }
 
 async function getStoredModel(): Promise<StoredModel | null> {
@@ -131,6 +135,7 @@ export async function isWhisperBaseInstalled(): Promise<boolean> {
 }
 
 export async function installWhisperBase(options: { signal?: AbortSignal; onProgress?: (progress: number) => void } = {}): Promise<void> {
+  options.onProgress?.(0);
   if (!("indexedDB" in globalThis) || !("caches" in globalThis) || !crypto.subtle) {
     throw new Error("This browser does not support secure offline storage required for local transcription.");
   }
@@ -141,8 +146,10 @@ export async function installWhisperBase(options: { signal?: AbortSignal; onProg
   const estimate = await navigator.storage?.estimate?.();
   const available = typeof estimate?.quota === "number" && typeof estimate?.usage === "number"
     ? estimate.quota - estimate.usage : undefined;
-  if (available !== undefined && available < WHISPER_BASE_MODEL.bytes * 1.3) {
-    throw new Error("There is not enough available device storage to install the 57 MiB transcription model.");
+  const runtimeBytes = Number.isSafeInteger(WHISPER_RUNTIME_MANIFEST.bytes) ? WHISPER_RUNTIME_MANIFEST.bytes : 0;
+  const requiredInstallBytes = WHISPER_BASE_MODEL.bytes + Math.max(0, runtimeBytes);
+  if (available !== undefined && available < requiredInstallBytes * 1.3) {
+    throw new Error("There is not enough available device storage for the Whisper model and local runtime.");
   }
   if (navigator.storage?.persist) {
     try { await navigator.storage.persist(); } catch { /* Non-persistent storage can still be used. */ }
@@ -163,6 +170,7 @@ export async function installWhisperBase(options: { signal?: AbortSignal; onProg
       runtimeDigest !== WHISPER_RUNTIME_MANIFEST.sha256 || runtimeBytes !== WHISPER_RUNTIME_MANIFEST.bytes) {
     throw new Error("The external Whisper runtime failed its version or integrity check.");
   }
+  options.onProgress?.(10);
   const workletResponse = await fetch(new URL(WHISPER_BASE_MODEL.workletUrl, location.origin), {
     signal: options.signal, credentials: "same-origin", cache: "no-cache",
   });
@@ -171,6 +179,7 @@ export async function installWhisperBase(options: { signal?: AbortSignal; onProg
     throw new Error("The local audio-processing dependency could not be installed on this device.");
   }
 
+  options.onProgress?.(15);
   const existing = await getStoredAndVerify();
   if (existing) { options.onProgress?.(100); return; }
   const response = await fetch(WHISPER_BASE_MODEL.url, {
@@ -192,7 +201,7 @@ export async function installWhisperBase(options: { signal?: AbortSignal; onProg
         received += value.byteLength;
         if (received > WHISPER_BASE_MODEL.bytes) throw new Error("The downloaded model exceeded its expected size.");
         chunks.push(value);
-        options.onProgress?.(Math.min(99, Math.floor(received / WHISPER_BASE_MODEL.bytes * 100)));
+        options.onProgress?.(Math.min(99, 15 + Math.floor(received / WHISPER_BASE_MODEL.bytes * 84)));
       }
     }
   } finally { reader.releaseLock(); }
