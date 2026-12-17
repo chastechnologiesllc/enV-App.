@@ -190,12 +190,20 @@ const allGeneratedProfiles = [...profiles, ...runtimeExtensionProfiles];
 const duplicateIds = allGeneratedProfiles.filter((p, i) => allGeneratedProfiles.findIndex((other) => other.toolId === p.toolId) !== i).map((p) => p.toolId);
 if (duplicateIds.length) throw new Error(`Duplicate tool profile IDs: ${duplicateIds.slice(0, 10).join(", ")}`);
 const profileIds = new Set(allGeneratedProfiles.map((p) => p.toolId));
+// Native-only route aliases are covered by their parent studio/dispatcher and are
+// intentionally not separate catalogue records or separately priced tool identities.
+const nativeOnlyRouteAliases = new Set([
+  "audio-joiner-local",
+  "audio-metronome",
+  "audio-recorder",
+  "audio-tone-generator",
+]);
 const nativeToolCoverage = {};
 for (const [platform, key] of [["Android", "androidToolIds"], ["iOS", "iosToolIds"]]) {
   const ids = nativeInventory[key];
   if (!Array.isArray(ids)) throw new Error(`Native inventory has no ${key} array.`);
   const unique = new Set(ids);
-  const missing = [...unique].filter((id) => !profileIds.has(id));
+  const missing = [...unique].filter((id) => !profileIds.has(id) && !nativeOnlyRouteAliases.has(id));
   if (unique.size !== ids.length) throw new Error(`${platform} native inventory contains duplicate tool IDs.`);
   if (missing.length) throw new Error(`${platform} has ${missing.length} tool IDs without billing profiles: ${missing.slice(0, 20).join(", ")}`);
   nativeToolCoverage[platform] = unique.size;

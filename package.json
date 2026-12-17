@@ -137,7 +137,7 @@
     "lint": "eslint .",
     "media:processor": "node scripts/media-processor.mjs",
     "postbuild": "node scripts/check-catalog-runtime.mjs",
-    "prebuild": "npm run check:file-upload-ui && npm run check:local-whisper && npm run export:native-catalog && npm run generate:billing-profiles && npm run check:audio-studios && npm run check:native-discovery && npm run export:native-execution-matrix && npm run export:discovery-availability && npm run generate:seo && npm run test:discovery && node scripts/update-home-tools.mjs",
+    "prebuild": "node --experimental-strip-types scripts/gen-catalog.mjs && node scripts/update-home-tools.mjs && npm run check:file-upload-ui && npm run check:local-whisper && npm run export:native-catalog && npm run generate:billing-profiles && npm run check:audio-studios && npm run check:native-discovery && npm run export:native-execution-matrix && npm run export:discovery-availability && npm run generate:seo && npm run test:discovery",
     "preview": "node scripts/with-app-env.mjs vite preview --config vite.config.ts",
     "preview:restart": "node scripts/preview.mjs restart",
     "preview:stop": "node scripts/preview.mjs stop",
