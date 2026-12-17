@@ -47,6 +47,7 @@ test("the one set of instructions holds the quick start and the full reference o
   assert.ok(text.trimEnd().endsWith("Now wait for the person to describe the scene they want."));
   assert.match(text, /THREE INDEPENDENT SPATIAL MODES/, "the full reference is in it");
   assert.match(text, /STEP 1 - PICK ONE KIND/, "the quick start is in it");
+  assert.match(text, /ASSETS YOU MAY USE/, "the full reference includes current asset guidance");
   assert.equal(count(text, "PHOTOS AND VIDEOS THE PERSON ADDED"), 1);
   assert.equal(count(text, "PHOTOS, VIDEOS, MUSIC, SOUNDS AND VOICE RECORDINGS THE PERSON ADDED"), 1);
 });

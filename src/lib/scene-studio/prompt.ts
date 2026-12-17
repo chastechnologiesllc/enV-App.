@@ -361,7 +361,7 @@ OBJECT TYPES (use exactly these names in "type"; extra settings go in "params")`
     out.push(bits.join("\n"));
   }
   if (drawnGenerators.length) out.push(`GENERATORS (for type "generator"; "generator" must be exactly one of these names, settings go in "params")\n${drawnGenerators.map((g) => [`- "${g.name}" (${g.dimensions.join(", ")}): ${g.description}`, ...g.params.map((p) => `    params.${fmtParam(p)}`)].join("\n")).join("\n")}\nA generator is drawn on a flat sheet standing in the world like a "plane": "size" is [width, height, 1] in metres (default [8, 4.5, 1]), "position" and "rotation" place it, and "color" tints it. Only these generators exist: never write code.`);
-  out.push(`ASSET ADDRESSING AND SCENE REFERENCES (follow exactly)
+  out.push(`ASSETS YOU MAY USE: ASSET ADDRESSING AND SCENE REFERENCES (follow exactly)
 Bundled manifest models:
   ${names(models)}
 On-demand 3D model catalogue (${SCENE_STUDIO_ASSET_COUNT} indexed models; exact ids selected for this description):
