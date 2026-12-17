@@ -29,7 +29,7 @@ const { METERED_OPERATION_RULES, PRICING_VERSION } = await import("../src/lib/bi
 const ruleById = new Map(METERED_OPERATION_RULES.map((rule) => [rule.id, rule]));
 
 const words = (tool) => `${tool.id} ${tool.name} ${tool.description}`.toLowerCase();
-const isHeavyLocalMedia = (tool) => /\b(batch|upscal|separat|stems|denois|noise removal|transcod|merge|merger|compress|compression|extract|extractor|splitter|splitter|crop|resize|resample|spectrogram|waveform|audio joiner|video joiner|video merger|watermark|background remover|cutout|cut out|frame export|frame extraction)\b/.test(words(tool));
+const isHeavyLocalMedia = (tool) => /\b(batch|upscal|separat|stems|denois|noise removal|transcod|transcrib|merge|merger|compress|compression|extract|extractor|splitter|splitter|crop|resize|resample|spectrogram|waveform|audio joiner|video joiner|video merger|watermark|background remover|cutout|cut out|frame export|frame extraction)\b/.test(words(tool));
 const isCalculatorLike = (tool) => /\bcalculator\b|\bcalculator$|\bcalculate\b|\bformula\b|\bestimator\b|\bbreak.?even\b|\bconverter$/.test(words(tool));
 const isTranscription = (tool) => /transcrib|speech.?to.?text|audio.?to.?text|audio.?to.?subtitle|subtitle generator/.test(words(tool));
 const isDocument = (tool) => tool.engine?.type === "document-backend" || tool.category === "pdf" || /\b(document|pdf|docx|spreadsheet|presentation)\b/.test(words(tool));
