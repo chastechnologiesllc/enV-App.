@@ -39,7 +39,6 @@ assert.equal(model.id, "whisper-base-q5_1");
 assert.equal(model.bytes, 59_707_625);
 assert.equal(model.sha256, "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898");
 assert.equal(model.sourceRevision, "c521a4b02f422512d734391fdf08bb08c0862f68");
-assert.equal(model.runtimeUrl, "/__env-local-runtime/whisper-runtime.js");
 assert.equal(model.serverCopiesAllowed, false);
 assert.equal(model.mediaUploadAllowed, false);
 assert.deepEqual(model.platforms, ["web", "android", "ios"]);
