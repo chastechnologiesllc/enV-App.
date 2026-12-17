@@ -10,6 +10,8 @@ on:
       - "scripts/export-native-execution-matrix.mjs"
       - "scripts/check-execution-policy.mjs"
       - "scripts/check-local-whisper.mjs"
+      - "public/env-sw.js"
+      - "src/lib/transcription/whisper-runtime-manifest.ts"
       - "package.json"
       - "scripts/check-native-coverage.mjs"
       - "scripts/check-native-backend-dispatch.mjs"
@@ -82,20 +84,54 @@ jobs:
               set -euo pipefail
               git clone --depth 1 --branch v1.7.5 --recurse-submodules --shallow-submodules https://github.com/ggml-org/whisper.cpp.git /tmp/whisper.cpp
               test "$(git -C /tmp/whisper.cpp rev-parse HEAD)" = "51c6961c7b64b406833f4b6a4a20e67142f69225"
+              mkdir -p /workspace/.artifacts/whisper
               emcmake cmake -S scripts/whisper/wasm -B /tmp/env-whisper-wasm \
                 -DWHISPER_CPP_SOURCE_DIR=/tmp/whisper.cpp \
+                -DWHISPER_RUNTIME_OUTPUT_DIR=/workspace/.artifacts/whisper \
                 -DCMAKE_BUILD_TYPE=Release
               cmake --build /tmp/env-whisper-wasm --target env-whisper-wasm --parallel 2
-              test -s public/vendor/whisper/whisper-runtime.js
+              test -s /workspace/.artifacts/whisper/whisper-runtime.js
             '
-          runtime_bytes="$(wc -c < public/vendor/whisper/whisper-runtime.js)"
-          echo "Compiled browser runtime: $runtime_bytes bytes"
+          runtime_bytes="$(wc -c < .artifacts/whisper/whisper-runtime.js)"
+          runtime_sha256="$(sha256sum .artifacts/whisper/whisper-runtime.js | cut -d ' ' -f1)"
+          echo "Compiled browser runtime: $runtime_bytes bytes (sha256 $runtime_sha256)"
           test "$runtime_bytes" -gt 100000
           test "$runtime_bytes" -lt 30000000
-          if find public -type f \( -name "ggml-*.bin" -o -name "*.onnx" -o -name "*.tflite" \) | grep -q .; then
+          if find public -type f \( -name "whisper-runtime.js" -o -name "ggml-*.bin" -o -name "*.onnx" -o -name "*.tflite" \) | grep -q .; then
             echo "Model weights must never be committed to enV hosting." >&2
             exit 1
           fi
+
+      - name: Generate pinned external runtime manifest and service-worker integrity policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime_bytes="$(wc -c < .artifacts/whisper/whisper-runtime.js)"
+          runtime_sha256="$(sha256sum .artifacts/whisper/whisper-runtime.js | cut -d ' ' -f1)"
+          export WHISPER_RUNTIME_BYTES="$runtime_bytes" WHISPER_RUNTIME_SHA256="$runtime_sha256"
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from "node:fs";
+          const bytes = Number(process.env.WHISPER_RUNTIME_BYTES);
+          const digest = process.env.WHISPER_RUNTIME_SHA256;
+          const source = "https://github.com/exploreofficialzz-star/enV/releases/download/whisper-wasm-v1.7.5-env1/whisper-runtime.js";
+          if (!Number.isSafeInteger(bytes) || bytes <= 0 || !/^[a-f0-9]{64}$/.test(digest || "")) throw new Error("Invalid Whisper runtime metadata.");
+          const manifest = [
+            "export const WHISPER_RUNTIME_MANIFEST = {",
+            '  version: "whisper.cpp-v1.7.5-env1",',
+            `  url: "${source}",`,
+            `  bytes: ${bytes},`,
+            `  sha256: "${digest}",`,
+            "} as const;",
+            "",
+          ].join("\n");
+          writeFileSync("src/lib/transcription/whisper-runtime-manifest.ts", manifest);
+          const swPath = "public/env-sw.js";
+          let sw = readFileSync(swPath, "utf8");
+          sw = sw.replace(/const WHISPER_RUNTIME_BYTES = \\d+;/, `const WHISPER_RUNTIME_BYTES = ${bytes};`);
+          sw = sw.replace(/const WHISPER_RUNTIME_SHA256 = "[^"]+";/, `const WHISPER_RUNTIME_SHA256 = "${digest}";`);
+          if (!sw.includes(`const WHISPER_RUNTIME_BYTES = ${bytes};`) || !sw.includes(`const WHISPER_RUNTIME_SHA256 = "${digest}";`)) throw new Error("Failed to pin Whisper runtime integrity in the service worker.");
+          writeFileSync(swPath, sw);
+          NODE
 
       - name: Verify local execution policy and native coverage
         run: |
@@ -121,7 +157,26 @@ jobs:
       - name: Lint Web application
         run: npm run lint
 
-      - name: Commit generated catalogue and runtime (never model weights)
+      - name: Publish verified browser runtime outside enV hosting
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="whisper-wasm-v1.7.5-env1"
+          asset=".artifacts/whisper/whisper-runtime.js"
+          if gh release view "$tag" --repo "$GH_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "$asset" --repo "$GH_REPOSITORY" --clobber
+          else
+            gh release create "$tag" "$asset" --repo "$GH_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --prerelease \
+              --title "enV local Whisper WASM runtime · whisper.cpp v1.7.5" \
+              --notes "Version-pinned browser inference runtime. Downloaded directly from GitHub Releases to the user device and cached locally by enV service worker. No Whisper model weights are included."
+          fi
+
+      - name: Commit generated catalogue and runtime manifest (never model weights or runtime files)
         id: generated
         shell: bash
         run: |
@@ -134,7 +189,8 @@ jobs:
             apps/shared/catalog.json
             apps/shared/native-engine-inventory.json
             apps/shared/native-execution-matrix.json
-            public/vendor/whisper/whisper-runtime.js
+            src/lib/transcription/whisper-runtime-manifest.ts
+            public/env-sw.js
           )
           git diff --check
           if [[ -z "$(git status --porcelain -- "${generated_paths[@]}")" ]]; then
