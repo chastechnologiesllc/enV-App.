@@ -155,7 +155,7 @@ internal object NativeWhisperVideoEngine {
         results.toString().trimEnd()
     }
 
-    private fun decode(uri: Uri, context: Context, onProgress: (Float) -> Unit, consume: (FloatArray, Double) -> Unit) {
+    private suspend fun decode(uri: Uri, context: Context, onProgress: (Float) -> Unit, consume: (FloatArray, Double) -> Unit) {
         val extractor = MediaExtractor()
         var decoder: MediaCodec? = null
         try {
@@ -202,6 +202,7 @@ internal object NativeWhisperVideoEngine {
             }
 
             while (!outputEnded) {
+                coroutineContext.ensureActive()
                 if (!inputEnded) {
                     val inputIndex = decoder.dequeueInputBuffer(10_000)
                     if (inputIndex >= 0) {
@@ -234,6 +235,7 @@ internal object NativeWhisperVideoEngine {
                             val frameBytes = channels * if (pcmEncoding == android.media.AudioFormat.ENCODING_PCM_FLOAT) 4 else 2
                             val frames = info.size / frameBytes
                             for (frame in 0 until frames) {
+                                if ((frame and 0x0fff) == 0) coroutineContext.ensureActive()
                                 var mono = 0f
                                 repeat(channels) {
                                     mono += if (pcmEncoding == android.media.AudioFormat.ENCODING_PCM_FLOAT) buffer.float
