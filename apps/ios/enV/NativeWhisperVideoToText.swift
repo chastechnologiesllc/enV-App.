@@ -37,6 +37,7 @@ private enum NativeWhisperBaseModel {
         if isInstalled() { progress(1); return }
 
         let (temporary, response) = try await URLSession.shared.download(from: url)
+        defer { try? FileManager.default.removeItem(at: temporary) }
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             throw NativeWhisperError.message("The Whisper model download failed.")
         }
@@ -52,6 +53,7 @@ private enum NativeWhisperBaseModel {
 
         let partial = destination.appendingPathExtension("part")
         try? FileManager.default.removeItem(at: partial)
+        defer { try? FileManager.default.removeItem(at: partial) }
         try FileManager.default.moveItem(at: temporary, to: partial)
         try? FileManager.default.removeItem(at: destination)
         try FileManager.default.moveItem(at: partial, to: destination)
@@ -214,9 +216,13 @@ private enum NativeWhisperVideoEngine {
                     CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: raw.baseAddress!)
                 }
                 guard status == kCMBlockBufferNoErr else { throw NativeWhisperError.message("The local audio decoder returned an invalid buffer.") }
-                let values = bytes.withUnsafeBytes { raw -> [Float] in
+                var values = bytes.withUnsafeBytes { raw -> [Float] in
                     let pointer = raw.bindMemory(to: Float.self)
                     return Array(pointer)
+                }
+                defer {
+                    values.withUnsafeMutableBufferPointer { buffer in buffer.initialize(repeating: 0) }
+                    bytes.resetBytes(in: 0..<bytes.count)
                 }
                 for value in values {
                     chunk.append(value)
@@ -297,8 +303,8 @@ struct NativeWhisperVideoToTextView: View {
             Toggle("Translate to English", isOn: $translate).disabled(transcribing)
 
             if installing {
-                ProgressView()
-                Text("Installing Whisper Base on this device…").font(.caption).foregroundStyle(Color.envMuted)
+                ProgressView(value: installProgress)
+                Text("Installing Whisper Base on this device… \\(Int(installProgress * 100))%").font(.caption).foregroundStyle(Color.envMuted)
             } else if !installed {
                 Button("Install offline model") { showInstall = true }.buttonStyle(.bordered)
             }
