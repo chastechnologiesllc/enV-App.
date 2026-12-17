@@ -16,6 +16,11 @@ set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
 set(GGML_METAL OFF CACHE BOOL "" FORCE)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+# Keep the browser build single-threaded: enV does not require COOP/COEP headers
+# that would isolate the entire app and interfere with cross-origin integrations.
+# SIMD accelerates the CPU kernels without requiring SharedArrayBuffer.
+add_compile_options(-msimd128)
+add_link_options(-msimd128)
 add_subdirectory("${WHISPER_CPP_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/whisper.cpp" EXCLUDE_FROM_ALL)
 
 add_executable(env-whisper-wasm whisper-wasm.cpp)
@@ -31,8 +36,8 @@ target_link_options(env-whisper-wasm PRIVATE
   "-sFILESYSTEM=1"
   "-sEXPORTED_RUNTIME_METHODS=['FS']"
   "-sALLOW_MEMORY_GROWTH=1"
-  "-sINITIAL_MEMORY=268435456"
-  "-sMAXIMUM_MEMORY=805306368"
+  "-sINITIAL_MEMORY=402653184"
+  "-sMAXIMUM_MEMORY=1073741824"
   "-sSTACK_SIZE=8388608"
   "-sASSERTIONS=0"
 )
