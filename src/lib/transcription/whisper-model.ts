@@ -1,3 +1,4 @@
+import { registerEnVServiceWorker } from "@/lib/offline/tool-package-client";
 import { WHISPER_RUNTIME_MANIFEST } from "./whisper-runtime-manifest";
 
 export const WHISPER_BASE_MODEL = {
@@ -12,6 +13,7 @@ export const WHISPER_BASE_MODEL = {
 
 const DATABASE = "env-local-models";
 const STORE = "models";
+const WHISPER_RUNTIME_CACHE = "env-whisper-runtime-whisper.cpp-v1.7.5-env1";
 let verifiedInstalledAt: number | null = null;
 type StoredModel = { id: string; blob: Blob; bytes: number; sha256: string; installedAt: number };
 
@@ -93,9 +95,39 @@ async function getStoredAndVerify(): Promise<StoredModel | null> {
   return stored;
 }
 
+async function isWhisperRuntimeCached(): Promise<boolean> {
+  if (!("caches" in globalThis) || !/^[a-f0-9]{64}$/.test(WHISPER_RUNTIME_MANIFEST.sha256) ||
+      !Number.isSafeInteger(WHISPER_RUNTIME_MANIFEST.bytes) || WHISPER_RUNTIME_MANIFEST.bytes <= 0) return false;
+  const cache = await caches.open(WHISPER_RUNTIME_CACHE);
+  const request = new Request(new URL(WHISPER_BASE_MODEL.runtimeUrl, location.origin).href);
+  const response = await cache.match(request);
+  return Boolean(response && response.headers.get("x-env-whisper-runtime-sha256") === WHISPER_RUNTIME_MANIFEST.sha256 &&
+    Number(response.headers.get("x-env-whisper-runtime-bytes") ?? 0) === WHISPER_RUNTIME_MANIFEST.bytes);
+}
+
+async function ensureServiceWorkerControlsPage(): Promise<void> {
+  const registration = await registerEnVServiceWorker();
+  if (!registration || !("serviceWorker" in navigator)) {
+    throw new Error("The secure offline installer is unavailable in this browser. Open enV in a supported browser and try again.");
+  }
+  await navigator.serviceWorker.ready;
+  if (!navigator.serviceWorker.controller) {
+    await Promise.race([
+      new Promise<void>(resolve => navigator.serviceWorker.addEventListener("controllerchange", () => resolve(), { once: true })),
+      new Promise<void>(resolve => window.setTimeout(resolve, 5_000)),
+    ]);
+  }
+  if (!navigator.serviceWorker.controller) {
+    throw new Error("The local installer could not activate. Refresh enV once, then install Whisper again.");
+  }
+}
+
 export async function isWhisperBaseInstalled(): Promise<boolean> {
   if (!("indexedDB" in globalThis) || !("crypto" in globalThis) || !crypto.subtle) return false;
-  return (await getStoredAndVerify()) !== null;
+  const model = await getStoredAndVerify();
+  if (!model) return false;
+  try { return await isWhisperRuntimeCached(); }
+  catch { return false; }
 }
 
 export async function installWhisperBase(options: { signal?: AbortSignal; onProgress?: (progress: number) => void } = {}): Promise<void> {
@@ -121,6 +153,7 @@ export async function installWhisperBase(options: { signal?: AbortSignal; onProg
   if (!/^[a-f0-9]{64}$/.test(WHISPER_RUNTIME_MANIFEST.sha256) || !Number.isSafeInteger(WHISPER_RUNTIME_MANIFEST.bytes) || WHISPER_RUNTIME_MANIFEST.bytes <= 0) {
     throw new Error("The pinned local Whisper runtime has not been published yet. Reconnect after the runtime installation becomes available.");
   }
+  await ensureServiceWorkerControlsPage();
   const runtimeRequest = new Request(new URL(WHISPER_BASE_MODEL.runtimeUrl, location.origin).href);
   const runtimeResponse = await fetch(runtimeRequest, { signal: options.signal, credentials: "same-origin", cache: "no-cache" });
   const runtimeType = (runtimeResponse.headers.get("content-type") ?? "").toLowerCase();
