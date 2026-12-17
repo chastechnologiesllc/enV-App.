@@ -158,6 +158,11 @@ jobs:
       - name: Typecheck Web application after route generation
         run: npm run typecheck
 
+      - name: Install FFmpeg for real media fixtures
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends ffmpeg
+
       - name: Run Web tests
         run: npm test
 
