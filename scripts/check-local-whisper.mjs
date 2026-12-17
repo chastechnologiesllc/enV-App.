@@ -51,7 +51,8 @@ assert.match(webModel, /navigator\.storage\?\.persist/);
 assert.match(webModel, /WHISPER_BASE_MODEL\.bytes/);
 assert.match(webModel, /WHISPER_RUNTIME_MANIFEST\.sha256/);
 const runtimeManifest = read("src/lib/transcription/whisper-runtime-manifest.ts");
-assert.match(runtimeManifest, /whisper-wasm-v1[.]7[.]5-env1/);\nassert.match(runtimeManifest, /cdn\\.jsdelivr\\.net\\/gh\\/exploreofficialzz-star\\/enV/);
+assert.match(runtimeManifest, /whisper-wasm-v1[.]7[.]5-env1/);
+assert.ok(runtimeManifest.includes("cdn.jsdelivr.net/gh/exploreofficialzz-star/enV@"), "The Web runtime must use the CORS-enabled external CDN.");
 if (process.env.CI === "true") {
   assert.match(runtimeManifest, /bytes: [1-9][0-9]*/);
   assert.match(runtimeManifest, /sha256: "[a-f0-9]{64}"/);
