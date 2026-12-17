@@ -9,6 +9,8 @@ on:
       - "scripts/export-native-catalog.mjs"
       - "scripts/export-native-execution-matrix.mjs"
       - "scripts/check-execution-policy.mjs"
+      - "scripts/check-local-whisper.mjs"
+      - "package.json"
       - "scripts/check-native-coverage.mjs"
       - "scripts/check-native-backend-dispatch.mjs"
       - "scripts/check-native-backend-forms.mjs"
@@ -79,6 +81,7 @@ jobs:
             bash -lc '
               set -euo pipefail
               git clone --depth 1 --branch v1.7.5 --recurse-submodules --shallow-submodules https://github.com/ggml-org/whisper.cpp.git /tmp/whisper.cpp
+              test "$(git -C /tmp/whisper.cpp rev-parse HEAD)" = "51c6961c7b64b406833f4b6a4a20e67142f69225"
               emcmake cmake -S scripts/whisper/wasm -B /tmp/env-whisper-wasm \
                 -DWHISPER_CPP_SOURCE_DIR=/tmp/whisper.cpp \
                 -DCMAKE_BUILD_TYPE=Release
@@ -97,6 +100,7 @@ jobs:
       - name: Verify local execution policy and native coverage
         run: |
           npm run check:execution-policy
+          npm run check:local-whisper
           npm run check:native-coverage
           npm run check:native-executability
           npm run check:native-backend-dispatch
