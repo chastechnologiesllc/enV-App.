@@ -1063,7 +1063,7 @@ enum NativeCoverage {
     static func usesBackend(_ tool: Tool) -> Bool { NativeBackendEngine.supports(tool) }
     static func isLocallyExecutable(_ tool: Tool) -> Bool {
         if usesBackend(tool) || tool.isPlanned { return false }
-        if tool.id == "music-downloader" { return true }
+        if tool.id == "video-to-text" || tool.id == "music-downloader" { return true }
         switch tool.engine.type {
         case "business": return NativeBusinessEngine.supports(tool)
         case "audio": return NativeAudioEngine.supports(tool)
