@@ -77,6 +77,7 @@ assert.match(android, /MediaCodec/);
 assert.match(android, /TARGET_RATE\s*=\s*16_000/);
 assert.match(android, /CHUNK_SAMPLES\s*=\s*TARGET_RATE\s*\*\s*30/);
 assert.match(android, /NativeWhisperModel\.isInstalled\(context\)/);
+assert.match(android, /context\.noBackupFilesDir/);
 assert.match(android, /NativeWhisperBindings\.transcribe/);
 assert.match(android, /JSONArray\(json\)/);
 assert.doesNotMatch(android, /\/api\/backend\/transcribe|VITE_TRANSCRIBE_URL/);
