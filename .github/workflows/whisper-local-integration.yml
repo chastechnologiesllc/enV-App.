@@ -27,6 +27,7 @@ on:
       - "src/components/engines/local-whisper-video-to-text-engine.tsx"
       - "src/components/engines/whisper*"
       - "src/lib/transcription/**"
+      - "src/lib/developer-studios-catalog.test.ts"
       - "src/components/tools/tool-engine.tsx"
       - "src/lib/offline/local-operation-policy.mjs"
       - "apps/android/**"
