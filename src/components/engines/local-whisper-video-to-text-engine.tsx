@@ -115,6 +115,7 @@ export function LocalWhisperVideoToTextEngine() {
       video = document.createElement("video");
       video.preload = "auto";
       video.playsInline = true;
+      video.muted = true;
       video.src = mediaUrl = URL.createObjectURL(file);
       video.style.cssText = "position:fixed;left:-10000px;top:0;width:2px;height:2px;opacity:0;pointer-events:none";
       document.body.appendChild(video);
