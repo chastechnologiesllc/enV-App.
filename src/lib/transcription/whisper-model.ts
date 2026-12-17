@@ -10,6 +10,7 @@ export const WHISPER_BASE_MODEL = {
 
 const DATABASE = "env-local-models";
 const STORE = "models";
+let verifiedInstalledAt: number | null = null;
 type StoredModel = { id: string; blob: Blob; bytes: number; sha256: string; installedAt: number };
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -74,9 +75,25 @@ async function getStoredModel(): Promise<StoredModel | null> {
   return stored;
 }
 
+async function getStoredAndVerify(): Promise<StoredModel | null> {
+  const stored = await getStoredModel();
+  if (!stored) return null;
+  // IndexedDB metadata is not an integrity boundary: verify the actual bytes
+  // before they are passed into the on-device WASM runtime.
+  if (verifiedInstalledAt === stored.installedAt) return stored;
+  const digest = await digestBlob(stored.blob);
+  if (digest !== WHISPER_BASE_MODEL.sha256) {
+    verifiedInstalledAt = null;
+    await removeStoredModel();
+    return null;
+  }
+  verifiedInstalledAt = stored.installedAt;
+  return stored;
+}
+
 export async function isWhisperBaseInstalled(): Promise<boolean> {
-  if (!("indexedDB" in globalThis) || !("crypto" in globalThis)) return false;
-  return (await getStoredModel()) !== null;
+  if (!("indexedDB" in globalThis) || !("crypto" in globalThis) || !crypto.subtle) return false;
+  return (await getStoredAndVerify()) !== null;
 }
 
 export async function installWhisperBase(options: { signal?: AbortSignal; onProgress?: (progress: number) => void } = {}): Promise<void> {
@@ -144,7 +161,9 @@ export async function installWhisperBase(options: { signal?: AbortSignal; onProg
   chunks.length = 0;
   const digest = await digestBlob(blob);
   if (digest !== WHISPER_BASE_MODEL.sha256) throw new Error("The Whisper model failed its SHA-256 integrity check.");
-  await writeStoredModel({ id: WHISPER_BASE_MODEL.id, blob, bytes: WHISPER_BASE_MODEL.bytes, sha256: digest, installedAt: Date.now() });
+  const installedAt = Date.now();
+  await writeStoredModel({ id: WHISPER_BASE_MODEL.id, blob, bytes: WHISPER_BASE_MODEL.bytes, sha256: digest, installedAt });
+  verifiedInstalledAt = installedAt;
   options.onProgress?.(100);
 }
 
@@ -155,5 +174,6 @@ export async function loadWhisperBaseBytes(): Promise<ArrayBuffer> {
 }
 
 export async function clearWhisperBaseCache(): Promise<void> {
+  verifiedInstalledAt = null;
   await removeStoredModel();
 }
