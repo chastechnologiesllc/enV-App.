@@ -132,9 +132,9 @@ fun NativeWhisperVideoToTextForm() {
             title = { Text("Prepare offline transcription") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Install Whisper Base multilingual on this device once. The model is downloaded directly from its publisher, verified, and stored in private app storage. Your videos are never uploaded.")
+                    Text("Install Whisper Base multilingual once. Its model downloads directly from the publisher, is verified and stored in private app storage. The native whisper.cpp runtime is included with the signed app. Your videos are never uploaded.")
                     Text("Whisper Base Q5_1 · 57 MiB model", style = MaterialTheme.typography.labelLarge)
-                    Text("Runtime: native whisper.cpp · one-time setup · offline after installation", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Native whisper.cpp runtime · included with the app", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (installing) {
                         LinearProgressIndicator(progress = { installProgress }, modifier = Modifier.fillMaxWidth())
                         Text("${(installProgress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
