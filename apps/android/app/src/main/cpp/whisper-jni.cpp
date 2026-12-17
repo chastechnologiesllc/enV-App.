@@ -71,10 +71,10 @@ Java_com_chastech_env_NativeWhisperBindings_transcribe(JNIEnv * env, jobject, jl
     const int segments = whisper_full_n_segments(ctx);
     for (int i = 0; i < segments; ++i) {
         if (i) output << ",";
-        output << "{\\"text\\":\\"" << json_escape(whisper_full_get_segment_text(ctx, i))
-               << "\\",\\"start\\":"
+        output << R"({"text":")" << json_escape(whisper_full_get_segment_text(ctx, i))
+               << R"(","start":)"
                << (static_cast<double>(whisper_full_get_segment_t0(ctx, i)) / 100.0)
-               << ",\\"end\\":"
+               << R"(,"end":)"
                << (static_cast<double>(whisper_full_get_segment_t1(ctx, i)) / 100.0) << "}";
     }
     output << "]";
