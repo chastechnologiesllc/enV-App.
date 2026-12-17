@@ -91,6 +91,7 @@ export function LocalWhisperVideoToTextEngine() {
     let worker: Worker | null = null;
     let video: HTMLVideoElement | null = null;
     let context: AudioContext | null = null;
+    let contextResume: Promise<void> | null = null;
     let mediaSource: MediaElementAudioSourceNode | null = null;
     let capture: AudioWorkletNode | null = null;
     let mutedOutput: GainNode | null = null;
@@ -103,6 +104,10 @@ export function LocalWhisperVideoToTextEngine() {
       if (!("AudioWorkletNode" in window) || !("audioWorklet" in AudioContext.prototype)) {
         throw new Error("This browser does not support the local audio-processing runtime required by Video to Text.");
       }
+      // Unlock the local media decoder while this action still has the user's
+      // interaction context; the expensive model loading happens afterwards.
+      context = new AudioContext();
+      contextResume = context.resume();
       worker = new Worker(new URL("./whisper.worker.ts", import.meta.url), { type: "module", name: "env-local-whisper" });
       const model = await loadWhisperBaseBytes();
       await workerRequest(worker, { type: "load", model }, [model], "ready");
@@ -114,9 +119,7 @@ export function LocalWhisperVideoToTextEngine() {
       video.style.cssText = "position:fixed;left:-10000px;top:0;width:2px;height:2px;opacity:0;pointer-events:none";
       document.body.appendChild(video);
 
-      try { context = new AudioContext({ sampleRate: 16_000 }); }
-      catch { context = new AudioContext(); }
-      if (context.sampleRate !== 16_000) throw new Error("This browser cannot provide the 16 kHz audio stream required by Whisper.");
+      await contextResume;
       await context.audioWorklet.addModule(WHISPER_CAPTURE_WORKLET_URL);
       mediaSource = context.createMediaElementSource(video);
       capture = new AudioWorkletNode(context, "env-whisper-capture", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
