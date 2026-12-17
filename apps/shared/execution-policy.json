@@ -181,8 +181,7 @@
         "implementation": "apps/ios/enV/NativeWhisperVideoToText.swift; apps/ios/WhisperRuntime/Package.swift",
         "scope": "Native AVAssetReader decoding, 30-second 16 kHz audio blocks and on-device whisper.cpp XCFramework inference."
       },
-      "remoteFallback": false,
-      "consent": "required"
+      "remoteFallback": false
     }
   },
   "rules": [
