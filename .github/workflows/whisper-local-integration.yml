@@ -152,14 +152,14 @@ jobs:
           npm run check:catalog-runtime
           node scripts/coming-soon-deep-audit.mjs
 
-      - name: Typecheck Web application
+      - name: Build production Web application (generates TanStack route types)
+        run: npm run build
+
+      - name: Typecheck Web application after route generation
         run: npm run typecheck
 
       - name: Run Web tests
         run: npm test
-
-      - name: Build production Web application
-        run: npm run build
 
       - name: Lint Web application
         run: npm run lint

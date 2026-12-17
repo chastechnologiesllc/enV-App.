@@ -1,4 +1,4 @@
-import { WHISPER_BASE_MODEL } from "@/lib/transcription/whisper-model";
+import { WHISPER_BASE_MODEL } from "@/lib/transcription/whisper-model-config";
 
 type WhisperSegment = { text: string; start: number; end: number };
 type WorkerRequest =

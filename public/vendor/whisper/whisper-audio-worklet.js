@@ -23,11 +23,18 @@ class EnVWhisperCaptureProcessor extends AudioWorkletProcessor {
         this.paused = false;
       }
       if (data?.type === "flush") {
+        // A 30-second boundary can pause capture midway through the final
+        // AudioWorklet quantum. Preserve those remaining samples at EOF.
+        for (const sample of this.pendingSamples) {
+          if (this.offset < this.capacity) this.buffer[this.offset++] = sample;
+        }
+        this.pendingSamples.length = 0;
         if (this.offset > 0) {
           const tail = this.buffer.slice(0, this.offset);
           this.offset = 0;
           this.port.postMessage({ type: "audio", samples: tail }, [tail.buffer]);
         }
+        this.paused = true;
         this.port.postMessage({ type: "flush-done" });
       }
     };

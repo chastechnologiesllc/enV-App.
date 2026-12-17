@@ -1,15 +1,8 @@
 import { registerEnVServiceWorker } from "@/lib/offline/tool-package-client";
 import { WHISPER_RUNTIME_MANIFEST } from "./whisper-runtime-manifest";
 
-export const WHISPER_BASE_MODEL = {
-  id: "whisper-base-q5_1",
-  url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/c521a4b02f422512d734391fdf08bb08c0862f68/ggml-base-q5_1.bin",
-  bytes: 59_707_625,
-  sha256: "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
-  fileName: "ggml-base-q5_1.bin",
-  runtimeUrl: "/__env-local-runtime/whisper-runtime.js",
-  workletUrl: "/vendor/whisper/whisper-audio-worklet.js",
-} as const;
+import { WHISPER_BASE_MODEL } from "./whisper-model-config";
+export { WHISPER_BASE_MODEL } from "./whisper-model-config";
 
 const DATABASE = "env-local-models";
 const STORE = "models";
@@ -145,8 +138,8 @@ export async function installWhisperBase(options: { signal?: AbortSignal; onProg
   const estimate = await navigator.storage?.estimate?.();
   const available = typeof estimate?.quota === "number" && typeof estimate?.usage === "number"
     ? estimate.quota - estimate.usage : undefined;
-  const runtimeBytes = Number.isSafeInteger(WHISPER_RUNTIME_MANIFEST.bytes) ? WHISPER_RUNTIME_MANIFEST.bytes : 0;
-  const requiredInstallBytes = WHISPER_BASE_MODEL.bytes + Math.max(0, runtimeBytes);
+  const expectedRuntimeSizeBytes = Number.isSafeInteger(WHISPER_RUNTIME_MANIFEST.bytes) ? WHISPER_RUNTIME_MANIFEST.bytes : 0;
+  const requiredInstallBytes = WHISPER_BASE_MODEL.bytes + Math.max(0, expectedRuntimeSizeBytes);
   if (available !== undefined && available < requiredInstallBytes * 1.3) {
     throw new Error("There is not enough available device storage for the Whisper model and local runtime.");
   }
@@ -164,9 +157,9 @@ export async function installWhisperBase(options: { signal?: AbortSignal; onProg
   const runtimeResponse = await fetch(runtimeRequest, { signal: options.signal, credentials: "same-origin", cache: "no-cache" });
   const runtimeType = (runtimeResponse.headers.get("content-type") ?? "").toLowerCase();
   const runtimeDigest = runtimeResponse.headers.get("x-env-whisper-runtime-sha256");
-  const runtimeBytes = Number(runtimeResponse.headers.get("x-env-whisper-runtime-bytes") ?? 0);
+  const reportedRuntimeBytes = Number(runtimeResponse.headers.get("x-env-whisper-runtime-bytes") ?? 0);
   if (!runtimeResponse.ok || !/javascript|ecmascript/.test(runtimeType) ||
-      runtimeDigest !== WHISPER_RUNTIME_MANIFEST.sha256 || runtimeBytes !== WHISPER_RUNTIME_MANIFEST.bytes) {
+      runtimeDigest !== WHISPER_RUNTIME_MANIFEST.sha256 || reportedRuntimeBytes !== WHISPER_RUNTIME_MANIFEST.bytes) {
     throw new Error("The external Whisper runtime failed its version or integrity check.");
   }
   options.onProgress?.(10);
@@ -206,7 +199,13 @@ export async function installWhisperBase(options: { signal?: AbortSignal; onProg
   } finally { reader.releaseLock(); }
 
   if (received !== WHISPER_BASE_MODEL.bytes) throw new Error("The model download was incomplete. It was not installed.");
-  const blob = new Blob(chunks, { type: "application/octet-stream" });
+  const blobParts: BlobPart[] = chunks.map((chunk) => {
+    if (!(chunk.buffer instanceof ArrayBuffer)) {
+      throw new Error("The downloaded model buffer is not compatible with secure local storage.");
+    }
+    return new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength);
+  });
+  const blob = new Blob(blobParts, { type: "application/octet-stream" });
   chunks.length = 0;
   const digest = await digestBlob(blob);
   if (digest !== WHISPER_BASE_MODEL.sha256) throw new Error("The Whisper model failed its SHA-256 integrity check.");
