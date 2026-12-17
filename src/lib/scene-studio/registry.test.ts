@@ -154,7 +154,7 @@ test("AI instructions: mention every builder, enum and limit, and their examples
     count++;
     assert.ok(parseScene("```json\n" + m[1] + "\n```", { knownTypes: BUILDER_TYPES }).ok);
   }
-  assert.equal(count, 4, "the 3D, 2D, pencil and SVG-with-depth examples");
+  assert.equal(count, 5, "the 3D, 2D, pencil and SVG-with-depth examples, and the photo-and-video sequence");
 });
 
 test("fix request: lists every error with path, message and fix; echoes the scene; handles warnings and huge scenes", () => {

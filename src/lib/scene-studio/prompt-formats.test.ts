@@ -58,7 +58,7 @@ test("the short instructions fit a small model and carry a working example for e
   for (const heading of ["RULES", "STEP 1", "1D EXAMPLE", "2D EXAMPLE", "2.5D EXAMPLE", "3D EXAMPLE", "SVG RULES", "ANIMATION", "3D RULES", "OBJECT TYPES"]) assert.ok(text.includes(heading), heading);
   // every code block is valid JSON and a scene the app accepts untouched
   const blocks = [...text.matchAll(/```json\n([\s\S]*?)\n```/g)].map((m) => m[1]);
-  assert.equal(blocks.length, 4);
+  assert.equal(blocks.length, 5, "the four kinds and the photo-and-video sequence");
   for (const block of blocks) {
     const r = parseScene(block);
     assert.ok(r.ok, `${block.slice(0, 60)}: ${JSON.stringify(r.issues)}`);

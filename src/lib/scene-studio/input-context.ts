@@ -47,6 +47,8 @@ export function attachUploadedMediaToScene(sceneText: string, uploadedNames: rea
   }
   const scene = recordOf(parsed);
   if (!scene) return result;
+  // a photo-and-video story already says which file is shown or played when; tiling them again would put them twice
+  if (recordOf(scene.sequence) || Array.isArray(scene.media)) return result;
 
   const settings = recordOf(scene.settings);
   const width = typeof settings?.width === "number" && Number.isFinite(settings.width) ? settings.width : 1080;

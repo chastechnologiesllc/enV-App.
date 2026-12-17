@@ -135,7 +135,7 @@ test("a clip's pose repeats after its period, so a loop has no jump", () => {
 
 // ---- views ---------------------------------------------------------------------------------------------------------------------------
 
-const lookOf = (over: Partial<FigureLook> = {}): FigureLook => ({ clip: "Walk", time: 0.3, headScale: 1.4, yaw: 80, facing: 1, style: "cartoon", skin: "#e0b48f", hair: "short", hairColor: "#2b2118", shirt: "#3f7fd9", pants: "#37474f", mouth: "smile", blink: 0, talk: 0, ...over });
+const lookOf = (over: Partial<FigureLook> = {}): FigureLook => ({ clip: "Walk", time: 0.3, headScale: 1.4, yaw: 80, facing: 1, style: "cartoon", skin: "#e0b48f", hair: "short", hairColor: "#2b2118", shirt: "#3f7fd9", pants: "#37474f", dress: "none", mouth: "smile", blink: 0, talk: 0, ...over });
 
 test("facing right walks to the right, facing left to the left; a front view shows both shoulders, a side view hides one behind the other", () => {
   for (const facing of [1, -1] as const) {
@@ -260,6 +260,23 @@ test("a grid of every choice gives finite numbers and something to draw", () => 
   assert.ok(extreme.ops.length > 5 && allFinite(extreme.ops), "clamped extreme settings");
   const small = draw({ scale: 0.0001, head: -4 }, { width: 8, height: 8 });
   assert.ok(small.ops.length > 5 && allFinite(small.ops));
+});
+
+test("a dress or skirt is drawn in its own colour, over bare legs; a bad value draws trousers", () => {
+  const fills = (ops: readonly DrawOp[]) => ops.flatMap((o) => (o.op === "text" ? [] : [o.fill])).filter((c): c is string => typeof c === "string").map((c) => c.toLowerCase());
+  const base = { clip: "Idle", shirt: "#ec7ab0", pants: "#37474f", skin: "#e0b48f" };
+  const trousers = fills(draw({ ...base, dress: "none" }).ops);
+  assert.ok(trousers.includes("#37474f"), "trousers colour is drawn when there is no dress");
+  const dress = fills(draw({ ...base, dress: "dress" }).ops);
+  assert.ok(!dress.includes("#37474f"), "the legs under a dress are not trouser coloured");
+  assert.ok(dress.filter((c) => c === "#ec7ab0").length > fills(draw({ ...base, dress: "none" }).ops).filter((c) => c === "#ec7ab0").length, "the dress adds shirt-coloured area");
+  const skirt = fills(draw({ ...base, dress: "skirt" }).ops);
+  assert.ok(skirt.includes("#37474f"), "a skirt is the pants colour");
+  assert.deepEqual(draw({ ...base, dress: "tutu" }).ops, draw({ ...base, dress: "none" }).ops);
+  for (const dressKind of ["dress", "skirt"]) for (const clip of ["Walk", "Sit", "Wave", "Run"]) for (const view of FIGURE_VIEWS) {
+    const { ops } = draw({ ...base, dress: dressKind, clip, view }, { time: 0.7 });
+    assert.ok(ops.length > 5 && allFinite(ops), `${dressKind}/${clip}/${view}`);
+  }
 });
 
 test("unknown choices and colours fall back to the defaults instead of breaking", () => {

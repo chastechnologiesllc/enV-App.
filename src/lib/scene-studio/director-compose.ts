@@ -258,16 +258,24 @@ export function composeScene(brief: Brief, options: { seed?: number } = {}): Com
         o.type = "generator";
         o.generator = "figure";
         o.size = [r3(1.8 * s), r3(((e.height ?? 1.75) * s) / 0.7), 0.02];
+        // A girl or woman is drawn with long hair and a dress unless the words say otherwise (trousers, a skirt, short hair...): the drawn
+        // forms (cartoon, pencil, ink) have no other way to say "girl".
+        const drawnFemale = e.id === "girl" || e.id === "woman";
+        const worn = i.subject.appearance;
+        const dressKind = worn?.bottom === "gown" ? "dress" : worn?.bottom === "skirt" ? "skirt" : drawnFemale && worn?.pants === undefined && worn?.bottom === undefined ? "dress" : "none";
+        const skinTone = worn?.skin ?? "#e0b48f";
+        const figureStyle = dimension === "1d" || brief.look === "line" ? "stick" : "cartoon";
         o.params = {
           clip: "Idle",
           view: "auto",
           facing: "right",
-          style: dimension === "1d" || brief.look === "line" ? "stick" : "cartoon",
-          skin: i.subject.appearance?.skin ?? "#e0b48f",
-          hair: i.subject.appearance?.hair ?? "short",
-          hairColor: i.subject.appearance?.hairColor ?? "#2b2118",
-          shirt: i.subject.appearance?.shirt ?? colour ?? "#3f7fd9",
-          pants: i.subject.appearance?.pants ?? "#37474f",
+          style: figureStyle,
+          skin: skinTone,
+          hair: worn?.hair ?? (drawnFemale ? "long" : "short"),
+          hairColor: worn?.hairColor ?? "#2b2118",
+          shirt: worn?.shirt ?? colour ?? "#3f7fd9",
+          pants: worn?.pants ?? "#37474f",
+          dress: dressKind,
           mouth: "auto",
           head: 1.4,
           scale: 0.7,
@@ -276,7 +284,9 @@ export function composeScene(brief: Brief, options: { seed?: number } = {}): Com
           ground: true,
           chair: true,
         };
-        if (colour) o.color = colour;
+        // a drawn person's colour is already in the shirt; as the line colour it would also make every outline the shirt colour (and
+        // the ink look, which keeps only dark, would lose them). Only a stick figure is drawn in its colour.
+        if (colour && figureStyle === "stick") o.color = colour;
       } else {
         o.style = "simple";
         const appearance = i.subject.appearance ?? {};

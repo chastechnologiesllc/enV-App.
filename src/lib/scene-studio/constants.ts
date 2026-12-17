@@ -20,6 +20,9 @@ export const LIMITS = {
   maxLayers: 100,
   maxShots: 50,
   maxAudioTracks: 16,
+  /** Photos, clips and sounds a scene may list, and the beats of its sequence (media-types.ts). Held by id, so the count is not what costs memory. */
+  maxMedia: 2000,
+  maxBeats: 2000,
   maxAnimations: 400,
   maxKeyframesPerTrack: 500,
   maxDialogueLines: 200,
@@ -27,9 +30,9 @@ export const LIMITS = {
   /** A 2D `svg` layer's drawing, as SVG text (see svg-subset.ts). */
   maxSvgLength: 60_000,
   maxParams: 32,
-  maxDurationSeconds: 120,
+  maxDurationSeconds: 300,
   maxFps: 60,
-  maxFrames: 7200,
+  maxFrames: 9000,
   minDimension: 64,
   maxDimension: 4096,
   maxCoordinate: 10_000,

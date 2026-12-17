@@ -3,6 +3,8 @@ import { SCENE_STUDIO_ASSET_COUNT, searchSceneStudioAssets, sceneStudioAssetLabe
 import type { AssetManifest } from "./assets.ts";
 import { CAMERA_PROPERTIES, CAPTION_PLACEMENTS, CAPTION_STYLES, EASINGS, ENVIRONMENT_PRESETS, FONTS, LAYER_PROPERTIES, LAYER_TYPES, LIMITS, LOOK_DIMENSIONS, LOOK_LINE_WEIGHT, LOOK_PRESET_DEFAULTS, LOOK_PRESETS, MOTION_PRESETS, OBJECT_PROPERTIES, PAPER_PRESETS, PHYSICS_BODIES, ROTATION_ORDERS, SCENE_FORMAT_VERSION, TONE_MAPPINGS } from "./constants.ts";
 import type { LookPresetName } from "./constants.ts";
+import { CAPTION_POSITIONS, MEDIA_FITS, MEDIA_MOTIONS, MEDIA_RANGES, MEDIA_TRANSITIONS, SEQUENCE_DEFAULTS } from "./media-types.ts";
+import { effectiveMedia } from "./sequence-plan.ts";
 import { MATERIAL_NAMES } from "./physics-materials.ts";
 import { PHYSICS_TYPES } from "./physics-shapes.ts";
 import { BUILDERS, GENERATORS } from "./registry.ts";
@@ -159,6 +161,77 @@ const fmtParam = (p: ParamSpec): string => {
 };
 
 const list = (xs: readonly string[]) => xs.map((x) => `"${x}"`).join(", ");
+const code = (value: unknown, pretty = false) => `\`\`\`json\n${JSON.stringify(value, null, pretty ? 2 : undefined)}\n\`\`\``;
+
+/** Photos, a clip, music and a spoken line told as one story. A test checks that it passes the validator. */
+export const EXAMPLE_SEQUENCE = {
+  version: SCENE_FORMAT_VERSION,
+  settings: { width: 720, height: 1280, duration: 1, background: "#101010" },
+  sequence: {
+    music: "music 1",
+    musicVolume: 0.25,
+    captions: { position: "bottom" },
+    beats: [
+      { title: "Class of 2014", duration: 3 },
+      { media: "photo 1", caption: "First day at school", motion: "zoomIn" },
+      { media: "photo 2", caption: "With Tunde and Ada", transition: "slideLeft" },
+      { media: "video 1", in: 2, out: 8 },
+      { media: "photo 3", say: "We graduated together.", motion: "panRight" },
+    ],
+  },
+} as const;
+
+/** The files the person added, with the short names a scene calls them by (so the model never has to repeat a long file name). */
+function mediaFileList(uploads: readonly string[] | undefined, max: number): string {
+  const media = effectiveMedia(undefined, uploads ?? []);
+  if (media.length === 0) return "  none added yet. The person may add some; write the scene with the names above anyway (photo 1, photo 2...), in the order they should appear.";
+  const lines = media.slice(0, max).map((m) => `  ${m.id} = ${m.file}`);
+  if (media.length > max) lines.push(`  ...and ${media.length - max} more, numbered on in the same way (${media[max].id} to ${media[media.length - 1].id}).`);
+  return lines.join("\n");
+}
+
+/**
+ * How to use the person's photos, clips, music, sounds and voice recordings. Written once for both tiers of the instructions, from the same
+ * constants the validator and the planner use.
+ */
+function mediaInstructions(tier: "full" | "short", uploads: readonly string[] | undefined): string {
+  const r = MEDIA_RANGES;
+  const files = `THE PERSON'S FILES (use these ids, or "photo 1", "video 1"...)\n${mediaFileList(uploads, tier === "full" ? 80 : 40)}`;
+  if (tier === "short") {
+    return `PHOTOS AND VIDEOS THE PERSON ADDED (any number; also music, sounds and voice recordings)
+Show them with a "sequence". Name a file as "photo 1", "photo 2" (in file-name order), "video 1", "music 1", "sound 1", "voice 1". One beat per photo or clip, in the order they should appear.
+${code(EXAMPLE_SEQUENCE)}
+- A beat can have: "media", "caption" (words on screen), "say" (words a voice speaks), "title" (big words; a title card when there is no media), "duration" (seconds; leave it out unless asked, it is worked out), "motion" (${list(MEDIA_MOTIONS.filter((m) => m !== "auto"))}), "transition" (${list(MEDIA_TRANSITIONS)}), "in" and "out" (seconds of a video), "sound" ("sound 1").
+- In "sequence": "music": "music 1", "captions": { "position": ${list(CAPTION_POSITIONS)} }, "photoSeconds": ${SEQUENCE_DEFAULTS.photoSeconds}. Write a small "duration" in "settings" (like 1): the scene is made as long as the story needs.
+- Never write a file's contents, base64 or a web address. Only use the files below.
+${files}`;
+  }
+  return `PHOTOS, VIDEOS, MUSIC, SOUNDS AND VOICE RECORDINGS THE PERSON ADDED
+The person can add any number of photos (screenshots too), video clips, music, sound effects and voice recordings, loose or in one zip. Scene Studio keeps the files; you never write their contents, only WHICH one to show or play and WHEN. A "sequence" does that. It can stand alone (a slideshow, a story told with pictures) or sit in the same scene as 3D "objects", 2D "layers", "dialogue" and "audio".
+${code(EXAMPLE_SEQUENCE)}
+HOW TO NAME A FILE (in a beat's "media" or "sound", and in "music")
+- By id: "p3". Files are numbered by kind in the order a person counts them (IMG_2 comes before IMG_10): photos p1, p2...; videos v1, v2...; music m1...; sound effects s1...; voice recordings r1...
+- In words: "photo 3", "the third picture", "last photo", "video 2", "music 1", "voice 1". Or the exact file name, or the name without its extension.
+- Never invent a file, and never write file contents, base64 or web addresses.
+"media" (optional): [ { "id": "p1", "file": "IMG_0042.jpg", "kind": "image", "caption": "words shown with it", "focus": [0.5, 0.4] } ]. Only needed to give a file a caption, a point to keep in view (a face), a start and stop ("in", "out") or a volume. Files you do not list are still numbered and usable.
+"sequence": { "beats": [...], "plane": "back" or "front" (back = behind the 3D picture; default "${SEQUENCE_DEFAULTS.plane}"), "fit": ${list(MEDIA_FITS)}, "motion": ${list(MEDIA_MOTIONS)}, "transition": ${list(MEDIA_TRANSITIONS)}, "transitionTime": ${r.transitionTime[0]} to ${r.transitionTime[1]}, "photoSeconds": ${r.photoSeconds[0]} to ${r.photoSeconds[1]} (default ${SEQUENCE_DEFAULTS.photoSeconds}), "captions": { "position": ${list(CAPTION_POSITIONS)}, "size": ${r.captionSize[0]} to ${r.captionSize[1]}, "color": "#ffffff", "box": true }, "music": "music 1", "musicVolume": 0 to 1, "duck": true (music gets quieter while someone speaks), "startAt": seconds, "tail": seconds }
+A beat is one photo or clip with its words and movement (or just the text "photo 3"). Beats play in order, each arriving over the one before it. Beat fields, all optional:
+- "media": the file. Leave it out for a title card.  "title": big words (on a plain "color" card, or over the picture).
+- "duration": seconds (${r.duration[0]} to ${r.duration[1]}). Leave it out: it is worked out from the caption's reading time, the narration, a clip's length or a recorded voice's length.
+- "caption": words shown on screen (not spoken).  "captionPosition": ${list(CAPTION_POSITIONS)}.  "say": words the voice speaks over the beat (they are also shown as captions).  "speaker": which voice (default "narrator").
+- "motion": ${list(MEDIA_MOTIONS)} ("auto" cycles gentle zooms and pans so still photos move).  "fit": ${list(MEDIA_FITS)} ("auto" fills the frame when the shape is close, else shows the whole picture over a blurred copy).  "focus": [x, y] from 0 to 1, the point that must stay in view.
+- "transition": how it arrives, ${list(MEDIA_TRANSITIONS)}; "transitionTime" in seconds.
+- Clips: "in" and "out" are seconds of the file; "volume" ${r.volume[0]} to ${r.volume[1]} is the clip's own sound (0 mutes it).  "sound": a sound or voice recording (id or words) that starts with the beat; "soundVolume".
+- "at": seconds from the start, to place a beat exactly; otherwise it follows the one before.
+RULES FOR A STORY MADE OF THE PERSON'S FILES
+- One beat for each photo or clip, in the order the person describes. Follow their order, their captions and their timing exactly; do not drop files unless they say so.
+- Write the person's own words as "caption" (or "say" if they should be spoken). Do not invent captions about people or places you cannot see.
+- Do not write "duration" on a beat unless the person gave a time. For a pure slideshow write a small "duration" in "settings" (such as 1): the scene is made as long as the story needs. Scenes can be ${LIMITS.maxDurationSeconds} seconds at most and have up to ${LIMITS.maxBeats} beats.
+- Vertical (9:16) is 720 x 1280, landscape is 1280 x 720, square is 720 x 720. Use the shape of most of the photos.
+- Use "dip" or "fade" for a calm story, "slideLeft" for a lively one, "cut" for a fast one. Keep one style unless the person asks for variety.
+- Voice recordings the person added are played as they are (their words cannot be read back by Scene Studio), so give those beats a "caption" with the words.
+${files}`;
+}
 
 export interface InstructionOptions {
   manifest?: AssetManifest;
@@ -206,7 +279,7 @@ TOP-LEVEL FIELDS
 "lights": [ { "type": ${list(["sun", "ambient", "point"])}, "intensity": 1, "color": "#ffffff", "position": [0, 5, 0], "direction": [-0.4, -1, -0.3] } ]
 "environment": { "preset": ${list(ENVIRONMENT_PRESETS)}, "intensity": 1, "skybox": false, "fog": { "color": "#8a9bb0", "density": 0 to 1 } }
 "post": { "bloom": 0 to 3, "bloomThreshold": 0 to 1, "vignette": 0 to 1, "grain": 0 to 1, "depthOfField": 0 to 1, "focusDistance": metres, "toneMapping": ${list(TONE_MAPPINGS)}, "exposure": 0.1 to 4, "contrast": 0.5 to 2, "saturation": 0 to 2 }
-"objects": [ ... ]   "layers": [ ... ]   "audio": [ ... ]   "animations": [ ... ]
+"objects": [ ... ]   "layers": [ ... ]   "audio": [ ... ]   "animations": [ ... ]   "sequence": { ... }  (photos, videos and sounds the person added: see PHOTOS, VIDEOS... below)
 "dialogue": [ { "speaker": "hero", "text": "Hello", "start": 1 } ]   "voices": { "hero": { "voice": "default", "speed": 1 } }
 - In the "voices" map, use one entry for each exact dialogue speaker name. The "voice" may be "female", "male", "british female", "british male", "default", or an exact voice id (for example "zoey", "easton", "maeve", "hugh", or a character voice such as "grub-the-ogre"); "speed" is 0.5 to 2.
 - Follow natural-language requests such as "use a female narrator", "make the hero male", or "switch between female and male voices for different speakers". Keep each speaker voice stable across all its lines; use "default" when gender is not specified.
@@ -320,6 +393,8 @@ MAKING IT LOOK GOOD
 - Put captions near the lower third: placement "bottomCenter", anchorY about 0.78, wordsPerGroup 3.
 - Add "audio" ambience (rain, music) quietly (volume 0.3 to 0.5) under speech.
 
+${mediaInstructions("full", options.uploads)}
+
 EXAMPLE (3D)
 \`\`\`json
 ${JSON.stringify(EXAMPLE_3D, null, 2)}
@@ -426,7 +501,8 @@ export function buildCompactAiInstructions(options: InstructionOptions = {}): st
 - 1D: a line, numbers, a graph.  Use "objects" with type "generator".  Generators: ${generators.join(", ")}.
 - 2D: a flat picture, a poster, a cartoon, a diagram.  Use "layers"; draw things as "svg" layers.
 - 2.5D: a flat picture with depth.  2D layers each with "depth" (0 nearest to 1 far), and animate the "camera" "position".
-- 3D: a world with people, animals, trees and rooms.  Use "objects".`,
+- 3D: a world with people, animals, trees and rooms.  Use "objects".
+- Photos, videos, music or voice recordings the person added: use a "sequence" (see PHOTOS AND VIDEOS below). It can be mixed with any of the above.`,
     `1D EXAMPLE\n${code(COMPACT_1D)}`,
     `2D EXAMPLE\n${code(COMPACT_2D)}`,
     `2.5D EXAMPLE: layers with "depth" and a camera that drifts (near layers slide more)\n${code(COMPACT_25D)}`,
@@ -444,12 +520,36 @@ export function buildCompactAiInstructions(options: InstructionOptions = {}): st
 - Metres. +Y is up. The ground is y = 0. A person is about 1.75 m tall. The camera looks down -Z, so put it at a positive z.
 - Always add a ground: { "type": "plane", "rotation": [-90, 0, 0], "size": [600, 600, 1] }. Add "scatter" objects for trees, rocks and grass ("kit": pine, birch, oak, palm, bush, grass, flowers, rock, cactus, cloud).
 - A person is { "type": "character", "params": { "height": 1.75, "age": "adult", "top": "tshirt", "shirt": "#e4572e", "hairColor": "#222222", "appearanceKeys": ["shirt", "hairColor"] } }. Change the body with chest, waist, hips, legLength, torsoLength, armLength, shoulderWidth, headSize (1 is normal, 1.3 is bigger, 0.8 is smaller). A giant has a big "height". "bottom" can be trousers, shorts, skirt or gown.`,
+    mediaInstructions("short", options.uploads),
     `OBJECT TYPES (use exactly these names in "type"; settings go in "params")\n${types.join("\n")}`,
     catalogue.length ? `MODELS you may put in an object's "asset" field:\n  ${catalogue.join("\n  ")}` : "",
     `Now wait for the person to describe the scene they want.`,
   ]
     .filter((part) => part !== "")
     .join("\n\n");
+}
+
+const WAIT_LINE = /\n*Now wait for the person to describe the scene they want\.\s*$/;
+
+/**
+ * One file for every model: the short instructions first (complete on their own, for small, free or offline models), then the full
+ * reference (for large models, and for anything the short part leaves out). Both parts are built by the functions above, so each
+ * stays accurate; this only joins them under one heading and one closing line.
+ */
+export function buildCombinedAiInstructions(options: InstructionOptions = {}): string {
+  const short = buildCompactAiInstructions(options).replace(WAIT_LINE, "");
+  const full = buildAiInstructions(options).replace(WAIT_LINE, "");
+  return [
+    `SCENE STUDIO AI INSTRUCTIONS (one file, for every model)`,
+    `HOW TO USE THIS FILE
+- Give the WHOLE file to the AI, then describe the scene (or the story told with your photos and videos).
+- PART 1 is short and complete on its own. A small, free or offline model, or one with a short memory, should follow PART 1 and may ignore PART 2.
+- PART 2 is the full reference: every option, rule and asset. A large model follows PART 1 and uses PART 2 for anything PART 1 does not cover.
+- If PART 1 and PART 2 ever differ, the rule in PART 1 wins. Both say: answer with one JSON code block and one short sentence.`,
+    `================ PART 1: SHORT INSTRUCTIONS (small and free models) ================\n\n${short}`,
+    `================ PART 2: FULL REFERENCE (large models) ================\n\n${full}`,
+    `Now wait for the person to describe the scene they want.`,
+  ].join("\n\n");
 }
 
 const MAX_ECHO_CHARS = 60_000;

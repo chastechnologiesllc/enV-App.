@@ -173,6 +173,8 @@ export const DIMENSION_WORDS: Readonly<Record<LookDimensionName, readonly string
     "3d", "3-d", "three dimensional", "three-dimensional", "3 dimensional", "3-dimensional",
     "three dimensions", "3 dimensions", "volumetric", "spatial scene", "perspective scene",
     "with depth and volume", "full 3d",
+    // "a girl, 3d human" names the form, not a second person
+    "3d human", "3-d human", "3d human model", "3d model", "3d humanoid",
   ],
 };
 

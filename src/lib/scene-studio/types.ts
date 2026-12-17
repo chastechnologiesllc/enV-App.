@@ -22,6 +22,7 @@ import type {
   TONE_MAPPINGS,
   VISEMES,
 } from "./constants.ts";
+import type { SceneMedia, SceneSequence } from "./media-types.ts";
 
 export type Vec2 = [number, number];
 export type Vec3 = [number, number, number];
@@ -299,6 +300,10 @@ export interface Scene {
   look: SceneLook;
   /** v1.1: the baked physics file, when the scene has one. */
   sim?: SimReference;
+  /** Optional: the photos, clips and sounds the scene may use, by short id (media-types.ts). */
+  media?: SceneMedia[];
+  /** Optional: what is shown and heard, beat by beat, from those files (media-types.ts). */
+  sequence?: SceneSequence;
 }
 
 export type IssueSeverity = "error" | "warning";

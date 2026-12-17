@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToolExecutionTelemetry } from "@/components/tools/tool-execution-context";
-import { ArrowUp, Captions, Check, ChevronLeft, Copy, Download, FolderOpen, Image as ImageIcon, Maximize2, Mic, Pause, Play, Plus, Save, Trash2, Upload, X } from "lucide-react";
+import { ArrowUp, Captions, Check, ChevronLeft, Copy, Download, FolderOpen, Image as ImageIcon, Maximize2, Mic, Pause, Play, Plus, Save, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,15 +17,27 @@ import { captionGroups, toSrt } from "@/lib/scene-studio/captions";
 import { directScene } from "@/lib/scene-studio/director";
 import { withSimReference } from "@/lib/scene-studio/physics-session";
 import { openProject, saveProject } from "@/lib/scene-studio/project";
-import { buildAiInstructions, buildCompactAiInstructions, buildFixRequest } from "@/lib/scene-studio/prompt";
+import { buildCombinedAiInstructions, buildFixRequest } from "@/lib/scene-studio/prompt";
+import { listBlobZip, MEDIA_ZIP_LIMITS, readBlobZipEntry, writeBlobZip } from "@/lib/scene-studio/blob-zip";
+import { arrangePackage } from "@/lib/scene-studio/media-package";
+import type { PackageFile } from "@/lib/scene-studio/media-package";
+import { guessMediaKind, naturalCompare } from "@/lib/scene-studio/media-refs";
+import type { MediaInfoMap } from "@/lib/scene-studio/media-types";
+import { LIMITS } from "@/lib/scene-studio/constants";
+import { effectiveMedia } from "@/lib/scene-studio/sequence-plan";
 import { analyseScene, downloadName, EXAMPLE_SCENES, extraNotes, fileSizeLabel, issueSummary, timeLabel } from "@/lib/scene-studio/studio-session";
 import type { SceneAnalysis } from "@/lib/scene-studio/studio-session";
-import { isJsonDocumentText, isSceneJsonText, looksLikeJsonText, normalizeSceneJsonText } from "@/lib/scene-studio/validate";
+import { cleanSceneJsonText, isJsonDocumentText, isSceneJsonText, looksLikeJsonText, normalizeSceneJsonText } from "@/lib/scene-studio/validate";
 import type { Quality } from "@/lib/scene-studio/types";
 import { viewerCheck, viewerSummary } from "@/lib/scene-studio/viewer-lint";
 import assetManifestJson from "../../../apps/shared/scene-studio/asset-manifest.json";
 import type { VoiceController, VoiceState } from "@/lib/scene-studio/voice-controller";
 import { exportSceneVideo } from "./scene-studio-runtime";
+import { probeAll } from "./scene-studio-probe";
+import { MediaStrip } from "./scene-studio-strip";
+import type { StripItem } from "./scene-studio-strip";
+import type { Probed } from "./scene-studio-probe";
+import type { MediaBlobs } from "./scene-studio-media";
 import type { VoiceEngine } from "@/lib/scene-studio/voice";
 import type { VideoExportResult } from "./scene-studio-runtime";
 import { playbackOf, useSimulation } from "./scene-studio-physics";
@@ -61,7 +73,7 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-function saveBytes(bytes: Uint8Array, fileName: string, mime: string): void {
+function saveBytes(bytes: Uint8Array | Blob, fileName: string, mime: string): void {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }));
   const link = document.createElement("a");
   link.href = url;
@@ -90,8 +102,6 @@ const mediaMime = (name: string): string => {
   };
   return types[ext] ?? "application/octet-stream";
 };
-
-type MediaPreview = { name: string; url: string; kind: "image" | "video" | "audio" };
 
 async function makeVideoPoster(name: string, bytes: Uint8Array): Promise<{ name: string; bytes: Uint8Array } | null> {
   const sourceUrl = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mediaMime(name) }));
@@ -139,6 +149,16 @@ async function makeVideoPoster(name: string, bytes: Uint8Array): Promise<{ name:
 }
 
 
+/** A phone with 4 GB of memory or less (the browser rounds this down, so an unknown device counts as roomy). */
+const lowMemoryDevice = (): boolean => typeof navigator !== "undefined" && ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
+
+/** The most the added photos, clips and sounds may weigh together. They are kept as files, not in memory, so this is a storage limit. */
+const MEDIA_TOTAL_BYTES = 6 * 1024 * 1024 * 1024;
+const TEXT_EXTENSIONS = ["txt", "md", "csv", "tsv", "json", "xml", "yaml", "yml", "css", "js", "ts", "sql", "log", "ini", "toml", "sh"];
+const isMediaName = (name: string): boolean => guessMediaKind(name) !== undefined;
+
+/** The "attached reference" blocks the screen adds to the prompt for text files; the arranger reads those files itself. */
+const withoutReferences = (prompt: string): string => prompt.replace(/\n*--- Attached reference: [^\n]*---\n[\s\S]*?\n--- End reference ---/g, "").trim();
 
 const PICKABLE = ".glb,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.hdr,.wav,.mp3,.ogg,.m4a,.aac,.flac,.opus,.txt,.md,.csv,.tsv,.json,.jsonc,.json5,.xml,.yaml,.yml,.css,.js,.ts,.sql,.log,.ini,.toml,.sh,.pdf,.docx,.mp4,.mov,.m4v,.webm,.zip";
 
@@ -161,6 +181,7 @@ type VoiceBuildProgress = {
 function SceneBuildPanel({
   analysis,
   files,
+  media,
   projectName,
   voice,
   simulation,
@@ -171,6 +192,8 @@ function SceneBuildPanel({
 }: {
   analysis: SceneAnalysis;
   files: ReadonlyMap<string, Uint8Array>;
+  /** Loose photos, clips and sounds, kept as the files the person picked (never copied into memory). */
+  media: MediaBlobs;
   projectName: string;
   voice: VoiceController | null;
   simulation: SimulationState;
@@ -254,6 +277,9 @@ function SceneBuildPanel({
         scene,
         plans: analysis.plans,
         files,
+        plan: analysis.sequence,
+        blobs: media,
+        lowMemory: lowMemoryDevice(),
         lines: analysis.spokenLines,
         voice: activeVoice,
         sim: playbackOf(simulation) ?? undefined,
@@ -284,7 +310,7 @@ function SceneBuildPanel({
       setRunning(null);
       abortRef.current = null;
     }
-  }, [analysis, files, projectName, running, scene, simulation, telemetry, voice]);
+  }, [analysis, files, media, projectName, running, scene, simulation, telemetry, voice]);
 
   useEffect(() => {
     if (!autoStart || !canStart || autoStarted.current || (analysis.spokenLines.length > 0 && !voice)) return;
@@ -503,7 +529,9 @@ export function SceneStudioEngine() {
   const [analysisText, setAnalysisText] = useState("");
   const [files, setFiles] = useState<ReadonlyMap<string, Uint8Array>>(() => new Map());
   const [recentProjects, setRecentProjects] = useState<RecentSceneProject[]>([]);
-  const [mediaPreviews, setMediaPreviews] = useState<MediaPreview[]>([]);
+  const [media, setMedia] = useState<ReadonlyMap<string, Blob>>(() => new Map());
+  const [mediaMeta, setMediaMeta] = useState<ReadonlyMap<string, Probed>>(() => new Map());
+  const [expandedFile, setExpandedFile] = useState<string | null>(null);
   const [projectName, setProjectName] = useState("my-scene");
   const [previewQuality, setPreviewQuality] = useState<Quality>("medium");
   const [message, setMessage] = useState<Message | null>(null);
@@ -525,6 +553,17 @@ export function SceneStudioEngine() {
   const projectInput = useRef<HTMLInputElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const composerRef = useRef<HTMLElement | null>(null);
+  // the latest values, for work that finishes later (probing files) and must not act on old ones
+  const filesRef = useRef(files);
+  const mediaRef = useRef(media);
+  const metaRef = useRef(mediaMeta);
+  const textRef = useRef(text);
+  const arrangeAfterProbe = useRef(false);
+  const arrangeRef = useRef<(auto: boolean) => void>(() => undefined);
+  filesRef.current = files;
+  mediaRef.current = media;
+  metaRef.current = mediaMeta;
+  textRef.current = text;
   const voiceController = useVoiceController();
   useEffect(() => {
     if (!voiceController) {
@@ -535,19 +574,36 @@ export function SceneStudioEngine() {
     if (!voiceController.currentPreference.tested) setVoiceSetupStep("install");
     return voiceController.subscribe(setComposerVoiceState);
   }, [voiceController]);
+  // Find out what each added file is (size, length) and make a tiny picture of it, two at a time, so a hundred photos never decode together.
   useEffect(() => {
-    const previews: MediaPreview[] = [...files].flatMap(([name, bytes]) => {
-      const ext = extensionOf(name);
-      const kind = ["png", "jpg", "jpeg", "webp", "gif", "bmp", "avif"].includes(ext) ? "image"
-        : ["mp4", "m4v", "mov", "webm"].includes(ext) ? "video"
-          : ["wav", "mp3", "ogg", "m4a", "aac", "flac", "opus"].includes(ext) ? "audio" : null;
-      if (!kind) return [];
-      const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mediaMime(name) }));
-      return [{ name, url, kind }];
+    const pending: { name: string; blob: Blob }[] = [];
+    for (const [name, blob] of media) if (!metaRef.current.has(name)) pending.push({ name, blob });
+    for (const [name, bytes] of files) if (isMediaName(name) && !metaRef.current.has(name)) pending.push({ name, blob: new Blob([bytes as BlobPart], { type: mediaMime(name) }) });
+    if (pending.length === 0) {
+      if (arrangeAfterProbe.current) {
+        arrangeAfterProbe.current = false;
+        arrangeRef.current(true);
+      }
+      return;
+    }
+    const controller = new AbortController();
+    void probeAll(pending, {
+      signal: controller.signal,
+      onItem: (name, probed) => setMediaMeta((previous) => {
+        const next = new Map(previous);
+        const old = next.get(name);
+        if (old?.thumb) URL.revokeObjectURL(old.thumb);
+        next.set(name, probed);
+        return next;
+      }),
+    }).then(() => {
+      if (controller.signal.aborted || !arrangeAfterProbe.current) return;
+      arrangeAfterProbe.current = false;
+      arrangeRef.current(true);
     });
-    setMediaPreviews(previews);
-    return () => previews.forEach((preview) => URL.revokeObjectURL(preview.url));
-  }, [files]);
+    return () => controller.abort();
+  }, [media, files]);
+  useEffect(() => () => metaRef.current.forEach((probed) => { if (probed.thumb) URL.revokeObjectURL(probed.thumb); }), []);
 
   useEffect(() => {
     void listRecentProjects().then(setRecentProjects).catch(() => setRecentProjects([]));
@@ -575,12 +631,36 @@ export function SceneStudioEngine() {
     return () => clearTimeout(timer);
   }, [text]);
 
-  const uploadNames = useMemo(() => new Set(files.keys()), [files]);
+  const uploadNames = useMemo(() => new Set([...files.keys(), ...media.keys()]), [files, media]);
+  const mediaInfo = useMemo<MediaInfoMap>(() => new Map([...mediaMeta].map(([name, probed]) => [name, probed.info])), [mediaMeta]);
+  /** One tile for every added file, in the order the story uses them, each with the name the story calls it by ("Photo 3"). */
+  const stripItems = useMemo<StripItem[]>(() => {
+    const names = [...new Set([...files.keys(), ...media.keys()])];
+    const callIt = new Map(effectiveMedia(undefined, names.filter(isMediaName), mediaInfo).map((m) => [m.file, m]));
+    const WORD: Record<string, string> = { image: "Photo", video: "Clip", music: "Music", sound: "Sound", voice: "Voice" };
+    const items = names.map((name): StripItem => {
+      const called = callIt.get(name);
+      const probed = mediaMeta.get(name);
+      const kind = called?.kind ?? "file";
+      return {
+        name,
+        label: called ? WORD[called.kind] + " " + called.id.slice(1) : "",
+        kind,
+        bytes: media.get(name)?.size ?? files.get(name)?.length ?? 0,
+        ...(probed?.thumb ? { thumb: probed.thumb } : {}),
+        ...(probed?.info.duration !== undefined && kind !== "image" ? { duration: probed.info.duration } : {}),
+      };
+    });
+    const group = (item: StripItem) => (item.kind === "image" || item.kind === "video" ? 0 : item.kind === "file" ? 2 : 1);
+    return items.sort((a, b) => group(a) - group(b) || naturalCompare(a.name, b.name));
+  }, [files, media, mediaInfo, mediaMeta]);
+  const hasVisuals = stripItems.some((item) => item.kind === "image" || item.kind === "video");
+  const mediaBlobs = useMemo<MediaBlobs>(() => ({ get: (name) => media.get(name) ?? (files.has(name) ? new Blob([files.get(name) as BlobPart], { type: mediaMime(name) }) : undefined) }), [media, files]);
   const analysis = useMemo(
-    () => (analysisText.trim() === "" ? null : analyseScene(analysisText, { library, uploads: uploadNames })),
-    [analysisText, uploadNames],
+    () => (analysisText.trim() === "" ? null : analyseScene(analysisText, { library, uploads: uploadNames, mediaInfo })),
+    [analysisText, uploadNames, mediaInfo],
   );
-  const empty: SceneAnalysis = useMemo(() => analyseScene("", { library, uploads: uploadNames }), [uploadNames]);
+  const empty: SceneAnalysis = useMemo(() => analyseScene("", { library, uploads: uploadNames, mediaInfo }), [uploadNames, mediaInfo]);
   const shown = analysis ?? empty;
   const simulation = useSimulation(shown.scene, shown.ok, files);
   const notes = extraNotes(shown);
@@ -595,15 +675,9 @@ export function SceneStudioEngine() {
   const flash = (kind: Message["kind"], body: string) => setMessage({ kind, text: body });
 
   const downloadAiInstructions = () => {
-    const body = buildAiInstructions({ manifest, uploads: [...files.keys()], assetQuery: text });
+    const body = buildCombinedAiInstructions({ manifest, uploads: [...uploadNames], assetQuery: text });
     saveBytes(new TextEncoder().encode(body), "scene-studio-ai-instructions.txt", "text/plain;charset=utf-8");
-    flash("ok", "AI instructions downloaded as a TXT file.");
-  };
-
-  const downloadShortAiInstructions = () => {
-    const body = buildCompactAiInstructions({ uploads: [...files.keys()], assetQuery: text });
-    saveBytes(new TextEncoder().encode(body), "scene-studio-short-ai-instructions.txt", "text/plain;charset=utf-8");
-    flash("ok", "Short AI instructions (for small or free models) downloaded as a TXT file.");
+    flash("ok", "AI instructions downloaded as one TXT file: the short part for small or free models first, then the full reference.");
   };
 
   const copy = async () => {
@@ -631,6 +705,91 @@ export function SceneStudioEngine() {
     return true;
   };
 
+  /** The files as the arranger wants them: names and what was found out about each, plus small text files (captions, scripts). */
+  const packageFilesOf = (): PackageFile[] => {
+    const out: PackageFile[] = [];
+    const infoOf = (name: string) => metaRef.current.get(name)?.info;
+    for (const name of mediaRef.current.keys()) out.push({ name, ...(infoOf(name) ? { info: infoOf(name) } : {}) });
+    for (const [name, bytes] of filesRef.current) {
+      if (isMediaName(name)) out.push({ name, ...(infoOf(name) ? { info: infoOf(name) } : {}) });
+      else if (TEXT_EXTENSIONS.includes(extensionOf(name)) || ["srt", "vtt"].includes(extensionOf(name))) {
+        if (bytes.length > 512 * 1024) continue;
+        try {
+          out.push({ name, text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) });
+        } catch {
+          /* not text */
+        }
+      }
+    }
+    return out;
+  };
+
+  /** Lay the added files out as a story, following whatever the person wrote, and put the scene in the text box. Returns false when it did not. */
+  const arrange = (auto: boolean): boolean => {
+    const typed = textRef.current.trim();
+    const cleaned = typed === "" ? "" : cleanSceneJsonText(typed);
+    if (cleaned.startsWith("{")) {
+      let blank = false;
+      try {
+        const parsed = JSON.parse(cleaned) as Record<string, unknown>;
+        blank = !parsed.sequence && !(Array.isArray(parsed.objects) && parsed.objects.length > 0) && !(Array.isArray(parsed.layers) && parsed.layers.length > 0);
+      } catch {
+        blank = false;
+      }
+      if (!blank) {
+        if (!auto) flash("problem", "The text box already holds a JSON scene. Clear it first to arrange the files as a story, or write the beats in it yourself (the AI instructions file explains how).");
+        return false;
+      }
+    }
+    const result = arrangePackage({ files: packageFilesOf(), prompt: withoutReferences(typed.startsWith("{") ? "" : typed) });
+    if (result.counts.image + result.counts.video === 0) {
+      if (!auto) flash("problem", "Add some photos or video clips first; the story is built from them.");
+      return false;
+    }
+    setText(result.sceneText);
+    setAnalysisText(result.sceneText);
+    setMade({ summary: result.notes[0] ?? "Your files were arranged as a story.", notes: [...result.notes.slice(1), ...result.problems] });
+    if (result.problems.length > 0) flash("problem", result.problems.join("\n"));
+    else setMessage(null);
+    return true;
+  };
+  arrangeRef.current = arrange;
+
+  /** Gives the file probe a moment to finish, so photo shapes and clip lengths are known when the story is planned. */
+  const waitForProbes = async (): Promise<void> => {
+    const wanted = (): string[] => [...mediaRef.current.keys(), ...[...filesRef.current.keys()].filter(isMediaName)].filter((name) => !metaRef.current.has(name));
+    for (let i = 0; i < 50 && wanted().length > 0; i++) await new Promise((resolve) => setTimeout(resolve, 200));
+  };
+
+  const removeFile = (name: string) => {
+    if (media.has(name)) {
+      const nextMedia = new Map(media);
+      nextMedia.delete(name);
+      setMedia(nextMedia);
+    }
+    if (files.has(name)) {
+      const nextFiles = new Map(files);
+      nextFiles.delete(name);
+      setFiles(nextFiles);
+    }
+    const old = mediaMeta.get(name);
+    if (old?.thumb) URL.revokeObjectURL(old.thumb);
+    if (old) {
+      const nextMeta = new Map(mediaMeta);
+      nextMeta.delete(name);
+      setMediaMeta(nextMeta);
+    }
+    if (expandedFile === name) setExpandedFile(null);
+  };
+
+  const clearFiles = () => {
+    for (const probed of mediaMeta.values()) if (probed.thumb) URL.revokeObjectURL(probed.thumb);
+    setMedia(new Map());
+    setFiles(new Map());
+    setMediaMeta(new Map());
+    setExpandedFile(null);
+  };
+
   const startBuild = async () => {
     if (preparingBuild) return;
     if (!voiceController) {
@@ -648,6 +807,8 @@ export function SceneStudioEngine() {
       flash("problem", "Add a scene.");
       return;
     }
+    await waitForProbes();
+    const latestInfo: MediaInfoMap = new Map([...metaRef.current].map(([name, probed]) => [name, probed.info]));
     const normalizedScene = normalizeSceneJsonText(sceneText);
     if (normalizedScene) {
       sceneText = normalizedScene;
@@ -658,13 +819,27 @@ export function SceneStudioEngine() {
         : "The scene JSON could not be parsed. Review the JSON diagnostics for the exact syntax location.");
       return;
     } else {
-      const result = directScene(sceneText, { library, uploads: uploadNames });
-      if (!applyDirectorResult(result)) return;
-      sceneText = result.text;
+      const visual = [...uploadNames].map((name) => guessMediaKind(name)).filter((kind) => kind === "image" || kind === "video");
+      if (visual.length >= 2 || visual.includes("video")) {
+        // two or more pictures or clips: they are the story, laid out in file-name order and the person's own words
+        const arranged = arrangePackage({ files: packageFilesOf(), prompt: withoutReferences(sceneText) });
+        setText(arranged.sceneText);
+        setAnalysisText(arranged.sceneText);
+        setMade({ summary: arranged.notes[0] ?? "Your files were arranged as a story.", notes: [...arranged.notes.slice(1), ...arranged.problems] });
+        if (arranged.problems.length > 0) {
+          flash("problem", arranged.problems.join("\n") + "\nThe story is in the text box: fix these, then build again.");
+          return;
+        }
+        sceneText = arranged.sceneText;
+      } else {
+        const result = directScene(sceneText, { library, uploads: uploadNames });
+        if (!applyDirectorResult(result)) return;
+        sceneText = result.text;
+      }
     }
-    const attached = attachUploadedMediaToScene(sceneText, [...files.keys()]);
+    const attached = attachUploadedMediaToScene(sceneText, [...uploadNames]);
     sceneText = attached.text;
-    const checked = analyseScene(sceneText, { library, uploads: uploadNames });
+    const checked = analyseScene(sceneText, { library, uploads: uploadNames, mediaInfo: latestInfo });
     setText(sceneText);
     setAnalysisText(sceneText);
     if (attached.notes.length > 0) {
@@ -738,6 +913,9 @@ export function SceneStudioEngine() {
   const addFiles = async (picked: FileList | null) => {
     if (!picked || picked.length === 0) return;
     const next = new Map(files);
+    const nextMedia = new Map(media);
+    let mediaTotal = [...nextMedia.values()].reduce((sum, blob) => sum + blob.size, 0);
+    let addedVisual = 0;
     let total = [...next.values()].reduce((sum, file) => sum + file.length, 0);
     const problems: string[] = [];
     const sourceBlocks: { name: string; text: string }[] = [];
@@ -755,6 +933,28 @@ export function SceneStudioEngine() {
       next.set(name, bytes);
       added++;
       return true;
+    };
+
+    /** A photo, clip or sound is kept as the file the person picked (or a slice of their zip): it is never copied into memory. */
+    const keepMedia = (name: string, blob: Blob): void => {
+      if (nextMedia.size >= LIMITS.maxMedia && !nextMedia.has(name)) {
+        problems.push('"' + name + '" was not added: a scene can use up to ' + LIMITS.maxMedia + " photos, clips and sounds.");
+        return;
+      }
+      if (blob.size > MEDIA_ZIP_LIMITS.maxEntryBytes) {
+        problems.push('"' + name + '" was not added: one file can be up to ' + fileSizeLabel(MEDIA_ZIP_LIMITS.maxEntryBytes) + ". Trim or compress that clip first.");
+        return;
+      }
+      const nextTotal = mediaTotal - (nextMedia.get(name)?.size ?? 0) + blob.size;
+      if (nextTotal > MEDIA_TOTAL_BYTES) {
+        problems.push('"' + name + '" was not added: the photos, clips and sounds would weigh more than ' + fileSizeLabel(MEDIA_TOTAL_BYTES) + ".");
+        return;
+      }
+      mediaTotal = nextTotal;
+      nextMedia.set(name, blob);
+      const kind = guessMediaKind(name);
+      if (kind === "image" || kind === "video") addedVisual++;
+      added++;
     };
 
     const extractReference = async (name: string, bytes: Uint8Array): Promise<void> => {
@@ -815,14 +1015,62 @@ export function SceneStudioEngine() {
       }
     };
 
-    for (const file of Array.from(picked)) {
-      try {
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const lower = file.name.toLowerCase();
-        if (lower.endsWith(".zip")) {
-          await importArchive(bytes, file.name);
+    /** A zip of files: a saved project opens as before; a package of photos, clips and sounds is read in place, never loaded whole. */
+    const importZip = async (file: File): Promise<void> => {
+      const listing = await listBlobZip(file);
+      const wholeOk = file.size <= BUNDLE_LIMITS.maxArchiveBytes;
+      if (!listing.ok) {
+        if (wholeOk) await importArchive(new Uint8Array(await file.arrayBuffer()), file.name);
+        else problems.push('"' + file.name + '" could not be opened: ' + listing.problem);
+        return;
+      }
+      const cut = listing.wrapper;
+      const nameOf = (entryName: string): string => (cut !== "" && entryName.startsWith(cut) ? entryName.slice(cut.length) : entryName);
+      if (wholeOk && listing.entries.some((entry) => /^project\.json$/i.test(nameOf(entry.name)))) {
+        await importArchive(new Uint8Array(await file.arrayBuffer()), file.name);
+        return;
+      }
+      for (const entry of listing.entries) {
+        const name = nameOf(entry.name);
+        if (name === "") continue;
+        if (isMediaName(name)) {
+          const read = await readBlobZipEntry(file, entry, { type: mediaMime(name) });
+          if (read.ok) keepMedia(name, read.blob);
+          else problems.push('"' + name + '" in "' + file.name + '" was skipped: ' + read.problem + ".");
           continue;
         }
+        if (entry.size > BUNDLE_LIMITS.maxFileBytes) {
+          problems.push('"' + name + '" in "' + file.name + '" was skipped: it is larger than ' + fileSizeLabel(BUNDLE_LIMITS.maxFileBytes) + ".");
+          continue;
+        }
+        const read = await readBlobZipEntry(file, entry, { maxBytes: BUNDLE_LIMITS.maxFileBytes });
+        if (!read.ok) {
+          problems.push('"' + name + '" in "' + file.name + '" was skipped: ' + read.problem + ".");
+          continue;
+        }
+        const data = new Uint8Array(await read.blob.arrayBuffer());
+        if (/^scene\.json$/i.test(name)) {
+          const body = new TextDecoder("utf-8").decode(data);
+          const normalized = normalizeSceneJsonText(body);
+          if (normalized) openedScenes.splice(0, openedScenes.length, { text: normalized, name: file.name.replace(/\.zip$/i, "") });
+          continue;
+        }
+        keepAsset(name, data); // no "attached reference" text: the arranger reads captions, scripts and subtitles from these files itself
+      }
+    };
+
+    for (const file of Array.from(picked)) {
+      try {
+        const lower = file.name.toLowerCase();
+        if (lower.endsWith(".zip")) {
+          await importZip(file);
+          continue;
+        }
+        if (isMediaName(file.name)) {
+          keepMedia(file.name, file);
+          continue;
+        }
+        const bytes = new Uint8Array(await file.arrayBuffer());
         const jsonExtension = /\.(?:json|jsonc|json5)$/i.test(lower);
         const plainTextSceneFile = /\.(?:txt|md)$/i.test(lower);
         if (jsonExtension || plainTextSceneFile) {
@@ -857,6 +1105,7 @@ export function SceneStudioEngine() {
     }
 
     setFiles(next);
+    if (nextMedia.size !== media.size || [...nextMedia].some(([name, blob]) => media.get(name) !== blob)) setMedia(nextMedia);
     if (openedScenes.length > 0) {
       const openedScene = openedScenes[openedScenes.length - 1];
       setText(openedScene.text);
@@ -870,7 +1119,11 @@ export function SceneStudioEngine() {
         return isSceneJsonText(trimmed) ? (normalizeSceneJsonText(trimmed) ?? trimmed) : (trimmed || "Create a scene using the attached reference material.") + context;
       });
       setAnalysisText("");
-    } else if ([...next.keys()].some((name) => ["png", "jpg", "jpeg", "webp", "gif", "bmp", "avif", "wav", "mp3", "ogg", "m4a", "aac", "flac", "opus"].includes(extensionOf(name)))) {
+    } else if (addedVisual > 0 && textRef.current.trim() === "") {
+      // photos or clips and nothing written yet: lay them out as a story as soon as their shapes and lengths are known
+      arrangeAfterProbe.current = true;
+      setAnalysisText("");
+    } else if ([...next.keys(), ...nextMedia.keys()].some((name) => ["png", "jpg", "jpeg", "webp", "gif", "bmp", "avif", "wav", "mp3", "ogg", "m4a", "aac", "flac", "opus"].includes(extensionOf(name)))) {
       const blankMediaScene = JSON.stringify({
         version: "1.1",
         settings: { width: 1080, height: 1920, fps: 30, duration: 5, background: "#101010" },
@@ -936,7 +1189,7 @@ export function SceneStudioEngine() {
         }
       }
       if (sceneText === "") throw new Error("Paste or describe a scene before saving a project.");
-      const attached = attachUploadedMediaToScene(sceneText, [...files.keys()]);
+      const attached = attachUploadedMediaToScene(sceneText, [...uploadNames]);
       sceneText = attached.text;
       const baked = simulation.status === "ready" && simulation.resolution.source === "baked" ? simulation.resolution : null;
       const assets = new Map(files);
@@ -944,6 +1197,20 @@ export function SceneStudioEngine() {
         assets.set(baked.file.name, baked.file.bytes);
         sceneText = withSimReference(sceneText, baked.scene.sim ?? null);
       }
+      const mediaBytes = [...media.values()].reduce((sum, blob) => sum + blob.size, 0);
+      if (media.size > 0 && mediaBytes > BUNDLE_LIMITS.maxTotalBytes / 4) {
+        // a lot of media: write a package (scene.json plus the files as they are, never loaded into memory) instead of a project zip
+        const zip = await writeBlobZip([
+          { name: "scene.json", data: new TextEncoder().encode(sceneText + "\n") },
+          ...[...assets].map(([name, data]) => ({ name, data })),
+          ...[...media].map(([name, data]) => ({ name, data })),
+        ]);
+        saveBytes(zip, downloadName(projectName, "zip"), "application/zip");
+        flash("ok", "Saved as a media package (" + fileSizeLabel(zip.size) + "): add it back with the + button and the whole story opens again.");
+        setAttachmentMenuOpen(false);
+        return;
+      }
+      for (const [name, blob] of media) assets.set(name, new Uint8Array(await blob.arrayBuffer()));
       const bytes = await saveProject({ name: projectName, sceneText, assets }, deflateRaw);
       saveBytes(bytes, downloadName(projectName, "zip"), "application/zip");
       try {
@@ -1023,6 +1290,7 @@ export function SceneStudioEngine() {
             key={buildAttempt}
             analysis={shown}
             files={files}
+            media={mediaBlobs}
             projectName={projectName}
             voice={voiceController}
             simulation={simulation}
@@ -1053,6 +1321,15 @@ export function SceneStudioEngine() {
               maxLength={1000000}
               className={"min-h-[18rem] w-full resize-none rounded-none bg-transparent px-0 py-2 shadow-none focus-visible:ring-0 " + (looksLikeJsonText(text) ? "font-mono text-[13px] leading-6 sm:text-sm" : "text-base leading-7")}
               placeholder="Describe or paste JSON…"
+            />
+            <MediaStrip
+              items={stripItems}
+              expanded={expandedFile}
+              getBlob={mediaBlobs.get}
+              onExpand={setExpandedFile}
+              onRemove={removeFile}
+              onClear={clearFiles}
+              {...(hasVisuals ? { onArrange: () => { arrange(false); } } : {})}
             />
             <div className="flex items-center gap-2 pt-1">
               <Button size="sm" variant="ghost" className="h-12 w-12 shrink-0 rounded-xl p-0 [&_svg]:size-5"
@@ -1088,35 +1365,6 @@ export function SceneStudioEngine() {
             )}
             {analysis && shown.errors > 0 && <p role="alert" className="text-xs text-danger">The scene JSON has {shown.errors} error(s). Open the input preview or edit the JSON before building.</p>}
 
-            {files.size > 0 && (
-              <ul className="flex flex-wrap gap-2" aria-label="Added scene files">
-                {[...files].map(([name, data]) => (
-                  <li key={name} className="flex max-w-full items-center gap-2 rounded-full bg-surface-2 px-3 py-1.5 text-xs">
-                    <FolderOpen className="size-3.5 shrink-0 text-muted" />
-                    <span className="max-w-48 truncate font-medium text-fg">{name}</span>
-                    <span className="shrink-0 text-muted">{fileSizeLabel(data.length)}</span>
-                    <button type="button" className="rounded p-0.5 text-muted hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                      aria-label={"Remove " + name}
-                      onClick={() => { const next = new Map(files); next.delete(name); setFiles(next); }}>
-                      <X className="size-3.5" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {mediaPreviews.length > 0 && (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Media previews">
-                {mediaPreviews.map((preview) => (
-                  <div key={preview.name} className="min-w-0 overflow-hidden rounded-xl border border-border bg-surface-2 p-2">
-                    <div className="mb-1 truncate text-[11px] font-medium text-muted" title={preview.name}>{preview.name}</div>
-                    {preview.kind === "image" ? <img src={preview.url} alt={"Preview of " + preview.name} className="max-h-40 w-full rounded-lg object-contain" />
-                      : preview.kind === "video" ? <video src={preview.url} controls playsInline preload="metadata" className="max-h-40 w-full rounded-lg bg-black" aria-label={"Preview of " + preview.name} />
-                        : <audio src={preview.url} controls preload="metadata" className="w-full" aria-label={"Preview of " + preview.name} />}
-                  </div>
-                ))}
-              </div>
-            )}
             {voiceSetupStep !== null && (
               <div data-scene-studio-popup-area="true" className="absolute inset-x-3 top-3 bottom-28 z-30 flex items-center justify-center rounded-2xl bg-black/35 p-3" role="presentation" onPointerDown={(event) => event.stopPropagation()}>
                 <section role="dialog" aria-modal="true" aria-label={voiceSetupStep === "install" ? "Download all dependencies" : "Test voice"} className="max-h-full w-full max-w-md space-y-3 overflow-y-auto rounded-2xl border border-border bg-surface p-4 shadow-2xl">
@@ -1188,6 +1436,7 @@ export function SceneStudioEngine() {
                       <Button size="sm" variant="ghost" className="h-10 w-full justify-start" onClick={() => projectInput.current?.click()}><FolderOpen /> Open project</Button>
                       {recentProjects.length > 0 && <div className="space-y-1 border-t border-border py-2"><p className="px-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Recent saved projects</p>{recentProjects.map((project) => <div key={project.id} className="flex items-center gap-1"><Button size="sm" variant="ghost" className="h-9 min-w-0 flex-1 justify-start truncate text-left" onClick={() => void openRecentProject(project)}><FolderOpen className="size-4 shrink-0" /><span className="truncate">{project.name}</span></Button><Button size="sm" variant="ghost" className="h-9 w-9 shrink-0 p-0" aria-label={"Remove " + project.name + " from recent projects"} onClick={() => void removeRecentProject(project)}><X className="size-4" /></Button></div>)}</div>}
                       <Button size="sm" variant="ghost" className="h-10 w-full justify-start" onClick={() => photoInput.current?.click()}><ImageIcon /> Add photo, video or audio</Button>
+                      {hasVisuals && <Button size="sm" variant="ghost" className="h-10 w-full justify-start" onClick={() => { setAttachmentMenuOpen(false); arrange(false); }}><Sparkles /> Arrange my files as a story</Button>}
                       <div className="space-y-2 border-t border-border pt-3">
                         <label className="block text-xs font-medium text-muted" htmlFor="scene-studio-quality">Preview quality</label>
                         <Select id="scene-studio-quality" className="w-full" value={previewQuality} onChange={(event) => setPreviewQuality(event.target.value as Quality)}>
@@ -1210,7 +1459,7 @@ export function SceneStudioEngine() {
                       </div>
                       <div className="space-y-1 border-t border-border pt-3">
                         <Button size="sm" variant="ghost" className="h-10 w-full justify-start" onClick={downloadAiInstructions}><Download /> Download AI instructions (.txt)</Button>
-                        <Button size="sm" variant="ghost" className="h-10 w-full justify-start" onClick={downloadShortAiInstructions}><Download /> Short AI instructions for small models (.txt)</Button>
+                        <p className="px-2 pb-1 text-[11px] text-muted">One file: a short part for small or free models, then the full reference.</p>
                         <Button size="sm" variant="ghost" className="h-10 w-full justify-start" disabled={!analysis || shown.issues.length === 0} onClick={() => void copy()}><Copy /> {copied === "fix" ? "Copied" : "Copy fix"}</Button>
                         <Button size="sm" variant="ghost" className="h-10 w-full justify-start text-danger" disabled={text === ""} onClick={() => { setText(""); setAnalysisText(""); setMade(null); setMessage(null); setAttachmentMenuOpen(false); }}><Trash2 /> Clear</Button>
                       </div>

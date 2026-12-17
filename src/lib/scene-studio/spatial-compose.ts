@@ -51,6 +51,10 @@ function objectSize(object: Row): Vec3 {
   return [1, height, 1];
 }
 
+/** A character's origin is its feet (a box's is its middle), so the middle of a person is half their height above the position. */
+const originAtFeet = (object: Row): boolean => object.type === "character";
+const middleOf = (object: Row, p: Vec3): Vec3 => (originAtFeet(object) ? [p[0], p[1] + objectSize(object)[1] / 2, p[2]] : p);
+
 function getLayoutBounds(objects: readonly Row[], animations: readonly Row[], dimension: LookDimensionName) {
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   const include = (p: Vec3, size: Vec3 = [0, 0, 0]) => {
@@ -67,7 +71,7 @@ function getLayoutBounds(objects: readonly Row[], animations: readonly Row[], di
     if (PARTICLE_TYPES.has(String(object.type))) continue;
     if (typeof object.id === "string") objectById.set(object.id, object);
     const p = vector3(object.position);
-    if (p) include(p, objectSize(object));
+    if (p) include(middleOf(object, p), objectSize(object));
   }
   for (const track of animations) {
     if (track.property !== "position" || typeof track.target !== "string" || track.target === "camera") continue;
@@ -77,7 +81,7 @@ function getLayoutBounds(objects: readonly Row[], animations: readonly Row[], di
     for (const frameValue of frames) {
       const frame = record(frameValue);
       const p = vector3(frame?.value);
-      if (p) include(p, objectSize(target));
+      if (p) include(middleOf(target, p), objectSize(target));
     }
   }
   if (!Number.isFinite(minX) || !Number.isFinite(maxX)) {
@@ -197,13 +201,13 @@ export function constrainSceneDimension(scene: Row, dimension: LookDimensionName
     if (ground) {
       ground.id = "ground";
       ground.type = "box";
-      ground.position = [centerX, bounds.minY - 0.12, 0];
+      ground.position = [centerX, bounds.minY - 0.06, 0];
       ground.rotation = [0, 0, 0];
       ground.size = [spanX, 0.12, 0.08];
       ground.scale = [1, 1, 1];
       if (objects.some((o) => record(o.physics)?.body === "dynamic")) ground.physics = { body: "static", material: "default" };
     } else if (objects.some((o) => !isGenerator(o))) {
-      objects.push({ id: "ground", type: "box", color: "#7d858e", size: [spanX, 0.12, 0.08], position: [centerX, bounds.minY - 0.12, 0], rotation: [0, 0, 0], scale: [1, 1, 1] });
+      objects.push({ id: "ground", type: "box", color: "#7d858e", size: [spanX, 0.12, 0.08], position: [centerX, bounds.minY - 0.06, 0], rotation: [0, 0, 0], scale: [1, 1, 1] });
     }
     scene.objects = objects.filter((o) => String(o.id) !== "floor" || String(o.id) === "ground");
     for (const object of objects) {

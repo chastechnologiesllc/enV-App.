@@ -34,9 +34,9 @@
         "duration": {
           "type": "number",
           "minimum": 0.1,
-          "maximum": 120,
+          "maximum": 300,
           "default": 8,
-          "description": "Seconds. fps \u00d7 duration must be at most 7200 frames."
+          "description": "Seconds. fps \u00d7 duration must be at most 9000 frames."
         },
         "background": {
           "$ref": "#/$defs/color",
@@ -451,7 +451,7 @@
           "start": {
             "type": "number",
             "minimum": 0,
-            "maximum": 120,
+            "maximum": 300,
             "default": 0
           },
           "words": {
@@ -474,12 +474,12 @@
                 "start": {
                   "type": "number",
                   "minimum": 0,
-                  "maximum": 120
+                  "maximum": 300
                 },
                 "end": {
                   "type": "number",
                   "minimum": 0,
-                  "maximum": 120,
+                  "maximum": 300,
                   "description": "At least start."
                 }
               }
@@ -519,12 +519,12 @@
                 "start": {
                   "type": "number",
                   "minimum": 0,
-                  "maximum": 120
+                  "maximum": 300
                 },
                 "end": {
                   "type": "number",
                   "minimum": 0,
-                  "maximum": 120,
+                  "maximum": 300,
                   "description": "At least start."
                 }
               }
@@ -676,7 +676,7 @@
           "start": {
             "type": "number",
             "minimum": 0,
-            "maximum": 120,
+            "maximum": 300,
             "default": 0
           }
         }
@@ -874,13 +874,13 @@
           "start": {
             "type": "number",
             "minimum": 0,
-            "maximum": 120,
+            "maximum": 300,
             "default": 0
           },
           "end": {
             "type": "number",
             "minimum": 0,
-            "maximum": 120,
+            "maximum": 300,
             "description": "Defaults to the scene duration; must be greater than start."
           },
           "visible": {
@@ -957,7 +957,7 @@
           "start": {
             "type": "number",
             "minimum": 0,
-            "maximum": 120,
+            "maximum": 300,
             "default": 0
           },
           "volume": {
@@ -1039,6 +1039,307 @@
         "sha256": {
           "type": "string",
           "pattern": "^[0-9a-fA-F]{64}$"
+        }
+      }
+    },
+    "media": {
+      "type": "array",
+      "maxItems": 2000,
+      "description": "Optional. The photos, clips and sounds the scene may use, each with a short id that beats refer to.",
+      "items": {
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+          },
+          "file": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The name of a file the person added (never a web address)."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video",
+              "music",
+              "sound",
+              "voice"
+            ]
+          },
+          "caption": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "focus": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "The point to keep in view when the picture is cropped or zoomed, as [x, y] from 0 to 1."
+          },
+          "in": {
+            "type": "number",
+            "minimum": 0
+          },
+          "out": {
+            "type": "number",
+            "minimum": 0
+          },
+          "volume": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "loop": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "sequence": {
+      "description": "Optional. What is shown and heard, beat by beat, from the media files. A bare list of beats is also accepted.",
+      "type": "object",
+      "properties": {
+        "beats": {
+          "type": "array",
+          "maxItems": 2000,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "media": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "A media id, a file name, or an order such as \"photo 3\"."
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "duration": {
+                    "type": "number",
+                    "minimum": 0.2,
+                    "maximum": 120
+                  },
+                  "caption": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "captionPosition": {
+                    "type": "string",
+                    "enum": [
+                      "bottom",
+                      "center",
+                      "top"
+                    ]
+                  },
+                  "say": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "speaker": {
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "motion": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "none",
+                      "zoomIn",
+                      "zoomOut",
+                      "panLeft",
+                      "panRight",
+                      "panUp",
+                      "panDown"
+                    ]
+                  },
+                  "fit": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "cover",
+                      "contain",
+                      "blur"
+                    ]
+                  },
+                  "transition": {
+                    "type": "string",
+                    "enum": [
+                      "cut",
+                      "fade",
+                      "dip",
+                      "slideLeft",
+                      "slideRight",
+                      "slideUp",
+                      "slideDown",
+                      "zoom"
+                    ]
+                  },
+                  "transitionTime": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3
+                  },
+                  "in": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "out": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "volume": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "sound": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "soundVolume": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "focus": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "The point to keep in view when the picture is cropped or zoomed, as [x, y] from 0 to 1."
+                  },
+                  "color": {
+                    "$ref": "#/$defs/color"
+                  },
+                  "at": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 300
+                  }
+                }
+              },
+              {
+                "type": "string",
+                "maxLength": 200
+              }
+            ]
+          }
+        },
+        "plane": {
+          "type": "string",
+          "enum": [
+            "back",
+            "front"
+          ]
+        },
+        "fit": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "cover",
+            "contain",
+            "blur"
+          ]
+        },
+        "motion": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "none",
+            "zoomIn",
+            "zoomOut",
+            "panLeft",
+            "panRight",
+            "panUp",
+            "panDown"
+          ]
+        },
+        "transition": {
+          "type": "string",
+          "enum": [
+            "cut",
+            "fade",
+            "dip",
+            "slideLeft",
+            "slideRight",
+            "slideUp",
+            "slideDown",
+            "zoom"
+          ]
+        },
+        "transitionTime": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "photoSeconds": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 30,
+          "default": 3.2
+        },
+        "captions": {
+          "type": "object",
+          "properties": {
+            "position": {
+              "type": "string",
+              "enum": [
+                "bottom",
+                "center",
+                "top"
+              ]
+            },
+            "size": {
+              "type": "number",
+              "minimum": 0.025,
+              "maximum": 0.12
+            },
+            "color": {
+              "$ref": "#/$defs/color"
+            },
+            "box": {
+              "type": "boolean"
+            }
+          }
+        },
+        "music": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "musicVolume": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "duck": {
+          "type": "boolean"
+        },
+        "startAt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60
+        },
+        "tail": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60
         }
       }
     }

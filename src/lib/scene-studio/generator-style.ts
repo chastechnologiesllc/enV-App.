@@ -5,7 +5,8 @@
  */
 import type { DrawOp, DrawStyle } from "./generator-draw.ts";
 import { DEFAULT_GENERATOR_SIZE, drawGenerator, generatorCanvasSize } from "./generators.ts";
-import { wobbleSeed } from "./look-plan.ts";
+import { LOOK_PRESET_DEFAULTS } from "./constants.ts";
+import { REFERENCE_HEIGHT, wobbleSeed } from "./look-plan.ts";
 import type { LookPlan } from "./look-plan.ts";
 import type { ParamValue, Quality } from "./types.ts";
 
@@ -41,6 +42,12 @@ export function generatorPixelSize(size: readonly number[] | undefined, quality:
   return generatorCanvasSize([w, h], GENERATOR_PIXELS_PER_METRE[quality]);
 }
 
+/** How much thicker an inked picture's lines are drawn than the look's weight says, so the ink look's default weight comes out about 1 % of the picture's height. */
+function inkBoost(height: number, toCanvas: number, frameHeight: number): number {
+  const defaultPx = Math.max(1, LOOK_PRESET_DEFAULTS.ink.lineWeight * (Math.max(1, frameHeight) / REFERENCE_HEIGHT)) * toCanvas;
+  return Math.max(1, (height * 0.011) / defaultPx);
+}
+
 /** The instructions and style for one generator object at one moment. */
 export function renderGenerator(name: string, params: Record<string, ParamValue>, input: GeneratorRenderInput): GeneratorRender {
   const { look } = input;
@@ -58,7 +65,10 @@ export function renderGenerator(name: string, params: Record<string, ParamValue>
     time: input.time,
     seed: input.sceneSeed,
     ink: input.objectColour ?? look.lines.colour,
-    line: Math.max(1, look.lines.widthPx * toCanvas),
+    // The ink look keeps only what is nearly black (look-shader.ts) and a hairline gets averaged to grey on its way to the screen, so
+    // an inked picture draws its lines about 1 % of its height thick at the ink look's own weight, or the outlines vanish. The boost
+    // is one multiplier, so a lighter or heavier `lineWeight` still draws a thinner or thicker line (a flat floor would hide it).
+    line: Math.max(1, look.lines.widthPx * toCanvas * (look.tone === "ink" ? inkBoost(height, toCanvas, input.frameHeight) : 1)),
     outlineOnly: style.outlineOnly,
   });
   return { ops: out.ops, notes: out.notes, style, width, height };

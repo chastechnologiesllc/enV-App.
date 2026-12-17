@@ -16,11 +16,16 @@ import { EXAMPLE_2D, EXAMPLE_3D, EXAMPLE_LESSON, EXAMPLE_PENCIL, EXAMPLE_SVG } f
 import type { Scene, SceneIssue } from "./types.ts";
 import { parseSceneLenient } from "./repair-scene.ts";
 import { checkSpeech } from "./voice.ts";
+import { withSequence } from "./sequence-plan.ts";
+import type { SequencePlan } from "./sequence-plan.ts";
+import type { MediaInfoMap } from "./media-types.ts";
 
 export interface AnalysisEnv {
   library?: LibraryLookup;
   /** Names of the files the person has added to the project. */
   uploads: ReadonlySet<string>;
+  /** What the browser found out about the added photos, clips and sounds (sizes, lengths): it settles each photo's fit and each clip's length. */
+  mediaInfo?: MediaInfoMap;
 }
 
 export interface SceneAnalysis {
@@ -43,6 +48,8 @@ export interface SceneAnalysis {
   seeThrough3d: boolean;
   /** Set when the pasted text needed repairs: the scene as it was actually read, ready to replace the pasted text. */
   repairedJson?: string;
+  /** The timed photo-and-video story, when the scene has a `sequence` (its length and spoken lines are already in `scene`). */
+  sequence?: SequencePlan;
 }
 
 const EMPTY: Omit<SceneAnalysis, "issues" | "errors" | "warnings" | "ok"> = { scene: null, plans: [], notes: [], spokenLines: [], has3d: false, frameCount: 0, seeThrough3d: false };
@@ -55,9 +62,12 @@ export function analyseScene(text: string, env: AnalysisEnv): SceneAnalysis {
     const errors = issues.filter((i) => i.severity === "error").length;
     return { ...EMPTY, ok: false, issues: sorted(issues), errors, warnings: issues.length - errors };
   }
-  const scene = parsed.scene;
+  // a photo-and-video story stretches the scene to its length and adds what the narrator says to the dialogue
+  const planned = withSequence(parsed.scene, env.uploads, env.mediaInfo);
+  const scene = planned.scene;
+  if (planned.plan) issues.push(...planned.plan.issues);
   issues.push(...checkAgainstRegistry(scene, env.library));
-  issues.push(...checkUploads(scene, env.uploads));
+  issues.push(...checkUploads(scene, env.uploads, planned.plan ? planned.plan.beats.flatMap((b) => [b.media?.file, b.sound?.file]).concat(planned.plan.audio.map((a) => a.file)).filter((f): f is string => f !== undefined) : undefined));
   const spokenLines = estimateSpokenLines(scene.dialogue, scene.voices);
   issues.push(...checkSpeech(scene, spokenLines));
   const plans = planObjects(scene, { library: env.library, uploads: env.uploads });
@@ -76,6 +86,7 @@ export function analyseScene(text: string, env: AnalysisEnv): SceneAnalysis {
     frameCount: frameCount(scene.settings),
     seeThrough3d: needsTransparent3D(scene),
     ...(parsed.repairedJson === undefined ? {} : { repairedJson: parsed.repairedJson }),
+    ...(planned.plan ? { sequence: planned.plan } : {}),
   };
 }
 

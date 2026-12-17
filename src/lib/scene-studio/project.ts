@@ -118,7 +118,8 @@ export async function openProject(bytes: Uint8Array, inflate: Inflate, limits?: 
  * Warnings for uploaded files: a scene that names a file the zip does not contain, and files the scene never uses.
  * Library names ("library/…") are checked elsewhere, by checkAgainstRegistry.
  */
-export function checkUploads(scene: Scene, available: ReadonlySet<string>): SceneIssue[] {
+/** `extraUsed`: files the scene uses without naming them (a photo story calls them "photo 3"); the planner works the names out. */
+export function checkUploads(scene: Scene, available: ReadonlySet<string>, extraUsed?: Iterable<string>): SceneIssue[] {
   const issues: SceneIssue[] = [];
   const used = new Set<string>();
   const need = (name: string | undefined, path: string) => {
@@ -135,6 +136,8 @@ export function checkUploads(scene: Scene, available: ReadonlySet<string>): Scen
   scene.audio.forEach((a, i) => need(a.asset, `$.audio[${i}].asset`));
   need(scene.environment.hdri, "$.environment.hdri");
   scene.layers.forEach((l, i) => need(l.asset, `$.layers[${i}].asset`));
+  scene.media?.forEach((m, i) => need(m.file, `$.media[${i}].file`));
+  for (const name of extraUsed ?? []) used.add(name);
   // the baked physics file is checked and, when missing or out of date, made again by the screen (see physics-session.ts)
   if (scene.sim) used.add(scene.sim.file);
   for (const name of [...available].sort()) {

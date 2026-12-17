@@ -31,6 +31,8 @@ import {
   TONE_MAPPINGS,
   VISEMES,
 } from "./constants.ts";
+import { CAPTION_POSITIONS, MEDIA_FITS, MEDIA_KINDS, MEDIA_MOTIONS, MEDIA_RANGES, MEDIA_TRANSITIONS, SEQUENCE_DEFAULTS, SEQUENCE_PLANES } from "./media-types.ts";
+import type { SceneBeat, SceneMedia, SceneSequence } from "./media-types.ts";
 import { fitSvg, parseSvg } from "./svg-subset.ts";
 import type { SvgDoc } from "./svg-subset.ts";
 import type {
@@ -1043,6 +1045,184 @@ function readSim(ctx: Ctx, input: unknown): SimReference | undefined {
   return { file, sha256: hash.toLowerCase() };
 }
 
+const MEDIA_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+
+function focusPoint(ctx: Ctx, o: Rec, path: string): [number, number] | undefined {
+  if (!has(o, "focus") || o.focus === undefined) return undefined;
+  const v = o.focus;
+  if (!Array.isArray(v) || v.length !== 2 || !v.every(isNum)) {
+    ctx.error("bad-vector", `${path}.focus`, `"focus" must be [x, y], each between 0 and 1, but ${describe(v)} was given.`, `Write focus as [0.5, 0.35] (the middle, a little above centre).`);
+    return undefined;
+  }
+  return [Math.min(1, Math.max(0, v[0])), Math.min(1, Math.max(0, v[1]))];
+}
+
+function readMedia(ctx: Ctx, input: unknown): SceneMedia[] | undefined {
+  if (input === undefined) return undefined;
+  if (!Array.isArray(input)) {
+    ctx.error("wrong-type", "$.media", `"media" must be a list but ${describe(input)} was given.`, `Write media as [{ "id": "p1", "file": "IMG_001.jpg", "kind": "image" }].`);
+    return undefined;
+  }
+  if (input.length > LIMITS.maxMedia) {
+    ctx.error("too-many", "$.media", `There are ${input.length} media files listed; the limit is ${LIMITS.maxMedia}.`, `Remove files until ${LIMITS.maxMedia} or fewer remain.`);
+    return undefined;
+  }
+  const out: SceneMedia[] = [];
+  const seen = new Set<string>();
+  input.forEach((item, i) => {
+    const path = `$.media[${i}]`;
+    if (!isRec(item)) {
+      ctx.error("wrong-type", path, `Each media entry must be an object but ${describe(item)} was given.`, `Write an entry as { "id": "p1", "file": "IMG_001.jpg", "kind": "image" }.`);
+      return;
+    }
+    checkKnown(ctx, item, path, ["id", "file", "kind", "caption", "focus", "in", "out", "volume", "loop"]);
+    const file = str(ctx, item, "file", path, 200);
+    if (file === undefined) {
+      if (!has(item, "file")) ctx.error("missing-field", `${path}.file`, `This media entry has no "file".`, `Set "file" to the name of a file the person added, such as "IMG_001.jpg".`);
+      return;
+    }
+    if (file.trim() === "") {
+      ctx.error("missing-field", `${path}.file`, `This media entry has an empty "file".`, `Set "file" to the name of a file the person added, such as "IMG_001.jpg".`);
+      return;
+    }
+    if (!checkAssetRef(ctx, file, `${path}.file`)) return;
+    const ext = /\.([A-Za-z0-9]+)$/.exec(file)?.[1]?.toLowerCase() ?? "";
+    const guess = ["png", "jpg", "jpeg", "webp", "gif", "bmp", "avif"].includes(ext) ? "image" : ["mp4", "m4v", "mov", "webm"].includes(ext) ? "video" : ["wav", "mp3", "ogg", "m4a", "aac", "flac", "opus"].includes(ext) ? "sound" : undefined;
+    const kind = has(item, "kind") ? oneOf(ctx, item, "kind", path, MEDIA_KINDS, guess ?? "image") : guess;
+    if (kind === undefined) {
+      ctx.error("missing-field", `${path}.kind`, `"${file}" has no "kind" and its ending does not say what it is.`, `Set "kind" to one of: ${MEDIA_KINDS.map((k) => `"${k}"`).join(", ")}.`);
+      return;
+    }
+    let id = str(ctx, item, "id", path, LIMITS.maxIdLength);
+    if (id === undefined) id = `${{ image: "p", video: "v", music: "m", sound: "s", voice: "r" }[kind]}${out.filter((m) => m.kind === kind).length + 1}`;
+    if (!MEDIA_ID_PATTERN.test(id)) {
+      ctx.error("bad-id", `${path}.id`, `The media id "${id}" may use only letters, digits, "_" and "-".`, `Rename it, for example "p1".`);
+      return;
+    }
+    if (seen.has(id.toLowerCase())) {
+      ctx.error("duplicate-id", `${path}.id`, `Another media entry already uses the id "${id}".`, `Give each file its own id.`);
+      return;
+    }
+    seen.add(id.toLowerCase());
+    const entry: SceneMedia = { id, file, kind };
+    const caption = str(ctx, item, "caption", path, LIMITS.maxTextLength);
+    if (caption !== undefined) entry.caption = caption;
+    const focus = focusPoint(ctx, item, path);
+    if (focus) entry.focus = focus;
+    if (has(item, "in")) entry.in = num(ctx, item, "in", path, 0, 0, 36000);
+    if (has(item, "out")) entry.out = num(ctx, item, "out", path, 0, 0, 36000);
+    if (entry.in !== undefined && entry.out !== undefined && entry.out <= entry.in) {
+      ctx.warn("bad-trim", `${path}.out`, `"out" (${entry.out}s) is not after "in" (${entry.in}s), so the whole file is used.`, `Set "out" larger than "in", or remove both.`);
+      delete entry.in;
+      delete entry.out;
+    }
+    if (has(item, "volume")) entry.volume = num(ctx, item, "volume", path, 1, MEDIA_RANGES.volume[0], MEDIA_RANGES.volume[1]);
+    if (has(item, "loop")) entry.loop = bool(ctx, item, "loop", path, false);
+    out.push(entry);
+  });
+  return out;
+}
+
+function readBeat(ctx: Ctx, item: unknown, path: string): SceneBeat | undefined {
+  // a beat may be written as just the name of its file: "p3", "IMG_0042.jpg", "photo 3"
+  if (typeof item === "string") return item.trim() === "" ? undefined : { media: item.trim().slice(0, 200) };
+  if (!isRec(item)) {
+    ctx.error("wrong-type", path, `Each beat must be an object (or the name of a file) but ${describe(item)} was given.`, `Write a beat as { "media": "p1", "caption": "The first day" }.`);
+    return undefined;
+  }
+  checkKnown(ctx, item, path, ["media", "title", "duration", "caption", "captionPosition", "say", "speaker", "motion", "fit", "transition", "transitionTime", "in", "out", "volume", "sound", "soundVolume", "focus", "color", "at"]);
+  const beat: SceneBeat = {};
+  const media = str(ctx, item, "media", path, 200);
+  if (media !== undefined && media.trim() !== "") beat.media = media.trim();
+  const title = str(ctx, item, "title", path, LIMITS.maxTextLength);
+  if (title !== undefined) beat.title = title;
+  if (has(item, "duration")) beat.duration = num(ctx, item, "duration", path, 3, MEDIA_RANGES.duration[0], MEDIA_RANGES.duration[1]);
+  const caption = str(ctx, item, "caption", path, LIMITS.maxTextLength);
+  if (caption !== undefined) beat.caption = caption;
+  if (has(item, "captionPosition")) beat.captionPosition = oneOf(ctx, item, "captionPosition", path, CAPTION_POSITIONS, "bottom");
+  const say = str(ctx, item, "say", path, LIMITS.maxTextLength);
+  if (say !== undefined) beat.say = say;
+  const speaker = str(ctx, item, "speaker", path, LIMITS.maxNameLength);
+  if (speaker !== undefined) beat.speaker = speaker;
+  if (has(item, "motion")) beat.motion = oneOf(ctx, item, "motion", path, MEDIA_MOTIONS, "auto");
+  if (has(item, "fit")) beat.fit = oneOf(ctx, item, "fit", path, MEDIA_FITS, "auto");
+  if (has(item, "transition")) beat.transition = oneOf(ctx, item, "transition", path, MEDIA_TRANSITIONS, "fade");
+  if (has(item, "transitionTime")) beat.transitionTime = num(ctx, item, "transitionTime", path, SEQUENCE_DEFAULTS.transitionTime, MEDIA_RANGES.transitionTime[0], MEDIA_RANGES.transitionTime[1]);
+  if (has(item, "in")) beat.in = num(ctx, item, "in", path, 0, 0, 36000);
+  if (has(item, "out")) beat.out = num(ctx, item, "out", path, 0, 0, 36000);
+  if (beat.in !== undefined && beat.out !== undefined && beat.out <= beat.in) {
+    ctx.warn("bad-trim", `${path}.out`, `"out" (${beat.out}s) is not after "in" (${beat.in}s), so the whole clip is used.`, `Set "out" larger than "in", or remove both.`);
+    delete beat.in;
+    delete beat.out;
+  }
+  if (has(item, "volume")) beat.volume = num(ctx, item, "volume", path, 1, MEDIA_RANGES.volume[0], MEDIA_RANGES.volume[1]);
+  const sound = str(ctx, item, "sound", path, 200);
+  if (sound !== undefined && sound.trim() !== "") beat.sound = sound.trim();
+  if (has(item, "soundVolume")) beat.soundVolume = num(ctx, item, "soundVolume", path, 1, MEDIA_RANGES.volume[0], MEDIA_RANGES.volume[1]);
+  const focus = focusPoint(ctx, item, path);
+  if (focus) beat.focus = focus;
+  const colour = color(ctx, item, "color", path, undefined);
+  if (colour !== undefined) beat.color = colour;
+  if (has(item, "at")) beat.at = num(ctx, item, "at", path, 0, 0, LIMITS.maxDurationSeconds);
+  if (beat.media === undefined && beat.title === undefined && beat.caption === undefined && beat.say === undefined) {
+    ctx.warn("empty-beat", path, `This beat has no "media", "title", "caption" or "say", so it shows nothing.`, `Give it a "media" (such as "p1") or a "title".`);
+    return undefined;
+  }
+  return beat;
+}
+
+function readSequence(ctx: Ctx, input: unknown): SceneSequence | undefined {
+  if (input === undefined) return undefined;
+  // a bare list of beats is shorthand for { "beats": [...] }
+  const o: Rec = Array.isArray(input) ? { beats: input } : isRec(input) ? input : {};
+  if (!Array.isArray(input) && !isRec(input)) {
+    ctx.error("wrong-type", "$.sequence", `"sequence" must be an object (or a list of beats) but ${describe(input)} was given.`, `Write sequence as { "beats": [{ "media": "p1", "caption": "The first day" }] }.`);
+    return undefined;
+  }
+  checkKnown(ctx, o, "$.sequence", ["beats", "plane", "fit", "motion", "transition", "transitionTime", "photoSeconds", "captions", "music", "musicVolume", "duck", "startAt", "tail"]);
+  const raw = o.beats;
+  if (raw !== undefined && !Array.isArray(raw)) {
+    ctx.error("wrong-type", "$.sequence.beats", `"beats" must be a list but ${describe(raw)} was given.`, `Write beats as [{ "media": "p1" }, { "media": "p2" }].`);
+    return undefined;
+  }
+  const list = (raw as unknown[] | undefined) ?? [];
+  if (list.length > LIMITS.maxBeats) {
+    ctx.error("too-many", "$.sequence.beats", `There are ${list.length} beats; the limit is ${LIMITS.maxBeats}.`, `Remove beats until ${LIMITS.maxBeats} or fewer remain.`);
+    return undefined;
+  }
+  const beats: SceneBeat[] = [];
+  list.forEach((item, i) => {
+    const beat = readBeat(ctx, item, `$.sequence.beats[${i}]`);
+    if (beat) beats.push(beat);
+  });
+  const capsIn = isRec(o.captions) ? o.captions : {};
+  if (o.captions !== undefined && !isRec(o.captions)) ctx.error("wrong-type", "$.sequence.captions", `"captions" must be an object but ${describe(o.captions)} was given.`, `Write captions as { "position": "bottom", "size": 0.05 }.`);
+  checkKnown(ctx, capsIn, "$.sequence.captions", ["position", "size", "color", "box"]);
+  const d = SEQUENCE_DEFAULTS;
+  const music = str(ctx, o, "music", "$.sequence", 200);
+  const sequence: SceneSequence = {
+    beats,
+    plane: oneOf(ctx, o, "plane", "$.sequence", SEQUENCE_PLANES, d.plane),
+    fit: oneOf(ctx, o, "fit", "$.sequence", MEDIA_FITS, d.fit),
+    motion: oneOf(ctx, o, "motion", "$.sequence", MEDIA_MOTIONS, d.motion),
+    transition: oneOf(ctx, o, "transition", "$.sequence", MEDIA_TRANSITIONS, d.transition),
+    transitionTime: num(ctx, o, "transitionTime", "$.sequence", d.transitionTime, MEDIA_RANGES.transitionTime[0], MEDIA_RANGES.transitionTime[1]),
+    photoSeconds: num(ctx, o, "photoSeconds", "$.sequence", d.photoSeconds, MEDIA_RANGES.photoSeconds[0], MEDIA_RANGES.photoSeconds[1]),
+    captions: {
+      position: oneOf(ctx, capsIn, "position", "$.sequence.captions", CAPTION_POSITIONS, d.captions.position),
+      size: num(ctx, capsIn, "size", "$.sequence.captions", d.captions.size, MEDIA_RANGES.captionSize[0], MEDIA_RANGES.captionSize[1]),
+      color: color(ctx, capsIn, "color", "$.sequence.captions", d.captions.color),
+      box: bool(ctx, capsIn, "box", "$.sequence.captions", d.captions.box),
+    },
+    musicVolume: num(ctx, o, "musicVolume", "$.sequence", d.musicVolume, MEDIA_RANGES.musicVolume[0], MEDIA_RANGES.musicVolume[1]),
+    duck: bool(ctx, o, "duck", "$.sequence", d.duck),
+    startAt: num(ctx, o, "startAt", "$.sequence", d.startAt, MEDIA_RANGES.startAt[0], MEDIA_RANGES.startAt[1]),
+    tail: num(ctx, o, "tail", "$.sequence", d.tail, MEDIA_RANGES.tail[0], MEDIA_RANGES.tail[1]),
+  };
+  if (music !== undefined && music.trim() !== "") sequence.music = music.trim();
+  return sequence;
+}
+
 function readExport(ctx: Ctx, input: unknown): ExportSettings {
   const o = isRec(input) ? input : {};
   if (input !== undefined && !isRec(input)) ctx.error("wrong-type", "$.export", `"export" must be an object but ${describe(input)} was given.`, `Write export as { "format": "mp4", "quality": "high" }.`);
@@ -1062,7 +1242,7 @@ export function validateScene(input: unknown, options: ValidateOptions = {}): Va
       ctx.error("wrong-type", "$", `A scene must be a JSON object but ${describe(input)} was given.`, `Reply with a single JSON object that starts with { and ends with }.`);
       return { ok: false, scene: null, issues: ctx.issues };
     }
-    checkKnown(ctx, input, "$", ["version", "settings", "camera", "shots", "lights", "environment", "post", "objects", "layers", "audio", "animations", "dialogue", "voices", "captions", "export", "look", "sim"]);
+    checkKnown(ctx, input, "$", ["version", "settings", "camera", "shots", "lights", "environment", "post", "objects", "layers", "audio", "animations", "dialogue", "voices", "captions", "export", "look", "sim", "media", "sequence"]);
     let version = SCENE_FORMAT_VERSION;
     if (!has(input, "version")) {
       ctx.warn("missing-version", "$.version", `The scene has no "version", so ${SCENE_FORMAT_VERSION} was assumed.`, `Add "version": "${SCENE_FORMAT_VERSION}" at the top.`);
@@ -1091,9 +1271,13 @@ export function validateScene(input: unknown, options: ValidateOptions = {}): Va
     const exp = readExport(ctx, input.export);
     const look = readLook(ctx, input.look);
     const sim = readSim(ctx, input.sim);
+    const media = readMedia(ctx, input.media);
+    const sequence = readSequence(ctx, input.sequence);
     if (ctx.failed) return { ok: false, scene: null, issues: ctx.issues };
     const scene: Scene = { version, settings, camera, shots, lights, environment, post, objects, layers, audio, animations, dialogue, voices, captions, export: exp, look };
     if (sim) scene.sim = sim;
+    if (media) scene.media = media;
+    if (sequence) scene.sequence = sequence;
     return { ok: true, scene, issues: ctx.issues };
   } catch (e) {
     // Defensive: a validator bug must still surface as a readable error, never a crash.

@@ -104,6 +104,13 @@ test("the Director selects catalogue GLBs for people, animals, plants and catalo
   );
 });
 
+test("naming the form (\"3d human\") does not add a second person", () => {
+  const people = (prompt: string) => make(prompt).scene.objects.filter((o: any) => o.type === "character").length;
+  assert.equal(people("a girl, 3d human"), 1);
+  assert.equal(people("a girl, 3d human model standing"), 1);
+  assert.equal(people("a human"), 1, "but a human on its own is a person");
+});
+
 test("snow or winter puts the person on snow, unless a place says otherwise", () => {
   const ground = (prompt: string) => make(prompt).scene.objects.find((o: any) => o.id === "ground") as any;
   assert.equal(ground("a girl in the snow").params?.surface, "snow");

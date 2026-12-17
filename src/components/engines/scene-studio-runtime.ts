@@ -21,9 +21,13 @@ import { estimateVisemes, mouthsAt, speakerForObject } from "@/lib/scene-studio/
 import type { MouthTrack } from "@/lib/scene-studio/lip-sync";
 import type { ObjectPlan } from "@/lib/scene-studio/object-plan";
 import type { SimPlayback } from "@/lib/scene-studio/sim-file";
+import { drawAt } from "@/lib/scene-studio/sequence-plan";
+import type { SequencePlan } from "@/lib/scene-studio/sequence-plan";
 import type { Quality, Scene } from "@/lib/scene-studio/types";
 import { addMixSource, assertCompleteSpeechAudio, assertRequiredAudioMix, buildSpeechTimeline, hasSound, mouthTrackFor, normalizeMix, SilentVoiceEngine } from "@/lib/scene-studio/voice";
 import type { VoiceEngine } from "@/lib/scene-studio/voice";
+import { MediaLoader, mixSequenceAudio } from "./scene-studio-media";
+import type { MediaBlobs } from "./scene-studio-media";
 
 export interface PainterOptions {
   scene: Scene;
@@ -40,6 +44,11 @@ export interface PainterOptions {
   mouths?: MouthTrack;
   /** The baked physics for this scene (see physics-session.ts). Omit when nothing in the scene falls. */
   sim?: SimPlayback;
+  /** A media sequence (photos, clips, captions) and where its files are. Both, or neither. */
+  plan?: SequencePlan;
+  blobs?: MediaBlobs;
+  /** A phone with little memory: hold fewer decoded pictures. */
+  lowMemory?: boolean;
 }
 
 const assetCaches = new WeakMap<object, ReusableAssetCache>();
@@ -64,6 +73,9 @@ export class FramePainter {
   private readonly groups: CaptionGroup[];
   private readonly mouths: MouthTrack;
   private readonly images = new Map<string, Drawable>();
+  /** Layer pictures and the sequence's pictures together, by file name: what the 2D painter reads. */
+  private readonly allImages = new Map<string, Drawable>();
+  private loader: MediaLoader | null = null;
   private renderer: SceneRenderer | null = null;
   private readonly options: PainterOptions;
   /** The scene as the 2D painter sees it: a paper look puts its paper colour where the background colour was. */
@@ -96,24 +108,28 @@ export class FramePainter {
   }
 
   private async setup(): Promise<void> {
-    const { scene, plans, files, width, height, quality } = this.options;
+    const { scene, plans, files, width, height, quality, plan, blobs } = this.options;
+    if (plan && blobs && plan.beats.length > 0) this.loader = new MediaLoader({ blobs, plan, frame: { width, height }, lowMemory: this.options.lowMemory });
     // pictures used by 2D layers
     for (const layer of scene.layers) {
       if (layer.type !== "image" || !layer.asset || this.images.has(layer.asset)) continue;
       const bytes = files.get(layer.asset);
-      if (!bytes) continue;
+      const stored = bytes ? undefined : this.options.blobs?.get(layer.asset);
+      if (!bytes && !stored) continue;
       try {
-        this.images.set(layer.asset, await createImageBitmap(new Blob([bytes as BlobPart])));
+        this.images.set(layer.asset, await createImageBitmap(stored ?? new Blob([bytes as BlobPart]), stored ? { imageOrientation: "from-image" } : undefined));
       } catch {
         this.notes.push(`The picture "${layer.asset}" could not be opened, so its layer is left empty.`);
       }
     }
     if (scene.objects.length === 0) return;
+    // a sequence on the back plane is drawn by the 2D painter behind the 3D picture, so that picture must be see-through
+    const behind = scene.layers.some((l) => l.plane === "back") || (plan !== undefined && plan.beats.length > 0 && plan.plane === "back");
     if (!webglAvailable()) {
       this.notes.push("This browser cannot draw 3D (WebGL is switched off or missing), so only the flat layers and captions are shown.");
       return;
     }
-    this.renderer = await SceneRenderer.create({ scene, plans, assets: filesAsBytes(files), width, height, quality, transparent: scene.layers.some((l) => l.plane === "back") });
+    this.renderer = await SceneRenderer.create({ scene, plans, assets: filesAsBytes(files), width, height, quality, transparent: behind });
     await this.renderer.prepare(this.sampler(0));
     // The user-facing canvas is a 2D composite (3D picture + layers + captions).
     // Record diagnostics from the separate Babylon canvas that actually renders the 3D objects.
@@ -127,10 +143,23 @@ export class FramePainter {
     this.notes.push(...this.renderer.notes); // after the first frame, so a generator's own notes (a formula it could not read) are included
   }
 
+  /** Gets the sequence's pictures and clip frames ready for frame number `frame`. Call it before `paint` (a scene without a sequence needs nothing). */
+  async prepare(frame: number, mode: "preview" | "export" = "export"): Promise<void> {
+    const loader = this.loader;
+    if (!loader) return;
+    await loader.prepare(frame / this.options.scene.settings.fps, mode);
+    this.allImages.clear();
+    for (const [name, image] of this.images) this.allImages.set(name, image);
+    for (const [name, image] of loader.images) this.allImages.set(name, image);
+    for (const note of loader.notes.splice(0)) if (!this.notes.includes(note)) this.notes.push(note);
+  }
+
   /** Paints frame number `frame` (scene time = frame / fps) onto `canvas`. */
   paint(frame: number): void {
-    const { scene, width } = this.options;
-    const state = this.withMouths(this.sampler(frame));
+    const { scene, width, plan } = this.options;
+    const sampled = this.sampler(frame);
+    const sequence = plan && plan.beats.length > 0 ? drawAt(plan, sampled.time, { width: scene.settings.width, height: scene.settings.height }) : null;
+    const state = this.withMouths(sequence && sequence.layers.length > 0 ? { ...sampled, layers: [...sampled.layers, ...sequence.layers] } : sampled);
     const ctx = this.ctx;
     ctx.setTransform(width / scene.settings.width, 0, 0, width / scene.settings.width, 0, 0);
     ctx.clearRect(0, 0, scene.settings.width, scene.settings.height);
@@ -144,11 +173,12 @@ export class FramePainter {
       scene: this.composed,
       layers: state.layers,
       picture3d: this.renderer ? this.renderer.canvas : null,
-      transparent3d: this.renderer !== null && scene.layers.some((l) => l.plane === "back"),
+      transparent3d: this.renderer !== null && (scene.layers.some((l) => l.plane === "back") || (sequence !== null && plan!.plane === "back")),
       time: state.time,
       captionGroups: this.groups,
-      assets: { images: this.images },
+      assets: { images: this.loader ? this.allImages : this.images },
       speakerAnchors: anchors,
+      media: sequence?.draws,
     });
   }
 
@@ -169,6 +199,9 @@ export class FramePainter {
   dispose(): void {
     this.renderer?.dispose();
     this.renderer = null;
+    this.loader?.dispose();
+    this.loader = null;
+    this.allImages.clear();
     for (const image of this.images.values()) (image as ImageBitmap).close?.();
     this.images.clear();
   }
@@ -204,6 +237,10 @@ export interface VideoExportOptions {
   voice?: VoiceEngine;
   /** The baked physics for this scene; the preview and the video must use the same one. */
   sim?: SimPlayback;
+  /** A media sequence and where its files are (loose files or slices of a zip). Both, or neither. */
+  plan?: SequencePlan;
+  blobs?: MediaBlobs;
+  lowMemory?: boolean;
   onStage(label: string): void;
   onProgress(done: number, total: number): void;
   onVoiceProgress?(completed: number, total: number, speaker: string, text: string): void;
@@ -286,13 +323,18 @@ export async function exportSceneVideo(options: VideoExportOptions): Promise<Vid
   const spokenLines = timeline.lines;
   const mouths = mouthTrackFor(timeline);
   for (const track of scene.audio) {
-    const bytes = files.get(track.asset);
+    const stored = files.has(track.asset) ? undefined : options.blobs?.get(track.asset);
+    const bytes = files.get(track.asset) ?? (stored ? new Uint8Array(await stored.arrayBuffer()) : undefined);
     const samples = bytes ? await decodeAudioFile(bytes) : null;
     if (samples) {
       addMixSource(mixed, SOUND_RATE, { samples, sampleRate: SOUND_RATE, start: track.start, volume: track.volume, loop: track.loop });
     } else {
       notes.push(`The sound "${track.asset}" could not be used (${bytes ? "this browser cannot read it" : "it was not added"}), so it is left out.`);
     }
+  }
+  if (options.plan && options.blobs && options.plan.audio.length > 0) {
+    if (!adapters.audio) notes.push("This browser cannot encode sound, so the music and the sound of the clips are left out of the video.");
+    else await mixSequenceAudio(mixed, SOUND_RATE, options.plan, options.blobs, notes, signal);
   }
   normalizeMix(mixed);
   // Each speech clip already released its PCM immediately after being mixed.
@@ -302,9 +344,10 @@ export async function exportSceneVideo(options: VideoExportOptions): Promise<Vid
   if (!sound) notes.push(options.voice ? "The scene did not produce an audio track." : "The scene has no sound files and Voice is off.");
 
   options.onStage("Getting the scene ready");
-  const painter = await FramePainter.create({ scene, plans, files, width, height, quality: scene.export.quality, lines: spokenLines, mouths, sim: options.sim });
+  const painter = await FramePainter.create({ scene, plans, files, width, height, quality: scene.export.quality, lines: spokenLines, mouths, sim: options.sim, plan: options.plan, blobs: options.blobs, lowMemory: options.lowMemory });
   notes.push(...painter.notes);
   try {
+    await painter.prepare(0, "export");
     painter.paint(0);
     const source: FrameSource = {
       width,
@@ -312,6 +355,7 @@ export async function exportSceneVideo(options: VideoExportOptions): Promise<Vid
       fps,
       frameCount: frames,
       renderFrame: async (frame) => {
+        await painter.prepare(frame, "export");
         painter.paint(frame);
         return painter.canvas;
       },
@@ -326,6 +370,7 @@ export async function exportSceneVideo(options: VideoExportOptions): Promise<Vid
       onProgress: options.onProgress,
       signal,
     });
+    for (const note of painter.notes) if (!notes.includes(note)) notes.push(note); // pictures that failed to open while the video was made
     return { bytes, notes, silent: !sound || !adapters.audio };
   } finally {
     painter.dispose();

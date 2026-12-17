@@ -972,7 +972,8 @@ function buildGenerator(kit: Kit, o: SceneObject, p: ObjectPlan): BuiltObject["u
   const mat = new B.StandardMaterial(`${o.id}-sheet-material`, ctx.scene);
   mat.disableLighting = true; // the drawing keeps its own colours, whatever the lights do
   mat.diffuseColor = B.Color3.White();
-  mat.emissiveColor = B.Color3.Black();
+  // With lighting off, a Babylon standard material shows (emissive + ambient) x the texture: a black emissive colour made every drawing black.
+  mat.emissiveColor = B.Color3.White();
   mat.specularColor = B.Color3.Black();
   mat.diffuseTexture = tex;
   mat.useAlphaFromDiffuseTexture = true;

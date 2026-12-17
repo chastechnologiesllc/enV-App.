@@ -61,7 +61,11 @@ test("the only slow starts are people who just stand or sit; the only empty star
     const scene = directScene(prompt).scene!;
     if (r.findings.some((f) => f.id === "slow-start")) {
       const people = scene.objects.filter((o) => o.type === "character");
-      assert.ok(people.length > 0 && people.every((o) => o.clip === undefined || RESTING.test(o.clip)), `${prompt}: someone acts`);
+      // A description with no person in which nothing is said to move ("a boat floats") may keep the tip too: the Director has nothing to
+      // animate. (It used to pass by accident: the ground stood 6 cm under such an object and the physics dropped it onto the ground
+      // in the first second. spatial-compose now puts the ground exactly under things, so nothing falls.)
+      const nothingToMove = people.length === 0;
+      assert.ok(nothingToMove || people.every((o) => o.clip === undefined || RESTING.test(o.clip)), `${prompt}: someone acts`);
       assert.equal(scene.animations.length, 0, `${prompt}: something is animated`);
     }
     if (r.findings.some((f) => f.id === "empty-start")) assert.ok(!scene.objects.some((o) => o.type === "character" || o.type === "generator"), prompt);

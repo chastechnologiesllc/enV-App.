@@ -2,7 +2,7 @@ import { GENERATOR_NAMES } from "./constants.ts";
 import type { LookDimensionName } from "./constants.ts";
 import { planPhysics } from "./physics-plan.ts";
 import { LSYSTEM_PRESET_NAMES } from "./generator-lsystem.ts";
-import { FIGURE_CLIPS, FIGURE_FACING, FIGURE_HAIR, FIGURE_MOUTHS, FIGURE_STYLES, FIGURE_VIEWS } from "./generator-figure.ts";
+import { FIGURE_CLIPS, FIGURE_DRESS, FIGURE_FACING, FIGURE_HAIR, FIGURE_MOUTHS, FIGURE_STYLES, FIGURE_VIEWS } from "./generator-figure.ts";
 import { PATTERNS } from "./generator-pattern.ts";
 import { SHAPE_NAMES } from "./body-look.ts";
 import { GROUND_SURFACES } from "./ground-surface.ts";
@@ -340,8 +340,9 @@ export const GENERATORS: readonly GeneratorSpec[] = [
     colour("skin", "#e0b48f", "Skin colour, any shade (for example #f6d5bd, #e0b48f, #a56b46, #6b4226, #3d2314)"),
     choice("hair", FIGURE_HAIR, "short", "Hair style"),
     colour("hairColor", "#2b2118", "Hair and eyebrow colour"),
-    colour("shirt", "#3f7fd9", "Shirt colour (also the colour of a cap)"),
-    colour("pants", "#37474f", "Trousers colour"),
+    colour("shirt", "#3f7fd9", "Shirt colour (also the colour of a cap, and of a dress)"),
+    colour("pants", "#37474f", "Trousers colour (the colour of a skirt when dress is skirt)"),
+    choice("dress", FIGURE_DRESS, "none", "none, a dress (the shirt colour, to the shin) or a skirt (the pants colour, to the knee); the legs under either are bare skin"),
     choice("mouth", FIGURE_MOUTHS, "auto", "auto: talking while the clip is Talk, surprised while falling, otherwise a smile"),
     n("head", 1, 2, 1.4, "Head size: 1 is a real person's, 1.4 a friendly cartoon's, 2 is a big head"),
     n("scale", 0.2, 1, 0.7, "Height of the person as a fraction of the picture"),

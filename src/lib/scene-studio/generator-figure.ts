@@ -25,6 +25,8 @@ export const FIGURE_CLIPS: readonly string[] = CLIP_NAMES;
 export const FIGURE_VIEWS = ["auto", "front", "three-quarter", "side"] as const;
 export const FIGURE_STYLES = ["cartoon", "stick"] as const;
 export const FIGURE_HAIR = ["short", "long", "afro", "bun", "cap", "bald"] as const;
+/** What a person wears below the waist besides trousers: a dress or a skirt takes the shirt's colour and shows bare legs (the `pants` colour). */
+export const FIGURE_DRESS = ["none", "dress", "skirt"] as const;
 export const FIGURE_MOUTHS = ["auto", "talking", "smile", "closed", "surprised"] as const;
 export const FIGURE_FACING = ["right", "left"] as const;
 
@@ -187,6 +189,7 @@ export interface FigureLook {
   hairColor: string;
   shirt: string;
   pants: string;
+  dress: string;
   mouth: string;
   blink: number;
   talk: number;
@@ -238,7 +241,7 @@ export const figure: Recipe = (params, c, progress) => {
     clip, time: Math.max(0, c.time) * numberOf(params, "speed", 1), yaw, facing: textOf(params, "facing", "right") === "left" ? -1 : 1, style,
     headScale: clamp(numberOf(params, "head", 1.4), 1, 2),
     skin: textOf(params, "skin", "#e0b48f"), hair: textOf(params, "hair", "short"), hairColor: textOf(params, "hairColor", "#2b2118"),
-    shirt: textOf(params, "shirt", "#3f7fd9"), pants: textOf(params, "pants", "#37474f"),
+    shirt: textOf(params, "shirt", "#3f7fd9"), pants: textOf(params, "pants", "#37474f"), dress: textOf(params, "dress", "none"),
     mouth: mouthName === "auto" ? (MOUTH_AUTO[clip] ?? "smile") : mouthName,
     blink: blinkAt(c.time, c.seed), talk: talkAt(c.time),
   };
@@ -364,7 +367,10 @@ export const figure: Recipe = (params, c, progress) => {
     const torso = [...side(1), ...side(-1).reverse()].flatMap((p) => [p[0], p[1]]);
     const hipL = xy(S.legs[0].root);
     const hipR = xy(S.legs[1].root);
-    solid(0, torsoDepth, [{ poly: capsule(hipL[0], hipL[1], hipR[0], hipR[1], radius(0.052), radius(0.052)), fill: look.pants }]);
+    // in a dress or skirt the legs are bare; the skirt is the pants colour, a dress the shirt colour
+    const legColour = look.dress === "none" ? look.pants : look.skin;
+    const skirtColour = look.dress === "skirt" ? look.pants : look.shirt;
+    solid(0, torsoDepth, [{ poly: capsule(hipL[0], hipL[1], hipR[0], hipR[1], radius(0.052), radius(0.052)), fill: legColour }]);
     solid(2, torsoDepth, [{ poly: torso, fill: look.shirt }]);
     const neck0 = xy(S.neckBase);
     const neck1 = xy(S.head([0, BODY.headBottom + 0.01, 0]));
@@ -373,10 +379,38 @@ export const figure: Recipe = (params, c, progress) => {
       const depth = mean([leg.root, leg.mid, leg.end, leg.toe]);
       const [r0, m0, e0, h0, t0] = [xy(leg.root), xy(leg.mid), xy(leg.end), xy(leg.heel), xy(leg.toe)];
       solid(1, depth, [
-        { poly: capsule(r0[0], r0[1], m0[0], m0[1], radius(0.047), radius(0.04)), fill: tone(look.pants, depth) },
-        { poly: capsule(m0[0], m0[1], e0[0], e0[1], radius(0.04), radius(0.032)), fill: tone(look.pants, depth) },
+        { poly: capsule(r0[0], r0[1], m0[0], m0[1], radius(0.047), radius(0.04)), fill: tone(legColour, depth) },
+        { poly: capsule(m0[0], m0[1], e0[0], e0[1], radius(0.04), radius(0.032)), fill: tone(legColour, depth) },
         { poly: capsule(h0[0], h0[1], t0[0], t0[1], radius(0.02), radius(0.02)), fill: SHOE },
       ]);
+    }
+    if (look.dress === "dress" || look.dress === "skirt") {
+      // a flared skirt from the waist to the knee (a dress: to the shin), drawn over the tops of the legs but behind the arms
+      const waistC = xy(S.waist);
+      const hemFrom = (leg: (typeof S.legs)[number]): P2 => {
+        const k = look.dress === "dress" ? 0.3 : 0;
+        const m = xy(leg.mid);
+        const e = xy(leg.end);
+        return [m[0] + (e[0] - m[0]) * k, m[1] + (e[1] - m[1]) * k];
+      };
+      const [h0, h1] = [hemFrom(S.legs[0]), hemFrom(S.legs[1])];
+      const hemC: P2 = [(h0[0] + h1[0]) / 2, (h0[1] + h1[1]) / 2];
+      const topHalf = half(0.092);
+      const hemHalf = Math.max(Math.abs(h0[0] - h1[0]) / 2 + radius(0.07), half(0.092) * 1.9);
+      const sag = radius(0.012);
+      const skirt: number[] = [
+        waistC[0] - topHalf, waistC[1],
+        waistC[0] - topHalf * 1.15, waistC[1] + (hemC[1] - waistC[1]) * 0.35,
+        hemC[0] - hemHalf, hemC[1],
+        hemC[0] - hemHalf * 0.5, hemC[1] + sag,
+        hemC[0], hemC[1] + sag * 1.3,
+        hemC[0] + hemHalf * 0.5, hemC[1] + sag,
+        hemC[0] + hemHalf, hemC[1],
+        waistC[0] + topHalf * 1.15, waistC[1] + (hemC[1] - waistC[1]) * 0.35,
+        waistC[0] + topHalf, waistC[1],
+      ];
+      const legDepth = Math.max(...S.legs.map((leg) => mean([leg.root, leg.mid, leg.end, leg.toe])));
+      solid(1, legDepth + 0.01, [{ poly: skirt, fill: skirtColour }]);
     }
     for (const arm of S.arms) {
       const depth = mean([arm.root, arm.mid, arm.end]);
@@ -389,6 +423,7 @@ export const figure: Recipe = (params, c, progress) => {
     }
   }
   parts.sort((p, q) => Math.round(p.depth / 0.01) - Math.round(q.depth / 0.01) || p.order - q.order);
+  const bodyStart = ops.length;
   for (const part of parts) for (const op of part.ops) add(op);
 
   // ---- the head, drawn over everything else: hair behind, the face, hair in front, a cap
@@ -411,7 +446,9 @@ export const figure: Recipe = (params, c, progress) => {
     front.push(hairLine(0.42, 0.26));
   }
   const headBase = (): DrawOp => ({ op: "ellipse", cx: centre[0], cy: centre[1], rx: R * sp, ry: R * sp * 1.04, fill: look.skin, stroke: ink, width: stick ? lw * 1.8 : lw });
-  for (const op of behind) add(op);
+  // long hair hangs behind the shoulders, so it goes under the body; the other hair is only ever around the head
+  if (look.hair === "long") ops.splice(bodyStart, 0, ...behind.map((op) => ({ ...op, alpha: (op.alpha ?? 1) * e }) as DrawOp));
+  else for (const op of behind) add(op);
   add(headBase());
 
   const face = (): void => {
