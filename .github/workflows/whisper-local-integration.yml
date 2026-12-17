@@ -113,7 +113,7 @@ jobs:
           import { readFileSync, writeFileSync } from "node:fs";
           const bytes = Number(process.env.WHISPER_RUNTIME_BYTES);
           const digest = process.env.WHISPER_RUNTIME_SHA256;
-          const source = "https://github.com/exploreofficialzz-star/enV/releases/download/whisper-wasm-v1.7.5-env1/whisper-runtime.js";
+          const source = "https://cdn.jsdelivr.net/gh/exploreofficialzz-star/enV@whisper-runtime-v1.7.5-env1/whisper-runtime.js";
           if (!Number.isSafeInteger(bytes) || bytes <= 0 || !/^[a-f0-9]{64}$/.test(digest || "")) throw new Error("Invalid Whisper runtime metadata.");
           const manifest = [
             "export const WHISPER_RUNTIME_MANIFEST = {",
@@ -127,7 +127,7 @@ jobs:
           writeFileSync("src/lib/transcription/whisper-runtime-manifest.ts", manifest);
           const swPath = "public/env-sw.js";
           let sw = readFileSync(swPath, "utf8");
-          sw = sw.replace(/const WHISPER_RUNTIME_BYTES = \\d+;/, `const WHISPER_RUNTIME_BYTES = ${bytes};`);
+          sw = sw.replace(/const WHISPER_RUNTIME_BYTES = \d+;/, `const WHISPER_RUNTIME_BYTES = ${bytes};`);
           sw = sw.replace(/const WHISPER_RUNTIME_SHA256 = "[^"]+";/, `const WHISPER_RUNTIME_SHA256 = "${digest}";`);
           if (!sw.includes(`const WHISPER_RUNTIME_BYTES = ${bytes};`) || !sw.includes(`const WHISPER_RUNTIME_SHA256 = "${digest}";`)) throw new Error("Failed to pin Whisper runtime integrity in the service worker.");
           writeFileSync(swPath, sw);
@@ -157,24 +157,24 @@ jobs:
       - name: Lint Web application
         run: npm run lint
 
-      - name: Publish verified browser runtime outside enV hosting
+      - name: Publish version-pinned runtime to external CDN source branch
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPOSITORY: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
-          tag="whisper-wasm-v1.7.5-env1"
-          asset=".artifacts/whisper/whisper-runtime.js"
-          if gh release view "$tag" --repo "$GH_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$tag" "$asset" --repo "$GH_REPOSITORY" --clobber
-          else
-            gh release create "$tag" "$asset" --repo "$GH_REPOSITORY" \
-              --target "$GITHUB_SHA" \
-              --prerelease \
-              --title "enV local Whisper WASM runtime · whisper.cpp v1.7.5" \
-              --notes "Version-pinned browser inference runtime. Downloaded directly from GitHub Releases to the user device and cached locally by enV service worker. No Whisper model weights are included."
-          fi
+          runtime_repo="$(mktemp -d)"
+          git init "$runtime_repo"
+          git -C "$runtime_repo" checkout --orphan whisper-runtime-v1.7.5-env1
+          cp .artifacts/whisper/whisper-runtime.js "$runtime_repo/whisper-runtime.js"
+          git -C "$runtime_repo" config user.name "github-actions[bot]"
+          git -C "$runtime_repo" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$runtime_repo" add whisper-runtime.js
+          git -C "$runtime_repo" commit -m "build(whisper): publish pinned browser runtime"
+          git -C "$runtime_repo" remote add origin "https://github.com/${GH_REPOSITORY}.git"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          GIT_TERMINAL_PROMPT=0 git -C "$runtime_repo" -c http.extraheader="AUTHORIZATION: basic $auth" push --force origin HEAD:refs/heads/whisper-runtime-v1.7.5-env1
 
       - name: Commit generated catalogue and runtime manifest (never model weights or runtime files)
         id: generated
