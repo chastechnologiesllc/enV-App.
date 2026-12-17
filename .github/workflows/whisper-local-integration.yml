@@ -132,9 +132,11 @@ jobs:
           writeFileSync("src/lib/transcription/whisper-runtime-manifest.ts", manifest);
           const swPath = "public/env-sw.js";
           let sw = readFileSync(swPath, "utf8");
+          sw = sw.replace(/const WHISPER_RUNTIME_SOURCE_URL = "[^"]+";/, `const WHISPER_RUNTIME_SOURCE_URL = "${source}";`);
+          sw = sw.replace(/const WHISPER_RUNTIME_CACHE = "[^"]+";/, `const WHISPER_RUNTIME_CACHE = "${cacheName}";`);
           sw = sw.replace(/const WHISPER_RUNTIME_BYTES = \d+;/, `const WHISPER_RUNTIME_BYTES = ${bytes};`);
           sw = sw.replace(/const WHISPER_RUNTIME_SHA256 = "[^"]+";/, `const WHISPER_RUNTIME_SHA256 = "${digest}";`);
-          if (!sw.includes(`const WHISPER_RUNTIME_BYTES = ${bytes};`) || !sw.includes(`const WHISPER_RUNTIME_SHA256 = "${digest}";`)) throw new Error("Failed to pin Whisper runtime integrity in the service worker.");
+          if (!sw.includes(`const WHISPER_RUNTIME_SOURCE_URL = "${source}";`) || !sw.includes(`const WHISPER_RUNTIME_CACHE = "${cacheName}";`) || !sw.includes(`const WHISPER_RUNTIME_BYTES = ${bytes};`) || !sw.includes(`const WHISPER_RUNTIME_SHA256 = "${digest}";`)) throw new Error("Failed to pin Whisper runtime integrity in the service worker.");
           writeFileSync(swPath, sw);
           NODE
 
