@@ -197,15 +197,17 @@ private enum NativeWhisperVideoEngine {
         func consume(_ samples: inout [Float]) throws {
             guard !samples.isEmpty else { return }
             let offset = Double(samplesProcessed) / 16_000
+            defer {
+                samples.withUnsafeMutableBufferPointer { buffer in
+                    buffer.initialize(repeating: 0)
+                }
+                samples.removeAll(keepingCapacity: true)
+            }
             let result = try whisper.transcribe(samples, language: language, translate: translate)
             for segment in result where !segment.text.isEmpty {
                 lines.append("[\(stamp(offset + segment.start)) --> \(stamp(offset + segment.end))] \(segment.text)")
             }
             samplesProcessed += Int64(samples.count)
-            samples.withUnsafeMutableBufferPointer { buffer in
-                buffer.initialize(repeating: 0)
-            }
-            samples.removeAll(keepingCapacity: true)
         }
 
         while reader.status == .reading, let sampleBuffer = output.copyNextSampleBuffer() {

@@ -64,18 +64,21 @@ internal object NativeWhisperModel {
                 partial.outputStream().buffered(64 * 1024).use { output ->
                     val buffer = ByteArray(64 * 1024)
                     var received = 0L
-                    while (true) {
-                        coroutineContext.ensureActive()
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        received += count
-                        require(received <= MODEL_BYTES) { "The downloaded model exceeded its expected size." }
-                        digest.update(buffer, 0, count)
-                        output.write(buffer, 0, count)
-                        val percent = min(99, (received * 100 / MODEL_BYTES).toInt())
-                        if (percent != lastReportedProgress) { lastReportedProgress = percent; progress(percent) }
+                    try {
+                        while (true) {
+                            coroutineContext.ensureActive()
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            received += count
+                            require(received <= MODEL_BYTES) { "The downloaded model exceeded its expected size." }
+                            digest.update(buffer, 0, count)
+                            output.write(buffer, 0, count)
+                            val percent = min(99, (received * 100 / MODEL_BYTES).toInt())
+                            if (percent != lastReportedProgress) { lastReportedProgress = percent; progress(percent) }
+                        }
+                    } finally {
+                        buffer.fill(0)
                     }
-                    buffer.fill(0)
                     require(received == MODEL_BYTES) { "The Whisper model download was incomplete." }
                 }
             }
@@ -97,12 +100,15 @@ internal object NativeWhisperModel {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().buffered(64 * 1024).use { input ->
             val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                digest.update(buffer, 0, count)
+            try {
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            } finally {
+                buffer.fill(0)
             }
-            buffer.fill(0)
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
     }

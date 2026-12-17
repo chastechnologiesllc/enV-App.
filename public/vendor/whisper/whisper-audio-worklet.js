@@ -30,10 +30,14 @@ class EnVWhisperCaptureProcessor extends AudioWorkletProcessor {
         }
         this.pendingSamples.length = 0;
         if (this.offset > 0) {
-          const tail = this.buffer.slice(0, this.offset);
+          const tailLength = this.offset;
+          const tail = this.buffer.slice(0, tailLength);
+          this.buffer.fill(0, 0, tailLength);
           this.offset = 0;
           this.port.postMessage({ type: "audio", samples: tail }, [tail.buffer]);
         }
+        this.previousSample = 0;
+        this.hasPreviousSample = false;
         this.paused = true;
         this.port.postMessage({ type: "flush-done" });
       }
