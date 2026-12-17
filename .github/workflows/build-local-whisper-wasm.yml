@@ -1,0 +1,95 @@
+name: Build local Whisper Web runtime
+
+on:
+  push:
+    paths:
+      - "scripts/whisper/wasm/**"
+      - ".github/workflows/build-local-whisper-wasm.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "scripts/whisper/wasm/**"
+      - ".github/workflows/build-local-whisper-wasm.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: local-whisper-wasm-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compile pinned whisper.cpp for browser WASM
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out enV
+        uses: actions/checkout@v4
+
+      - name: Install pinned Emscripten SDK
+        uses: mymindstorm/setup-emsdk@6ab9eb1bda2574c4ddb79809fc9247783eaf9021 # v14
+        with:
+          version: 3.1.64
+          actions-cache-folder: emsdk-cache-3.1.64
+
+      - name: Set up Node.js for Emscripten tools and smoke checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch the exact whisper.cpp source and its ggml submodule
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_dir="$RUNNER_TEMP/whisper.cpp"
+          mkdir -p "$source_dir"
+          git -C "$source_dir" init
+          git -C "$source_dir" remote add origin https://github.com/ggml-org/whisper.cpp.git
+          git -C "$source_dir" fetch --depth 1 origin 51c6961c7b64b406833f4b6a4a20e67142f69225
+          git -C "$source_dir" checkout --detach FETCH_HEAD
+          test "$(git -C "$source_dir" rev-parse HEAD)" = "51c6961c7b64b406833f4b6a4a20e67142f69225"
+          git -C "$source_dir" submodule update --init --depth 1
+          echo "WHISPER_CPP_SOURCE_DIR=$source_dir" >> "$GITHUB_ENV"
+
+      - name: Configure the single-threaded SIMD WASM target
+        run: |
+          emcmake cmake -S scripts/whisper/wasm -B build/whisper-wasm \
+            -DWHISPER_CPP_SOURCE_DIR="$WHISPER_CPP_SOURCE_DIR" \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build the same-origin browser runtime
+        run: cmake --build build/whisper-wasm --target env-whisper-wasm --parallel 2
+
+      - name: Validate the runtime and local-processing regression checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime="public/vendor/whisper/whisper-runtime.js"
+          test -s "$runtime"
+          grep -q "createWhisperModule" "$runtime"
+          node --check "$runtime"
+          node scripts/check-file-upload-ui.mjs
+          node scripts/check-native-backend-dispatch.mjs
+          node scripts/check-execution-policy.mjs
+          node --experimental-strip-types --import ./scripts/register-ts-alias.mjs scripts/check-native-coverage.mjs
+
+      - name: Commit the reproducible runtime artifact to the source branch
+        if: github.event_name == 'push' && github.ref_name != 'main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/vendor/whisper/whisper-runtime.js
+          if git diff --cached --quiet; then
+            echo "The generated runtime is already current."
+          else
+            git commit -m "build: generate pinned local Whisper Web runtime"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
+
+      - name: Require the generated runtime in pull requests
+        if: github.event_name == 'pull_request'
+        run: git cat-file -e HEAD:public/vendor/whisper/whisper-runtime.js
