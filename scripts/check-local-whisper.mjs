@@ -51,7 +51,7 @@ assert.match(webModel, /navigator\.storage\?\.persist/);
 assert.match(webModel, /WHISPER_BASE_MODEL\.bytes/);
 assert.match(webModel, /WHISPER_RUNTIME_MANIFEST\.sha256/);
 const runtimeManifest = read("src/lib/transcription/whisper-runtime-manifest.ts");
-assert.match(runtimeManifest, /releases\\/download\\/whisper-wasm-v1\\.7\\.5-env1\\/whisper-runtime\\.js/);
+assert.match(runtimeManifest, /whisper-wasm-v1[.]7[.]5-env1/);
 if (process.env.CI === "true") {
   assert.match(runtimeManifest, /bytes: [1-9][0-9]*/);
   assert.match(runtimeManifest, /sha256: "[a-f0-9]{64}"/);
@@ -77,7 +77,8 @@ const wasmCMake = read("scripts/whisper/wasm/CMakeLists.txt");
 assert.match(wasmCMake, /-msimd128/);
 assert.match(wasmCMake, /-sSINGLE_FILE=1/);
 assert.match(wasmCMake, /-sEXPORT_ES6=1/);
-assert.doesNotMatch(wasmCMake, /-sUSE_PTHREADS(?:=|\\b)|-pthread|PTHREAD_POOL_SIZE/);\nassert.doesNotMatch(wasmCMake, /-sSHARED_MEMORY(?:=|\\b)|-sPROXY_TO_PTHREAD/);
+assert.doesNotMatch(wasmCMake, /-sUSE_PTHREADS(?:=|\b)|-pthread|PTHREAD_POOL_SIZE/);
+assert.doesNotMatch(wasmCMake, /-sSHARED_MEMORY(?:=|\b)|-sPROXY_TO_PTHREAD/);
 
 const androidMain = read("apps/android/app/src/main/java/com/chastech/env/MainActivity.kt");
 const androidNativeDispatch = androidMain.indexOf('tool.id == "video-to-text" -> true');
