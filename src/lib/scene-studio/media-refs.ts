@@ -164,6 +164,21 @@ export const isMediaFile = (file: string): boolean => {
   return IMAGE_EXT.has(ext) || VIDEO_EXT.has(ext) || AUDIO_EXT.has(ext);
 };
 
+/**
+ * True when scene JSON already lists its photos, clips and sounds (`media`) or tells a story from them (`sequence`).
+ * Such a scene uses a clip as a clip, so no still frame needs to be cut from it as a stand-in photo.
+ */
+export function sceneUsesMedia(sceneText: string): boolean {
+  try {
+    const parsed = JSON.parse(sceneText) as unknown;
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return false;
+    const scene = parsed as { media?: unknown; sequence?: unknown };
+    return (Array.isArray(scene.media) && scene.media.length > 0) || (typeof scene.sequence === "object" && scene.sequence !== null);
+  } catch {
+    return false;
+  }
+}
+
 const MUSIC_WORDS = /(music|song|bgm|theme|instrumental|soundtrack|beat|melody|lofi|score|track)/;
 const VOICE_WORDS = /(voice|narrat|vo\b|vo_|speech|record|memo|ptt|whatsapp|dictat|say|talk)/;
 const SOUND_WORDS = /(sfx|effect|bell|click|whoosh|swoosh|ding|boom|clap|laugh|cheer|door|footstep|pop|beep|hit|knock|ring)/;

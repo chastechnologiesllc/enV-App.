@@ -151,7 +151,12 @@ async function list(blob: Blob, limits: BlobZipLimits): Promise<BlobZipListing> 
     }
   }
   if (eocd < 0) eocd = fallback;
-  if (eocd < 0) return { ok: false, problem: "This file is not a zip file. Choose a .zip file." };
+  if (eocd < 0) {
+    // a zip that starts like one but has no end was cut short (a download that stopped, a copy that ran out of space)
+    const head = await bytesOf(blob, 0, 4);
+    const startsLikeZip = head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04;
+    return startsLikeZip ? damaged("the end of the file is missing, so it was cut short or did not finish downloading") : { ok: false, problem: "This file is not a zip file. Choose a .zip file." };
+  }
   const eocdAbs = tailStart + eocd;
 
   const disk = tv.getUint16(eocd + 4, true);

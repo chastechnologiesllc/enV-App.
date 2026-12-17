@@ -419,9 +419,9 @@ Now wait for the person to describe the scene they want.`);
   return out.join("\n");
 }
 
-// ---- the short instructions, for small or free AI models ------------------------------------------------------
+// ---- the quick start: a fixed route to a valid scene ---------------------------------------------------------------
 
-/** 1D worked example for the short instructions: a curve drawn on axes. */
+/** 1D worked example for the quick start: a curve drawn on axes. */
 export const COMPACT_1D = {
   version: SCENE_FORMAT_VERSION,
   settings: { width: 1280, height: 720, duration: 6, background: "#ffffff" },
@@ -430,7 +430,7 @@ export const COMPACT_1D = {
   objects: [{ id: "plot", type: "generator", generator: "graph", position: [0, 0, 0], size: [10, 5.6, 1], params: { expression: "x^2 - 3", xMin: -4, xMax: 4, yMin: -4, yMax: 10, yStep: 2, draw: 3 } }],
 } as const;
 
-/** 2D worked example for the short instructions: a drawing made of SVG shapes, with a title. */
+/** 2D worked example for the quick start: a drawing made of SVG shapes, with a title. */
 export const COMPACT_2D = {
   version: SCENE_FORMAT_VERSION,
   settings: { width: 1280, height: 720, duration: 4, background: "#bfe6ff" },
@@ -443,7 +443,7 @@ export const COMPACT_2D = {
   animations: [{ target: "sun", property: "position", easing: "easeInOut", keyframes: [{ time: 0, value: [1000, 140] }, { time: 4, value: [1000, 110] }] }],
 } as const;
 
-/** 2.5D worked example for the short instructions: far hills, a near tree, a camera that drifts right. */
+/** 2.5D worked example for the quick start: far hills, a near tree, a camera that drifts right. */
 export const COMPACT_25D = {
   version: SCENE_FORMAT_VERSION,
   settings: { width: 1280, height: 720, duration: 5, background: "#bfe6ff" },
@@ -456,7 +456,7 @@ export const COMPACT_25D = {
   animations: [{ target: "camera", property: "position", keyframes: [{ time: 0, value: [0, 0, 10] }, { time: 5, value: [3, 0, 10] }] }],
 } as const;
 
-/** 3D worked example for the short instructions: a tuned character in a meadow with trees from the real model pack. */
+/** 3D worked example for the quick start: a tuned character in a meadow with trees from the real model pack. */
 export const COMPACT_3D = {
   version: SCENE_FORMAT_VERSION,
   settings: { width: 1280, height: 720, duration: 6 },
@@ -470,16 +470,16 @@ export const COMPACT_3D = {
   animations: [{ target: "boy", property: "position", easing: "easeInOut", keyframes: [{ time: 0, value: [-2, 0, 0] }, { time: 6, value: [2, 0, 0] }] }],
 } as const;
 
-/** The first sentence of a description, cut short, for the short list of object types. */
+/** The first sentence of a description, cut short, for the quick start's list of object types. */
 const brief = (text: string, max = 78): string => {
   const first = text.split(/(?<=[.!?])\s/)[0].trim();
   return first.length <= max ? first : `${first.slice(0, max - 1).trimEnd()}…`;
 };
 
 /**
- * The short version of the AI instructions, for small, free or offline models that cannot hold the full text or keep many rules in mind.
- * It leaves out everything optional and gives the model a fixed route: pick one kind, copy its skeleton, change the values. The rules a
- * weak model breaks most (JSON slips, lists, units, SVG quotes) are stated first, and the app repairs the slips it can (repair-scene.ts).
+ * The quick start of the AI instructions: it leaves out everything optional and gives any model a fixed route: pick one kind, copy its
+ * skeleton, change the values. The rules that are broken most often (JSON slips, lists, units, SVG quotes) are stated first, and the app
+ * repairs the slips it can (repair-scene.ts).
  * Examples are the same objects a test checks against the validator, so this text cannot drift from what the app accepts.
  */
 export function buildCompactAiInstructions(options: InstructionOptions = {}): string {
@@ -532,22 +532,21 @@ export function buildCompactAiInstructions(options: InstructionOptions = {}): st
 const WAIT_LINE = /\n*Now wait for the person to describe the scene they want\.\s*$/;
 
 /**
- * One file for every model: the short instructions first (complete on their own, for small, free or offline models), then the full
- * reference (for large models, and for anything the short part leaves out). Both parts are built by the functions above, so each
- * stays accurate; this only joins them under one heading and one closing line.
+ * The one set of AI instructions, for every model: a quick start (the rules and a worked example for each kind of scene), then the full
+ * reference (every option, type and asset). Both are built by the functions above, so each stays accurate; this only joins them under
+ * one heading and one closing line. Nothing in the text names a kind of model: every model gets the same file.
  */
 export function buildCombinedAiInstructions(options: InstructionOptions = {}): string {
-  const short = buildCompactAiInstructions(options).replace(WAIT_LINE, "");
+  const quick = buildCompactAiInstructions(options).replace(WAIT_LINE, "");
   const full = buildAiInstructions(options).replace(WAIT_LINE, "");
   return [
-    `SCENE STUDIO AI INSTRUCTIONS (one file, for every model)`,
-    `HOW TO USE THIS FILE
+    `SCENE STUDIO: INSTRUCTIONS FOR THE AI`,
+    `HOW TO USE THESE INSTRUCTIONS
 - Give the WHOLE file to the AI, then describe the scene (or the story told with your photos and videos).
-- PART 1 is short and complete on its own. A small, free or offline model, or one with a short memory, should follow PART 1 and may ignore PART 2.
-- PART 2 is the full reference: every option, rule and asset. A large model follows PART 1 and uses PART 2 for anything PART 1 does not cover.
-- If PART 1 and PART 2 ever differ, the rule in PART 1 wins. Both say: answer with one JSON code block and one short sentence.`,
-    `================ PART 1: SHORT INSTRUCTIONS (small and free models) ================\n\n${short}`,
-    `================ PART 2: FULL REFERENCE (large models) ================\n\n${full}`,
+- The AI answers with one JSON code block and one short sentence.
+- Section 1, QUICK START, has the rules and a worked example for every kind of scene. Section 2, FULL REFERENCE, lists every option, type and asset. Follow section 1, and look in section 2 for any detail section 1 does not cover. If the two ever seem to differ, the rules in section 1 win.`,
+    `================ 1. QUICK START ================\n\n${quick}`,
+    `================ 2. FULL REFERENCE ================\n\n${full}`,
     `Now wait for the person to describe the scene they want.`,
   ].join("\n\n");
 }

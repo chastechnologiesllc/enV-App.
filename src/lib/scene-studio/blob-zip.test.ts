@@ -94,6 +94,19 @@ test("a wrong checksum, a lying size and a truncated file are refused in plain w
   assert.equal(cut.ok, false);
 });
 
+test("a cut-short zip is called damaged; a file that is not a zip at all is called that; an empty zip lists nothing", async () => {
+  const whole = buildZip([stored("a.txt", text("hello hello hello hello")), stored("b.txt", text("second file"))]);
+  const cut = await listBlobZip(new Blob([whole.slice(0, whole.length - 40) as BlobPart]));
+  assert.equal(cut.ok, false);
+  if (!cut.ok) assert.match(cut.problem, /damaged.*cut short|damaged.*did not finish/i);
+  const words = await listBlobZip(new Blob([text("this is only some words, long enough to pass the size check") as BlobPart]));
+  assert.equal(words.ok, false);
+  if (!words.ok) assert.match(words.problem, /not a zip file/i);
+  const empty = await listBlobZip(new Blob([buildZip([]) as BlobPart]));
+  assert.ok(empty.ok);
+  if (empty.ok) assert.equal(empty.entries.length, 0);
+});
+
 test("unsafe names, encryption and bombs never get through", async () => {
   const data = text("hi");
   for (const name of ["../x.txt", "/etc/passwd", "a/../../b", "C:\\evil.txt"]) {

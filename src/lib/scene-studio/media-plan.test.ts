@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mediaPlacement } from "./compose2d.ts";
-import { naturalCompare, resolveMediaRef } from "./media-refs.ts";
+import { naturalCompare, resolveMediaRef, sceneUsesMedia } from "./media-refs.ts";
 import { drawAt, duckEnvelope, effectiveMedia, mixClipInto, planSequence, withMusic, withSequence } from "./sequence-plan.ts";
 import { parseScene } from "./validate.ts";
 import type { SceneMedia } from "./media-types.ts";
@@ -208,4 +208,14 @@ test("a picture or frame with no size, or a broken number, never throws", () => 
   const odd = mediaPlacement(draw({ zoom: Number.NaN, panX: Number.POSITIVE_INFINITY, focus: [Number.NaN, 7] }), 100, 100, 50, 80);
   assert.ok(odd);
   assert.ok(Number.isFinite(odd.main.dx) && Number.isFinite(odd.main.dw));
+});
+
+test("sceneUsesMedia: a scene that lists media or tells a sequence uses its clips as clips", () => {
+  assert.equal(sceneUsesMedia(JSON.stringify({ version: "1.1", media: [{ id: "p1", kind: "image", file: "a.jpg" }] })), true);
+  assert.equal(sceneUsesMedia(JSON.stringify({ version: "1.1", sequence: { beats: [] } })), true);
+  assert.equal(sceneUsesMedia(JSON.stringify({ version: "1.1", media: [] })), false);
+  assert.equal(sceneUsesMedia(JSON.stringify({ version: "1.1", objects: [] })), false);
+  assert.equal(sceneUsesMedia("not json"), false);
+  assert.equal(sceneUsesMedia("[1,2]"), false);
+  assert.equal(sceneUsesMedia("null"), false);
 });

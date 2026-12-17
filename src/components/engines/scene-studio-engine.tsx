@@ -6,7 +6,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { libraryLookup } from "@/lib/scene-studio/assets";
 import type { AssetManifest } from "@/lib/scene-studio/assets";
-import { BUNDLE_LIMITS, checkLooseFile, readBundle } from "@/lib/scene-studio/bundle";
+import { ALLOWED_EXTENSIONS, BUNDLE_LIMITS, checkLooseFile, readBundle } from "@/lib/scene-studio/bundle";
 import { extractPdfTextLocally } from "@/lib/a-book/pdf-reader";
 import { docxToText } from "@/lib/documents/local-document";
 import { attachUploadedMediaToScene } from "@/lib/scene-studio/input-context";
@@ -21,7 +21,7 @@ import { buildCombinedAiInstructions, buildFixRequest } from "@/lib/scene-studio
 import { listBlobZip, MEDIA_ZIP_LIMITS, readBlobZipEntry, writeBlobZip } from "@/lib/scene-studio/blob-zip";
 import { arrangePackage } from "@/lib/scene-studio/media-package";
 import type { PackageFile } from "@/lib/scene-studio/media-package";
-import { guessMediaKind, naturalCompare } from "@/lib/scene-studio/media-refs";
+import { guessMediaKind, naturalCompare, sceneUsesMedia } from "@/lib/scene-studio/media-refs";
 import type { MediaInfoMap } from "@/lib/scene-studio/media-types";
 import { LIMITS } from "@/lib/scene-studio/constants";
 import { effectiveMedia } from "@/lib/scene-studio/sequence-plan";
@@ -559,6 +559,8 @@ export function SceneStudioEngine() {
   const metaRef = useRef(mediaMeta);
   const textRef = useRef(text);
   const arrangeAfterProbe = useRef(false);
+  /** What went wrong while adding the files (a damaged photo, an unusable file), kept so the automatic arranging does not hide it. */
+  const importNotes = useRef<string[]>([]);
   const arrangeRef = useRef<(auto: boolean) => void>(() => undefined);
   filesRef.current = files;
   mediaRef.current = media;
@@ -677,7 +679,7 @@ export function SceneStudioEngine() {
   const downloadAiInstructions = () => {
     const body = buildCombinedAiInstructions({ manifest, uploads: [...uploadNames], assetQuery: text });
     saveBytes(new TextEncoder().encode(body), "scene-studio-ai-instructions.txt", "text/plain;charset=utf-8");
-    flash("ok", "AI instructions downloaded as one TXT file: the short part for small or free models first, then the full reference.");
+    flash("ok", "AI instructions downloaded as a TXT file.");
   };
 
   const copy = async () => {
@@ -741,15 +743,18 @@ export function SceneStudioEngine() {
         return false;
       }
     }
+    const carried = auto ? importNotes.current : [];
+    if (auto) importNotes.current = [];
     const result = arrangePackage({ files: packageFilesOf(), prompt: withoutReferences(typed.startsWith("{") ? "" : typed) });
     if (result.counts.image + result.counts.video === 0) {
       if (!auto) flash("problem", "Add some photos or video clips first; the story is built from them.");
+      else if (carried.length > 0) flash("problem", carried.join("\n"));
       return false;
     }
     setText(result.sceneText);
     setAnalysisText(result.sceneText);
-    setMade({ summary: result.notes[0] ?? "Your files were arranged as a story.", notes: [...result.notes.slice(1), ...result.problems] });
-    if (result.problems.length > 0) flash("problem", result.problems.join("\n"));
+    setMade({ summary: result.notes[0] ?? "Your files were arranged as a story.", notes: [...result.notes.slice(1), ...carried, ...result.problems] });
+    if (carried.length + result.problems.length > 0) flash("problem", [...carried, ...result.problems].join("\n"));
     else setMessage(null);
     return true;
   };
@@ -983,10 +988,12 @@ export function SceneStudioEngine() {
       if (normalizedArchiveScene) {
         for (const issue of opened.issues) problems.push(issue.message + " " + issue.fix);
         openedScenes.splice(0, openedScenes.length, { text: normalizedArchiveScene, name: (opened.name && opened.name !== "Untitled scene" ? opened.name : filename.replace(/\.zip$/i, "")) });
+        // A scene that lists its own photos and clips uses a clip as a clip: a still frame cut from it would come back as an extra photo.
+        const cutStills = !sceneUsesMedia(normalizedArchiveScene);
         for (const [name, data] of opened.assets) {
           if (keepAsset(name, data)) await extractReference(name, data);
           const ext = extensionOf(name);
-          if (["mp4", "m4v", "mov", "webm"].includes(ext)) {
+          if (cutStills && ["mp4", "m4v", "mov", "webm"].includes(ext)) {
             const poster = await makeVideoPoster(name, data);
             if (poster) keepAsset(poster.name, poster.bytes);
           }
@@ -1006,12 +1013,9 @@ export function SceneStudioEngine() {
         if (opened.issues.length === 0) problems.push('"' + filename + '" could not be opened as a project archive.');
         return;
       }
+      // No scene inside: the arranger builds one and uses each clip as a clip, so no still frame is cut from it.
       for (const [name, data] of archive.assets) {
         if (keepAsset(name, data)) await extractReference(name, data);
-        if (["mp4", "m4v", "mov", "webm"].includes(extensionOf(name))) {
-          const poster = await makeVideoPoster(name, data);
-          if (poster) keepAsset(poster.name, poster.bytes);
-        }
       }
     };
 
@@ -1020,8 +1024,23 @@ export function SceneStudioEngine() {
       const listing = await listBlobZip(file);
       const wholeOk = file.size <= BUNDLE_LIMITS.maxArchiveBytes;
       if (!listing.ok) {
-        if (wholeOk) await importArchive(new Uint8Array(await file.arrayBuffer()), file.name);
-        else problems.push('"' + file.name + '" could not be opened: ' + listing.problem);
+        if (!wholeOk) {
+          problems.push('"' + file.name + '" could not be opened: ' + listing.problem);
+          return;
+        }
+        const problemsBefore = problems.length;
+        const addedBefore = added;
+        const sceneBefore = openedScenes[0];
+        await importArchive(new Uint8Array(await file.arrayBuffer()), file.name);
+        // the older reader only knows "not a zip"; the file list reader can tell a zip that was cut short from a wrong file
+        const noneOpened = added === addedBefore && openedScenes[0] === sceneBefore;
+        if (noneOpened && problems.slice(problemsBefore).some((text) => /^This file is not a zip file/.test(text))) {
+          problems.splice(problemsBefore, problems.length - problemsBefore, '"' + file.name + '" could not be opened: ' + listing.problem);
+        }
+        return;
+      }
+      if (listing.entries.length === 0) {
+        problems.push('"' + file.name + '" has no photos, clips or files inside.');
         return;
       }
       const cut = listing.wrapper;
@@ -1036,7 +1055,12 @@ export function SceneStudioEngine() {
         if (isMediaName(name)) {
           const read = await readBlobZipEntry(file, entry, { type: mediaMime(name) });
           if (read.ok) keepMedia(name, read.blob);
-          else problems.push('"' + name + '" in "' + file.name + '" was skipped: ' + read.problem + ".");
+          else problems.push('"' + name + '" in "' + file.name + '" was skipped: ' + read.problem);
+          continue;
+        }
+        const entryExt = extensionOf(name);
+        if (!ALLOWED_EXTENSIONS.includes(entryExt)) {
+          problems.push('"' + name + '" in "' + file.name + '" was left out because Scene Studio does not use ' + (entryExt ? "." + entryExt : "this kind of") + " files.");
           continue;
         }
         if (entry.size > BUNDLE_LIMITS.maxFileBytes) {
@@ -1045,7 +1069,7 @@ export function SceneStudioEngine() {
         }
         const read = await readBlobZipEntry(file, entry, { maxBytes: BUNDLE_LIMITS.maxFileBytes });
         if (!read.ok) {
-          problems.push('"' + name + '" in "' + file.name + '" was skipped: ' + read.problem + ".");
+          problems.push('"' + name + '" in "' + file.name + '" was skipped: ' + read.problem);
           continue;
         }
         const data = new Uint8Array(await read.blob.arrayBuffer());
@@ -1122,6 +1146,7 @@ export function SceneStudioEngine() {
     } else if (addedVisual > 0 && textRef.current.trim() === "") {
       // photos or clips and nothing written yet: lay them out as a story as soon as their shapes and lengths are known
       arrangeAfterProbe.current = true;
+      importNotes.current = [...problems];
       setAnalysisText("");
     } else if ([...next.keys(), ...nextMedia.keys()].some((name) => ["png", "jpg", "jpeg", "webp", "gif", "bmp", "avif", "wav", "mp3", "ogg", "m4a", "aac", "flac", "opus"].includes(extensionOf(name)))) {
       const blankMediaScene = JSON.stringify({
@@ -1459,7 +1484,6 @@ export function SceneStudioEngine() {
                       </div>
                       <div className="space-y-1 border-t border-border pt-3">
                         <Button size="sm" variant="ghost" className="h-10 w-full justify-start" onClick={downloadAiInstructions}><Download /> Download AI instructions (.txt)</Button>
-                        <p className="px-2 pb-1 text-[11px] text-muted">One file: a short part for small or free models, then the full reference.</p>
                         <Button size="sm" variant="ghost" className="h-10 w-full justify-start" disabled={!analysis || shown.issues.length === 0} onClick={() => void copy()}><Copy /> {copied === "fix" ? "Copied" : "Copy fix"}</Button>
                         <Button size="sm" variant="ghost" className="h-10 w-full justify-start text-danger" disabled={text === ""} onClick={() => { setText(""); setAnalysisText(""); setMade(null); setMessage(null); setAttachmentMenuOpen(false); }}><Trash2 /> Clear</Button>
                       </div>
