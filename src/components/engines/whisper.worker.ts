@@ -10,7 +10,7 @@ type WhisperRuntime = {
   FS: { writeFile(path: string, data: Uint8Array): void; unlink(path: string): void };
   initModel(path: string): boolean;
   releaseModel(): void;
-  transcribe(audio: Float32Array, language: string, translate: boolean, threads: number): WhisperSegment[];
+  transcribe(audio: Float32Array, language: string, translate: boolean): WhisperSegment[];
 };
 type WhisperFactory = (options?: Record<string, unknown>) => Promise<WhisperRuntime>;
 
@@ -62,8 +62,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       busy = true;
       const audio = new Float32Array(message.audio);
       try {
-        const threads = Math.max(1, Math.min(2, Math.floor((navigator.hardwareConcurrency || 2) / 3) || 1));
-        const segments = whisper.transcribe(audio, message.language, message.translate, threads);
+        const segments = whisper.transcribe(audio, message.language, message.translate);
         self.postMessage({ type: "result", id: message.id, segments });
       } finally {
         audio.fill(0);
