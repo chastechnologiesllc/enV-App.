@@ -1,10 +1,12 @@
+import { WHISPER_RUNTIME_MANIFEST } from "./whisper-runtime-manifest";
+
 export const WHISPER_BASE_MODEL = {
   id: "whisper-base-q5_1",
   url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/c521a4b02f422512d734391fdf08bb08c0862f68/ggml-base-q5_1.bin",
   bytes: 59_707_625,
   sha256: "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
   fileName: "ggml-base-q5_1.bin",
-  runtimeUrl: "/vendor/whisper/whisper-runtime.js",
+  runtimeUrl: "/__env-local-runtime/whisper-runtime.js",
   workletUrl: "/vendor/whisper/whisper-audio-worklet.js",
 } as const;
 
@@ -116,11 +118,17 @@ export async function installWhisperBase(options: { signal?: AbortSignal; onProg
 
   // A same-origin fetch is captured by enV's existing service worker asset
   // cache, so the runtime is available offline without keeping a duplicate copy.
+  if (!/^[a-f0-9]{64}$/.test(WHISPER_RUNTIME_MANIFEST.sha256) || !Number.isSafeInteger(WHISPER_RUNTIME_MANIFEST.bytes) || WHISPER_RUNTIME_MANIFEST.bytes <= 0) {
+    throw new Error("The pinned local Whisper runtime has not been published yet. Reconnect after the runtime installation becomes available.");
+  }
   const runtimeRequest = new Request(new URL(WHISPER_BASE_MODEL.runtimeUrl, location.origin).href);
   const runtimeResponse = await fetch(runtimeRequest, { signal: options.signal, credentials: "same-origin", cache: "no-cache" });
   const runtimeType = (runtimeResponse.headers.get("content-type") ?? "").toLowerCase();
-  if (!runtimeResponse.ok || !/javascript|ecmascript/.test(runtimeType)) {
-    throw new Error("The local Whisper runtime could not be installed on this device.");
+  const runtimeDigest = runtimeResponse.headers.get("x-env-whisper-runtime-sha256");
+  const runtimeBytes = Number(runtimeResponse.headers.get("x-env-whisper-runtime-bytes") ?? 0);
+  if (!runtimeResponse.ok || !/javascript|ecmascript/.test(runtimeType) ||
+      runtimeDigest !== WHISPER_RUNTIME_MANIFEST.sha256 || runtimeBytes !== WHISPER_RUNTIME_MANIFEST.bytes) {
+    throw new Error("The external Whisper runtime failed its version or integrity check.");
   }
   const workletResponse = await fetch(new URL(WHISPER_BASE_MODEL.workletUrl, location.origin), {
     signal: options.signal, credentials: "same-origin", cache: "no-cache",
