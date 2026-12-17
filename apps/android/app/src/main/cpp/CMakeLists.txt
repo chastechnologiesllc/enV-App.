@@ -13,8 +13,7 @@ set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 
 FetchContent_Declare(whisper_cpp
   GIT_REPOSITORY https://github.com/ggml-org/whisper.cpp.git
-  GIT_TAG v1.7.5
-  GIT_SHALLOW TRUE
+  GIT_TAG 51c6961c7b64b406833f4b6a4a20e67142f69225
   GIT_SUBMODULES_RECURSE TRUE
 )
 FetchContent_MakeAvailable(whisper_cpp)
