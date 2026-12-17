@@ -28,7 +28,7 @@ void release_model() {
     }
 }
 
-emscripten::val transcribe(emscripten::val audio, std::string language, bool translate, int requested_threads) {
+emscripten::val transcribe(emscripten::val audio, std::string language, bool translate) {
     using emscripten::val;
     if (!g_context) throw std::runtime_error("Whisper model is not loaded.");
     const int count = audio["length"].as<int>();
@@ -49,7 +49,7 @@ emscripten::val transcribe(emscripten::val audio, std::string language, bool tra
     params.print_special = false;
     params.translate = translate;
     params.language = language.empty() || language == "auto" ? nullptr : language.c_str();
-    params.n_threads = std::max(1, std::min(2, requested_threads));
+    params.n_threads = 1;
     params.no_context = true;
     params.single_segment = false;
     params.no_timestamps = false;
