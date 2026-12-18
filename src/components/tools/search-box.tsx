@@ -31,6 +31,7 @@ export function SearchBox({
   className,
   containerClassName,
   inputClassName,
+  excludedToolIds,
 }: {
   large?: boolean;
   autoFocus?: boolean;
@@ -46,6 +47,7 @@ export function SearchBox({
   className?: string;
   containerClassName?: string;
   inputClassName?: string;
+  excludedToolIds?: readonly string[];
 }) {
   const [inner, setInner] = useState(value ?? "");
   const externallyControlled = value !== undefined && onValueChange !== undefined;
@@ -65,7 +67,11 @@ export function SearchBox({
   const inputRef = useRef<HTMLInputElement>(null);
   const inputId = useId();
   const listboxId = useId();
-  const searchable = useMemo(() => getSearchableTools(), []);
+  const searchable = useMemo(() => {
+    if (!excludedToolIds?.length) return getSearchableTools();
+    const excluded = new Set(excludedToolIds);
+    return getSearchableTools().filter((tool) => !excluded.has(tool.id));
+  }, [excludedToolIds]);
   const normalizedQuery = normalizeText(q);
 
   useEffect(() => {
