@@ -14,6 +14,7 @@ on:
       - "src/lib/transcription/whisper-runtime-manifest.ts"
       - "package.json"
       - "scripts/check-ad-access.mjs"
+      - ".github/workflows/developer-studios-quality.yml"
       - "audit/developer-tool-inventory.json"
       - "eslint.config.mjs"
       - "scripts/check-native-coverage.mjs"
