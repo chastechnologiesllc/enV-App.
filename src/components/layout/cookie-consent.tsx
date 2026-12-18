@@ -52,55 +52,61 @@ export function CookieConsent() {
   }, [pathname]);
 
   async function savePreferences(
-    nextAnalyticsAllowed: boolean,
-    nextAdvertisingAllowed: boolean,
+    nextAnalyticsAllowed: boolean | null,
+    nextAdvertisingAllowed: boolean | null,
   ) {
     setSaving(true);
     setError("");
 
     const previousAdvertising = getAdsterraConsent();
-    const previousAnalytics = getAnalyticsConsent();
+    const failures: string[] = [];
 
-    try {
-      // Save analytics first. Do not activate advertising when another selected
-      // consent category could not be completed.
-      if (analyticsEnabled || previousAnalytics !== "unset") {
-        await chooseAnalyticsConsent(nextAnalyticsAllowed);
+    // Advertising consent is a visitor choice, independent of whether this
+    // deployment currently serves ads. The feature flag still gates every
+    // placement request; storing consent here must never activate the provider.
+    if (nextAdvertisingAllowed !== null) {
+      const desiredAdvertising = nextAdvertisingAllowed ? "granted" : "denied";
+      const saved = setAdsterraConsent(desiredAdvertising);
+      if (!saved || getAdsterraConsent() !== desiredAdvertising) {
+        failures.push("Your advertising choice could not be saved in this browser. Check site storage and try again.");
+      } else {
+        setAdvertisingAllowed(nextAdvertisingAllowed);
       }
-
-      if (advertisingEnabled || previousAdvertising !== "unset") {
-        const saved = setAdsterraConsent(nextAdvertisingAllowed ? "granted" : "denied");
-        const storedChoice = getAdsterraConsent();
-        if (
-          (saved && storedChoice !== (nextAdvertisingAllowed ? "granted" : "denied")) ||
-          (!saved && (nextAdvertisingAllowed || previousAdvertising === "granted"))
-        ) {
-          throw new Error("Your advertising choice could not be saved in this browser. Check site storage and try again.");
-        }
-        // A first-visit decline is safe even when storage is blocked: ads remain
-        // unavailable because their default consent state is unset.
-      }
-
-      // Browser storage restrictions must never block access to enV tools.
-      markNoticeSeen();
-      setVisible(false);
-
-      // Reload after withdrawal so provider-installed scripts and listeners
-      // from the previous advertising session cannot remain in this document.
-      if (previousAdvertising === "granted" && !nextAdvertisingAllowed) {
-        window.location.reload();
-      }
-    } catch (reason) {
-      setError(
-        reason instanceof Error
-          ? reason.message
-          : "Your cookie choices could not be saved. Please try again.",
-      );
-    } finally {
-      setSaving(false);
     }
-  }
 
+    // Analytics has its own server-side consent record. Attempt it separately:
+    // a disabled/unavailable analytics API must not prevent advertising consent
+    // from being saved, and a successful advertising choice must be retained.
+    if (nextAnalyticsAllowed !== null) {
+      try {
+        await chooseAnalyticsConsent(nextAnalyticsAllowed);
+        setAnalyticsAllowed(nextAnalyticsAllowed);
+      } catch (reason) {
+        failures.push(
+          reason instanceof Error
+            ? reason.message
+            : "Your analytics choice could not be saved. Please try again.",
+        );
+      }
+    }
+
+    if (failures.length > 0) {
+      setError(failures.join(" "));
+      setSaving(false);
+      return;
+    }
+
+    // Browser storage restrictions must never block access to enV tools.
+    markNoticeSeen();
+    setVisible(false);
+
+    // Reload after withdrawal so provider-installed scripts and listeners
+    // from the previous advertising session cannot remain in this document.
+    if (previousAdvertising === "granted" && nextAdvertisingAllowed === false) {
+      window.location.reload();
+    }
+    setSaving(false);
+  }
   if (!visible) return null;
 
   return (
@@ -200,7 +206,7 @@ export function CookieConsent() {
         <button
           type="button"
           disabled={saving}
-          onClick={() => void savePreferences(analyticsEnabled && analyticsAllowed, advertisingEnabled && advertisingAllowed)}
+          onClick={() => void savePreferences(analyticsEnabled ? analyticsAllowed : null, advertisingEnabled ? advertisingAllowed : null)}
           className="inline-flex min-h-9 items-center justify-center rounded-lg border border-border px-3 py-2 text-xs font-semibold text-fg transition hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
         >
           {saving ? "Saving…" : "Save choices"}
@@ -208,7 +214,7 @@ export function CookieConsent() {
         <button
           type="button"
           disabled={saving}
-          onClick={() => void savePreferences(analyticsEnabled, advertisingEnabled)}
+          onClick={() => void savePreferences(analyticsEnabled ? true : null, true)}
           className="inline-flex min-h-9 items-center justify-center rounded-lg bg-fg px-3 py-2 text-xs font-semibold text-bg transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {saving ? "Saving…" : "Accept all"}

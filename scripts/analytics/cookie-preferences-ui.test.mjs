@@ -44,6 +44,13 @@ test("first visits show cookie preferences on any initial enV Web route without 
   assert.match(cookieConsent, /Save choices/);
   assert.match(cookieConsent, /chooseAnalyticsConsent/);
   assert.match(cookieConsent, /setAdsterraConsent/);
+  assert.ok(cookieConsent.includes("nextAnalyticsAllowed: boolean | null"), "A disabled analytics service must be distinguishable from an explicit opt-out.");
+  assert.ok(cookieConsent.includes("nextAdvertisingAllowed: boolean | null"), "A disabled ad service must be distinguishable from an explicit opt-out.");
+  assert.ok(cookieConsent.includes("if (nextAdvertisingAllowed !== null)"), "Advertising consent must save independently of the advertising feature flag.");
+  assert.ok(cookieConsent.includes("if (nextAnalyticsAllowed !== null)"), "Analytics consent must be processed independently of advertising consent.");
+  assert.ok(cookieConsent.includes("savePreferences(analyticsEnabled ? true : null, true)"), "Accept all must record advertising permission even when placements are not enabled in this deployment.");
+  assert.ok(cookieConsent.includes("savePreferences(analyticsEnabled ? analyticsAllowed : null, advertisingEnabled ? advertisingAllowed : null)"), "Save choices must preserve categories that are unavailable in this deployment.");
+  assert.ok(cookieConsent.includes("failures.push("), "A failure in one optional category must not prevent the other category from being saved.");
   assert.match(cookieConsent, /env:open-cookie-preferences/);
 });
 
