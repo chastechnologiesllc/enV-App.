@@ -32,7 +32,8 @@ export const Route = createFileRoute("/tools/")({
 
 const INITIAL_TOOLS_PER_CATEGORY = 3;
 const MORE_TOOLS_PER_CLICK = 6;
-const HIDDEN_FROM_ALL_TOOLS = new Set(["smartphone-prototype-lab", "the-world-lab"]);
+const ALL_TOOLS_HIDDEN_IDS_VALUES = ["smartphone-prototype-lab", "the-world-lab"] as const;
+const HIDDEN_FROM_ALL_TOOLS = new Set<string>(ALL_TOOLS_HIDDEN_IDS_VALUES);
 
 function Tools() {
   const all = useMemo(
@@ -46,11 +47,6 @@ function Tools() {
   useEffect(() => {
     setVisibleByCategory({});
   }, [query]);
-  const searchableCategoryIds = useMemo(() => new Set(all.map((tool) => tool.category)), [all]);
-  const availableCategories = useMemo(
-    () => orderCategoriesForDiscovery(CATEGORIES.filter((category) => searchableCategoryIds.has(category.id))),
-    [searchableCategoryIds],
-  );
   const resultSet = useMemo(
     () => searchToolResultsCached(all, query, all.length, { includeReasons: false }),
     [all, query],
@@ -82,6 +78,7 @@ function Tools() {
             <SearchBox
               value={query}
               onEnter={updateQuery}
+              excludedToolIds={ALL_TOOLS_HIDDEN_IDS_VALUES}
             />
           </div>
         </div>
