@@ -33,7 +33,7 @@ const iosExempt = quotedValues(ios, /!\[([^\]]+)\]\.contains\(category\.lowercas
 const webToolExempt = quotedValues(webPolicy, /PRODUCTION_EXEMPT_TOOL_IDS\s*=\s*new Set\(\[([\s\S]*?)\]\)/, "Web tool");
 const androidToolExempt = quotedValues(android, /productionExemptToolIds\s*=\s*setOf\(([^)]*)\)/, "Android tool");
 const iosToolExempt = quotedValues(ios, /!\[([^\]]+)\]\.contains\(id\.lowercased\(\)\)/, "iOS tool");
-const expectedRestrictedToolIds = ["smartphone-prototype-lab", "the-world-lab"];
+const expectedRestrictedToolIds = ["the-world-lab"];
 const webRestrictedToolIds = quotedValues(webPolicy, /PRODUCTION_RESTRICTED_TOOL_IDS\s*=\s*new Set\(\[([^\]]*)\]\)/, "Web restricted tool");
 const androidRestrictedToolIds = quotedValues(android, /productionRestrictedToolIds\s*=\s*setOf\(([^)]*)\)/, "Android restricted tool");
 const iosRestrictedToolIds = quotedValues(ios, /productionRestrictedToolIds:\s*Set<String>\s*=\s*\[([^\]]*)\]/, "iOS restricted tool");
@@ -71,12 +71,8 @@ assert.ok(!webRoute.includes("preloadWorldLabWorkspace") && !webRoute.includes("
 const webToolsIndex = fs.readFileSync(new URL("../src/routes/tools/index.tsx", import.meta.url), "utf8");
 const developerStudios = fs.readFileSync(new URL("../src/lib/developer-studios-catalog.ts", import.meta.url), "utf8");
 assert.doesNotMatch(webToolsIndex, /Filter and sort|SlidersHorizontal|SELECT_CLASS/, "All Tools must not render the removed filter/sort panel");
-assert.ok(webToolsIndex.includes("HIDDEN_FROM_ALL_TOOLS"), "All Tools filters the unreleased workspace cards");
-assert.ok(webToolsIndex.includes("excludedToolIds={ALL_TOOLS_HIDDEN_IDS_VALUES}"), "All Tools autocomplete excludes the unreleased workspace suggestions");
-for (const id of expectedRestrictedToolIds) {
-  assert.ok(webToolsIndex.includes(id), `All Tools excludes the restricted entry by id: ${id}`);
-  assert.ok(webRegistry.includes(`id: "${id}"`) || developerStudios.includes(`id: "${id}"`), `Web registry retains the gated route: ${id}`);
-}
+assert.ok(developerStudios.includes('id: "the-world-lab"'), "World Lab remains registered and receives the shared production gate");
+assert.ok(webToolsIndex.includes("getSearchableTools()"), "All Tools keeps the normal catalogue, including World Lab's production notice card");
 assert.ok(android.includes("candidate?.isUnderProduction() == true") && android.includes("AlertDialog("), "Android entry points show a native modal before opening restricted tools");
 assert.ok(android.includes('Text("Under production"') && android.includes('if (tool.isUnderProduction()) Text("Under production"'), "Android card and search surfaces are labeled");
 assert.ok(ios.includes("var isUnderProduction: Bool") && iosCards.includes("if tool.isUnderProduction") && iosDestinations.includes("ToolDestinationView(tool: $0)"), "iOS cards and destinations apply production policy");
