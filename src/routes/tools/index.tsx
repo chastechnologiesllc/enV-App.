@@ -32,14 +32,8 @@ export const Route = createFileRoute("/tools/")({
 
 const INITIAL_TOOLS_PER_CATEGORY = 3;
 const MORE_TOOLS_PER_CLICK = 6;
-const ALL_TOOLS_HIDDEN_IDS_VALUES = ["smartphone-prototype-lab", "the-world-lab"] as const;
-const HIDDEN_FROM_ALL_TOOLS = new Set<string>(ALL_TOOLS_HIDDEN_IDS_VALUES);
-
 function Tools() {
-  const all = useMemo(
-    () => getSearchableTools().filter((tool) => !HIDDEN_FROM_ALL_TOOLS.has(tool.id)),
-    [],
-  );
+  const all = useMemo(() => getSearchableTools(), []);
   const navigate = useNavigate();
   const { q: query = "" } = Route.useSearch();
   const [visibleByCategory, setVisibleByCategory] = useState<Record<string, number>>({});
@@ -78,7 +72,6 @@ function Tools() {
             <SearchBox
               value={query}
               onEnter={updateQuery}
-              excludedToolIds={ALL_TOOLS_HIDDEN_IDS_VALUES}
             />
           </div>
         </div>
