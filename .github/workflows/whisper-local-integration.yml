@@ -13,6 +13,7 @@ on:
       - "public/env-sw.js"
       - "src/lib/transcription/whisper-runtime-manifest.ts"
       - "package.json"
+      - "eslint.config.mjs"
       - "scripts/check-native-coverage.mjs"
       - "scripts/check-native-backend-dispatch.mjs"
       - "scripts/check-native-backend-forms.mjs"
