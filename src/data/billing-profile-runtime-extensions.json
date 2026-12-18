@@ -492,22 +492,20 @@
       "engineType": "custom",
       "clientSide": true,
       "requiresBackend": false,
-      "executionMode": "local-device",
+      "executionMode": "web-local",
       "billingKey": "local.general",
       "pricingMode": "per-unit-hypothesis",
       "provisionalSubunitsPerUnit": 200,
       "unitLabel": "operation",
       "meteringDimensions": [
-        "operation-count",
-        "duration-if-relevant",
-        "resolution-if-relevant"
+        "operation-count"
       ],
       "optionalAiAssistProfile": null,
       "premiumRequired": false,
       "adsEligible": false,
       "priceStatus": "provisional",
       "manualAuditRequired": true,
-      "classificationReason": "Local execution metadata plus video category/engine; media operations receive an intensity-based draft profile.",
+      "classificationReason": "Browser-local editor; native editing/rendering/export are Web-only, so this profile remains separate from the cross-platform offline token cohort pending verified native implementation.",
       "pricingVersion": "env-metering-preview-2026-10-18-v1"
     },
     {

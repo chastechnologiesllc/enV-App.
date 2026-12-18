@@ -1,6 +1,6 @@
 {
-  "catalogVersion": "84eddcaed833",
-  "baseCatalogVersion": "58f9a538e469",
+  "catalogVersion": "ed6d9b0e7dbf",
+  "baseCatalogVersion": "a42fb3f858f8",
   "runtimeExtensionIds": [
     "music-downloader",
     "a-book",
@@ -114,12 +114,12 @@
     },
     {
       "family": "custom",
-      "total": 1677,
-      "active": 1417,
+      "total": 1676,
+      "active": 1416,
       "planned": 260,
-      "androidImplemented": 212,
-      "iosImplemented": 212,
-      "uniqueConfigurations": 1674
+      "androidImplemented": 213,
+      "iosImplemented": 213,
+      "uniqueConfigurations": 1673
     },
     {
       "family": "datetime",
@@ -138,6 +138,15 @@
       "androidImplemented": 448,
       "iosImplemented": 448,
       "uniqueConfigurations": 448
+    },
+    {
+      "family": "document",
+      "total": 1,
+      "active": 1,
+      "planned": 0,
+      "androidImplemented": 0,
+      "iosImplemented": 0,
+      "uniqueConfigurations": 1
     },
     {
       "family": "document-backend",
@@ -8080,6 +8089,7 @@
     "vcard-qr-generator",
     "video-bitrate-calculator",
     "video-file-size-calculator",
+    "video-to-text",
     "voice-noise-gate",
     "voice-noise-reducer",
     "voltage-calculator",
@@ -15991,6 +16001,7 @@
     "vcard-qr-generator",
     "video-bitrate-calculator",
     "video-file-size-calculator",
+    "video-to-text",
     "voice-noise-gate",
     "voice-noise-reducer",
     "voltage-calculator",
@@ -16092,8 +16103,8 @@
     "totalTools": 10014,
     "activeTools": 9754,
     "plannedTools": 260,
-    "engineFamilies": 27,
-    "androidImplemented": 7909,
-    "iosImplemented": 7909
+    "engineFamilies": 28,
+    "androidImplemented": 7910,
+    "iosImplemented": 7910
   }
 }

@@ -1,7 +1,7 @@
 {
   "pricingVersion": "env-tool-access-local-catalog-v2",
   "approvalBasis": "Owner-directed initial local tariff; category rates are provisional usage prices, not measured device energy or cloud-provider invoice costs.",
-  "toolCount": 9819,
+  "toolCount": 9564,
   "profiles": [
     {
       "toolId": "a-book",
@@ -1669,51 +1669,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "aspect-ratio-calculator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "aspect-ratio-checker",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "aspect-ratio-generator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "aspect-ratio-guide",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "aspect-ratio-planner",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "audio-analyze-studio",
       "billingKey": "local.audio_processing",
       "subunitsPerSession": 1000,
@@ -2326,60 +2281,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "baking-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "baking-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "baking-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "baking-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "baking-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "baking-scaler",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "barcode-calculator",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -2812,15 +2713,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "birthday-event-qr-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "birthday-interactive-card",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -2894,15 +2786,6 @@
     },
     {
       "toolId": "birthday-surprise-page",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "birthday-ticket-mockup",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
@@ -4837,33 +4720,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "concert-countdown",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "concert-event-qr-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "concert-invitation-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "concert-rsvp-page",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -4874,15 +4730,6 @@
     },
     {
       "toolId": "concert-schedule-builder",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "concert-ticket-mockup",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
@@ -4936,33 +4783,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "conference-countdown",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "conference-event-qr-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "conference-invitation-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "conference-rsvp-page",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -4973,15 +4793,6 @@
     },
     {
       "toolId": "conference-schedule-builder",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "conference-ticket-mockup",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
@@ -5629,60 +5440,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "cooking-time-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "cooking-time-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "cooking-time-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "cooking-time-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "cooking-time-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "cooking-time-scaler",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "cost-per-acquisition-calculator",
       "billingKey": "local.calculator",
       "subunitsPerSession": 100,
@@ -6205,51 +5962,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "crop-calculator",
-      "billingKey": "local.image_intensive",
-      "subunitsPerSession": 500,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "crop-checker",
-      "billingKey": "local.image_intensive",
-      "subunitsPerSession": 500,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "crop-generator",
-      "billingKey": "local.image_intensive",
-      "subunitsPerSession": 500,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "crop-guide",
-      "billingKey": "local.image_intensive",
-      "subunitsPerSession": 500,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "crop-planner",
-      "billingKey": "local.image_intensive",
-      "subunitsPerSession": 500,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "crush-countdown-page",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -6655,55 +6367,10 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "currency-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "currency-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "currency-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "currency-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "currency-markup-calculator",
       "billingKey": "local.calculator",
       "subunitsPerSession": 100,
       "unitLabel": "calculation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "currency-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
@@ -6929,51 +6596,6 @@
       "billingKey": "local.calculator",
       "subunitsPerSession": 100,
       "unitLabel": "calculation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "daily-budget-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "daily-budget-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "daily-budget-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "daily-budget-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "daily-budget-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
@@ -7505,51 +7127,6 @@
       "billingKey": "local.converter",
       "subunitsPerSession": 100,
       "unitLabel": "conversion",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "depth-of-field-calculator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "depth-of-field-checker",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "depth-of-field-generator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "depth-of-field-guide",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "depth-of-field-planner",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
@@ -8095,33 +7672,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "dinner-countdown",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "dinner-event-qr-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "dinner-invitation-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "dinner-rsvp-page",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -8132,15 +7682,6 @@
     },
     {
       "toolId": "dinner-schedule-builder",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "dinner-ticket-mockup",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
@@ -8572,42 +8113,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "distance-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "distance-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "distance-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "distance-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "docker-beautifier",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -8734,6 +8239,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "docx-text-extractor",
+      "billingKey": "local.general",
+      "subunitsPerSession": 200,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
       "toolId": "doubling-time-calculator",
       "billingKey": "local.calculator",
       "subunitsPerSession": 100,
@@ -8752,24 +8266,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "dpi-calculator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "dpi-checker",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "dpi-comparison",
       "billingKey": "local.converter",
       "subunitsPerSession": 100,
@@ -8783,33 +8279,6 @@
       "billingKey": "local.converter",
       "subunitsPerSession": 100,
       "unitLabel": "conversion",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "dpi-generator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "dpi-guide",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "dpi-planner",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
@@ -9944,51 +9413,6 @@
       "billingKey": "local.calculator",
       "subunitsPerSession": 100,
       "unitLabel": "calculation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "exposure-calculator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "exposure-checker",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "exposure-generator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "exposure-guide",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "exposure-planner",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
@@ -11335,51 +10759,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "flight-time-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "flight-time-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "flight-time-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "flight-time-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "flight-time-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "flooring-calculator",
       "billingKey": "local.calculator",
       "subunitsPerSession": 100,
@@ -11668,60 +11047,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "food-cost-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "food-cost-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "food-cost-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "food-cost-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "food-cost-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "food-cost-scaler",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "footer-builder",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -11902,51 +11227,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "fov-calculator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "fov-checker",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "fov-generator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "fov-guide",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "fov-planner",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "fps-to-frames",
       "billingKey": "local.calculator",
       "subunitsPerSession": 100,
@@ -12091,24 +11371,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "fuel-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "fuel-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "fuel-converter",
       "billingKey": "local.converter",
       "subunitsPerSession": 100,
@@ -12181,24 +11443,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "fuel-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "fuel-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "fundraiser-agenda-generator",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -12217,33 +11461,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "fundraiser-countdown",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "fundraiser-event-qr-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "fundraiser-invitation-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "fundraiser-rsvp-page",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -12254,15 +11471,6 @@
     },
     {
       "toolId": "fundraiser-schedule-builder",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "fundraiser-ticket-mockup",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
@@ -13072,15 +12280,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "graduation-event-qr-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "graduation-interactive-card",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -13154,15 +12353,6 @@
     },
     {
       "toolId": "graduation-surprise-page",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "graduation-ticket-mockup",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
@@ -13343,60 +12533,6 @@
     },
     {
       "toolId": "grid-snippet-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "grocery-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "grocery-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "grocery-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "grocery-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "grocery-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "grocery-scaler",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
@@ -13990,51 +13126,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "hotel-budget-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "hotel-budget-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "hotel-budget-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "hotel-budget-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "hotel-budget-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "hourly-rate-after-tax-calculator",
       "billingKey": "local.calculator",
       "subunitsPerSession": 100,
@@ -14423,51 +13514,6 @@
     },
     {
       "toolId": "ico-converter",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "id-photo-calculator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "id-photo-checker",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "id-photo-generator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "id-photo-guide",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "id-photo-planner",
       "billingKey": "local.image_basic",
       "subunitsPerSession": 250,
       "unitLabel": "operation",
@@ -15071,60 +14117,6 @@
     },
     {
       "toolId": "influencer-template",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "ingredient-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "ingredient-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "ingredient-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "ingredient-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "ingredient-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "ingredient-scaler",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
@@ -16465,51 +15457,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "itinerary-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "itinerary-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "itinerary-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "itinerary-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "itinerary-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "javascript-beautifier",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -16628,51 +15575,6 @@
     },
     {
       "toolId": "javascript-validator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "jet-lag-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "jet-lag-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "jet-lag-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "jet-lag-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "jet-lag-planner",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
@@ -17221,60 +16123,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "kitchen-unit-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "kitchen-unit-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "kitchen-unit-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "kitchen-unit-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "kitchen-unit-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "kitchen-unit-scaler",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "kubernetes-beautifier",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -17563,33 +16411,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "launch-countdown",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "launch-event-qr-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "launch-invitation-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "launch-rsvp-page",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -17600,15 +16421,6 @@
     },
     {
       "toolId": "launch-schedule-builder",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "launch-ticket-mockup",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
@@ -17765,51 +16577,6 @@
       "billingKey": "local.converter",
       "subunitsPerSession": 100,
       "unitLabel": "conversion",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "lens-calculator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "lens-checker",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "lens-generator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "lens-guide",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "lens-planner",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
@@ -72634,61 +71401,7 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "meal-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "meal-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "meal-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "meal-countdown",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "meal-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "meal-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "meal-scaler",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
@@ -73030,15 +71743,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "media-backend-checker",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "media-capability-checker",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -73120,24 +71824,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "meeting-countdown",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "meeting-event-qr-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "meeting-formatter",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -73148,15 +71834,6 @@
     },
     {
       "toolId": "meeting-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "meeting-invitation-generator",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
@@ -73202,15 +71879,6 @@
     },
     {
       "toolId": "meeting-template",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "meeting-ticket-mockup",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
@@ -74533,60 +73201,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "nutrition-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "nutrition-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "nutrition-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "nutrition-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "nutrition-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "nutrition-scaler",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "occupancy-load-calculator",
       "billingKey": "local.calculator",
       "subunitsPerSession": 100,
@@ -74911,60 +73525,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "oven-temperature-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "oven-temperature-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "oven-temperature-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "oven-temperature-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "oven-temperature-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "oven-temperature-scaler",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "overtime-hours-calculator",
       "billingKey": "local.calculator",
       "subunitsPerSession": 100,
@@ -75001,52 +73561,7 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "packing-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "packing-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "packing-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "packing-countdown",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "packing-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "packing-planner",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
@@ -75190,15 +73705,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "party-event-qr-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "party-interactive-card",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -75280,79 +73786,7 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "party-ticket-mockup",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "passphrase-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "passport-photo-calculator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "passport-photo-checker",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "passport-photo-generator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "passport-photo-guide",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "passport-photo-planner",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "password-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "password-strength-checker",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
@@ -75470,6 +73904,60 @@
     },
     {
       "toolId": "payslip-template",
+      "billingKey": "local.general",
+      "subunitsPerSession": 200,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "pdf-merger",
+      "billingKey": "local.general",
+      "subunitsPerSession": 200,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "pdf-metadata-tool",
+      "billingKey": "local.general",
+      "subunitsPerSession": 200,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "pdf-metadata-viewer",
+      "billingKey": "local.general",
+      "subunitsPerSession": 200,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "pdf-page-extractor",
+      "billingKey": "local.general",
+      "subunitsPerSession": 200,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "pdf-rotator",
+      "billingKey": "local.general",
+      "subunitsPerSession": 200,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "pdf-splitter",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
@@ -75652,51 +74140,6 @@
       "toolId": "phone-qr-generator",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "photo-calculator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "photo-checker",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "photo-generator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "photo-guide",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "photo-planner",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
       "unitLabel": "operation",
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
@@ -76783,60 +75226,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "portion-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "portion-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "portion-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "portion-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "portion-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "portion-scaler",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "potential-energy-calculator",
       "billingKey": "local.calculator",
       "subunitsPerSession": 100,
@@ -76904,51 +75293,6 @@
       "billingKey": "local.converter",
       "subunitsPerSession": 100,
       "unitLabel": "conversion",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "ppi-calculator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "ppi-checker",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "ppi-generator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "ppi-guide",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "ppi-planner",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
@@ -77137,51 +75481,6 @@
       "toolId": "pricing-template",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "print-size-calculator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "print-size-checker",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "print-size-generator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "print-size-guide",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "print-size-planner",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
       "unitLabel": "operation",
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
@@ -78070,33 +76369,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "recipe-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "recipe-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "recipe-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "recipe-cost-per-serving-calculator",
       "billingKey": "local.calculator",
       "subunitsPerSession": 100,
@@ -78106,37 +76378,10 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "recipe-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "recipe-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "recipe-scale-calculator",
       "billingKey": "local.calculator",
       "subunitsPerSession": 100,
       "unitLabel": "calculation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "recipe-scaler",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
@@ -78718,51 +76963,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "resolution-calculator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "resolution-checker",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "resolution-generator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "resolution-guide",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "resolution-planner",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "responsive-layout-builder",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -79019,51 +77219,6 @@
       "billingKey": "local.calculator",
       "subunitsPerSession": 100,
       "unitLabel": "calculation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "road-trip-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "road-trip-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "road-trip-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "road-trip-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "road-trip-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
@@ -79951,51 +78106,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "sensor-calculator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "sensor-checker",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "sensor-generator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "sensor-guide",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "sensor-planner",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "sentence-case-converter",
       "billingKey": "local.text",
       "subunitsPerSession": 100,
@@ -80087,60 +78197,6 @@
     },
     {
       "toolId": "serp-preview",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "serving-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "serving-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "serving-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "serving-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "serving-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "serving-scaler",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
@@ -81292,51 +79348,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "social-photo-calculator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "social-photo-checker",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "social-photo-generator",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "social-photo-guide",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "social-photo-planner",
-      "billingKey": "local.image_basic",
-      "subunitsPerSession": 250,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "social-planner",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -81526,33 +79537,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "sports-event-countdown",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "sports-event-event-qr-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "sports-event-invitation-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "sports-event-rsvp-page",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -81563,15 +79547,6 @@
     },
     {
       "toolId": "sports-event-schedule-builder",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "sports-event-ticket-mockup",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
@@ -84289,43 +82264,7 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "timezone-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "timezone-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "timezone-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "timezone-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "timezone-planner",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
@@ -84604,145 +82543,10 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "travel-checklist-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "travel-checklist-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "travel-checklist-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "travel-checklist-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "travel-checklist-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "travel-time-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "travel-time-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "travel-time-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "travel-time-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "travel-time-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "triangle-calculator",
       "billingKey": "local.calculator",
       "subunitsPerSession": 100,
       "unitLabel": "calculation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "trip-budget-calculator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "trip-budget-checklist",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "trip-budget-converter",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "trip-budget-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "trip-budget-planner",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
@@ -86368,6 +84172,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "video-to-text",
+      "billingKey": "local.video_processing",
+      "subunitsPerSession": 1000,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
       "toolId": "video-trimmer",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -86611,33 +84424,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "webinar-countdown",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "webinar-event-qr-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "webinar-invitation-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "webinar-rsvp-page",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -86648,15 +84434,6 @@
     },
     {
       "toolId": "webinar-schedule-builder",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "webinar-ticket-mockup",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
@@ -86701,33 +84478,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "wedding-countdown",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "wedding-event-qr-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "wedding-invitation-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "wedding-rsvp-page",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -86738,15 +84488,6 @@
     },
     {
       "toolId": "wedding-schedule-builder",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "wedding-ticket-mockup",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
@@ -87016,33 +84757,6 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
-      "toolId": "workshop-countdown",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "workshop-event-qr-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "workshop-invitation-generator",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
       "toolId": "workshop-rsvp-page",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -87053,15 +84767,6 @@
     },
     {
       "toolId": "workshop-schedule-builder",
-      "billingKey": "local.general",
-      "subunitsPerSession": 200,
-      "unitLabel": "operation",
-      "pricingVersion": "env-tool-access-local-catalog-v2",
-      "adFreeAccessEnabled": true,
-      "pricingBasis": "owner-directed-local-operation-class"
-    },
-    {
-      "toolId": "workshop-ticket-mockup",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
       "unitLabel": "operation",
