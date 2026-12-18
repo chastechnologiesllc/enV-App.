@@ -288,11 +288,33 @@ export function renderReconciliationReport(inv, validation) {
 }
 
 function stableStringify(value) {
-  // Keep the file reviewable: pretty header, one compact line per per-ID record.
+  // Keep the committed snapshot compact while retaining every field used by the
+  // knowledge index and the stable-ID reconciliation review. The complete,
+  // unabridged records remain in memory for validation and report generation.
   if (!Array.isArray(value?.records)) return JSON.stringify(value, null, 1) + "\n";
   const { records, ...rest } = value;
+  const snapshotRecords = records.map((record) => ({
+    id: record.id,
+    name: record.name,
+    category: record.category,
+    status: record.status,
+    engine: record.engine,
+    kind: record.kind,
+    surfaces: {
+      runtime: record.surfaces.runtime,
+      searchable: record.surfaces.searchable,
+      categoryRoutes: record.surfaces.categoryRoutes,
+      seoEligible: record.surfaces.seoEligible,
+      seoPublicToolPage: record.surfaces.seoPublicToolPage,
+      seoGuide: record.surfaces.seoGuide,
+    },
+    nativeExecution: record.nativeExecution,
+    routes: record.routes ? { guideRoute: record.routes.guideRoute } : null,
+    seoCanonicalId: record.seoCanonicalId,
+    reasons: record.reasons,
+  }));
   const header = JSON.stringify({ ...rest, records: "__RECORDS__" }, null, 1);
-  return header.replace('"__RECORDS__"', "[\n" + records.map((record) => " " + JSON.stringify(record)).join(",\n") + "\n ]") + "\n";
+  return header.replace('"__RECORDS__"', "[\n" + snapshotRecords.map((record) => " " + JSON.stringify(record)).join(",\n") + "\n ]") + "\n";
 }
 
 function main() {
