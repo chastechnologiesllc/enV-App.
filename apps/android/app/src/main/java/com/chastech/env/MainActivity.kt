@@ -296,7 +296,7 @@ private fun CatalogFailureScreen(darkMode: Boolean, onRetry: () -> Unit) {
 
 private val productionExemptCategories = setOf("accessibility", "ai", "audio", "business", "calculators", "career", "celebrations", "communication", "converters", "creators", "datetime", "design", "developer", "ecommerce", "education", "events", "files", "fitness", "gaming", "image", "interactive", "marketing", "network", "personal", "productivity", "qr", "random", "relationships", "security", "seo", "social", "streaming", "testdata", "text", "video", "webdesign")
 private val productionExemptToolIds = setOf("a-book", "zip-any-file", "camera-studio", "pdf-merger", "pdf-metadata-viewer", "pdf-page-extractor", "pdf-splitter", "pdf-rotator")
-private val productionRestrictedToolIds = setOf("smartphone-prototype-lab", "the-world-lab")
+private val productionRestrictedToolIds = setOf("the-world-lab")
 
 private fun ToolRecord.isUnderProduction(): Boolean =
     productionRestrictedToolIds.contains(id.lowercase(Locale.ROOT)) ||
