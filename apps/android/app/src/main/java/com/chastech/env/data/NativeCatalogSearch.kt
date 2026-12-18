@@ -423,7 +423,7 @@ internal class NativeCatalogSearchIndex(tools: List<ToolRecord>) {
 /** Web-only records retained in the native search corpus solely to preserve Web IDF and ranking parity.
  * They are removed from returned results and are not added to the native catalogue or route registry.
  */
-internal val webOnlySearchReferenceIds = setOf("scene-studio", "smartphone-prototype-lab")
+internal val webOnlySearchReferenceIds = setOf("scene-studio")
 
 private val webOnlySearchReferenceTools = listOf(
     ToolRecord(
@@ -445,25 +445,7 @@ private val webOnlySearchReferenceTools = listOf(
         engine = EngineInfo("custom", "scene-studio"),
         subcategory = "Scene editing",
     ),
-    ToolRecord(
-        id = "smartphone-prototype-lab",
-        name = "Smartphone Prototype Lab",
-        slug = "smartphone-prototype-lab",
-        description = "Explore a generic smartphone as an interactive 3D production model. Inspect the display stack, motherboard packages, cameras, power systems, materials and factory assembly sequence.",
-        category = "design",
-        keywords = listOf("smartphone", "phone", "prototype", "3d", "3d model", "product engineering", "manufacturing", "production", "hardware", "electronics", "motherboard", "pcb", "soc", "cpu", "gpu", "npu", "ram", "storage", "display", "oled", "lcd", "camera", "battery", "assembly"),
-        tags = listOf("smartphone", "3d", "engineering", "manufacturing", "hardware", "electronics", "product design"),
-        icon = "Smartphone",
-        popularity = 1350,
-        featured = false,
-        clientSide = true,
-        requiresBackend = false,
-        requiresAuth = false,
-        status = "active",
-        related = emptyList(),
-        engine = EngineInfo("custom", "smartphone-prototype-lab"),
-        subcategory = "Product engineering",
-    ),
+
 )
 
 /** The Web and assistant use the same pool; legacy related-reference records are included exactly once. */
