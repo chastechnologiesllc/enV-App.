@@ -78,6 +78,29 @@ jobs:
           node scripts/update-home-tools.mjs
           npm run export:native-catalog
           npm run export:native-execution-matrix
+          npm run generate:billing-profiles
+          node --input-type=module <<'NODE'
+          import { readFileSync } from "node:fs";
+          const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
+          const profiles = readJson("src/data/billing-profiles.json").profiles;
+          const approvals = readJson("src/data/billing-tool-access-approvals.json").profiles;
+          const nativeAccess = readJson("apps/shared/token-access-tools.json");
+          const profile = profiles.find((entry) => entry.toolId === "video-to-text");
+          const tariff = approvals.find((entry) => entry.toolId === "video-to-text");
+          if (!profile || profile.executionMode !== "local-device" || profile.clientSide !== true ||
+              profile.requiresBackend !== false || profile.billingKey !== "local.video_processing") {
+            throw new Error("Video to Text is not represented as a device-local video-processing billing profile.");
+          }
+          if (!tariff || tariff.billingKey !== "local.video_processing" ||
+              tariff.subunitsPerSession !== 1000 || tariff.unitLabel !== "operation" ||
+              tariff.adFreeAccessEnabled !== true) {
+            throw new Error("Video to Text is missing its approved one-token local operation tariff.");
+          }
+          if (!Array.isArray(nativeAccess.toolIds) || !nativeAccess.toolIds.includes("video-to-text")) {
+            throw new Error("Video to Text is missing from the native token-access registry.");
+          }
+          console.log("Verified device-local Video to Text billing profile, one-token tariff and native access registry.");
+          NODE
 
       - name: Build whisper.cpp browser runtime with Emscripten
         shell: bash
@@ -204,6 +227,12 @@ jobs:
             package-lock.json
             src/data/catalog.ts
             src/data/home-tools.json
+            src/data/billing-profiles.json
+            src/data/billing-profile-index.json
+            src/data/billing-profile-runtime-extensions.json
+            src/data/billing-tool-access-approvals.json
+            audit/billing-tool-audit-2026-10-18.md
+            apps/shared/token-access-tools.json
             public/catalog-runtime/
             apps/shared/catalog.json
             apps/shared/native-engine-inventory.json
