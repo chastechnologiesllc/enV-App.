@@ -2365,7 +2365,7 @@ const body = `import type { ToolMeta } from "@/types/tool";
 import { designToolIcon } from "@/lib/tool-icon-design";
 
 const catalogJson = [
-${catalogChunks.join(",\\n")}
+${catalogChunks.join(",\n")}
 ].join("");
 
 export const originalTools: ToolMeta[] = JSON.parse(catalogJson) as ToolMeta[];
