@@ -36,3 +36,8 @@ test("completed PDF operations are individually available without releasing unfi
     assert.equal(isToolUnderProduction({ id, category: "pdf" }), true, `${id} should remain gated`);
   }
 });
+
+test("named prototype and world workspaces stay gated inside released categories", () => {
+  assert.equal(isToolUnderProduction({ id: "smartphone-prototype-lab", category: "design" }), true);
+  assert.equal(isToolUnderProduction({ id: "the-world-lab", category: "developer" }), true);
+});
