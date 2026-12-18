@@ -26,6 +26,10 @@ test("first visits show cookie preferences on any initial enV Web route without 
   assert.ok(!cookieConsent.includes('pathname === "/"'), "Direct links to tools, Privacy, Blog, and other routes must also show first-visit preferences.");
   assert.ok(cookieConsent.includes('if (pathname !== "/privacy") return;'), "The Privacy page must remain the explicit way to reopen preferences.");
   assert.match(cookieConsent, /pointer-events-none fixed inset-x-0 bottom-3/, "The prompt must float without blocking the rest of the page.");
+  assert.ok(cookieConsent.includes('bg-surface p-4 text-fg shadow-2xl'), "The consent panel must use the existing opaque theme surface and foreground tokens.");
+  assert.doesNotMatch(cookieConsent, /\\bbg-card\\b|\\btext-card-foreground\\b/, "Undefined card utility tokens must not leave the consent panel transparent.");
+  assert.ok(appStyles.includes("--color-surface: #ffffff;"), "The light theme must provide an opaque white surface.");
+  assert.ok(appStyles.includes("--color-surface: #171b1e;"), "The dark theme must provide an opaque near-black surface.");
   assert.match(cookieConsent, /role="dialog"/);
   assert.match(cookieConsent, /aria-modal="false"/, "The prompt must remain non-modal.");
   assert.match(cookieConsent, /Cookie preferences/);

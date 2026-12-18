@@ -111,7 +111,7 @@ export function CookieConsent() {
       aria-label="Cookie preferences"
       aria-labelledby="env-cookie-title"
       aria-describedby="env-cookie-description"
-      className="pointer-events-auto max-h-[min(82dvh,42rem)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-2xl sm:p-5"
+      className="pointer-events-auto max-h-[min(82dvh,42rem)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-surface p-4 text-fg shadow-2xl sm:p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1">
