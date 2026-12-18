@@ -1,0 +1,270 @@
+name: Video to Text — local Whisper integration
+
+on:
+  push:
+    branches: [feat/video-to-text-local-whisper-base]
+    paths:
+      - ".github/workflows/whisper-local-integration.yml"
+      - "scripts/gen-catalog.mjs"
+      - "scripts/export-native-catalog.mjs"
+      - "scripts/export-native-execution-matrix.mjs"
+      - "scripts/check-execution-policy.mjs"
+      - "scripts/check-local-whisper.mjs"
+      - "public/env-sw.js"
+      - "src/lib/transcription/whisper-runtime-manifest.ts"
+      - "package.json"
+      - "eslint.config.mjs"
+      - "scripts/check-native-coverage.mjs"
+      - "scripts/check-native-backend-dispatch.mjs"
+      - "scripts/check-native-backend-forms.mjs"
+      - "scripts/coming-soon-deep-audit.mjs"
+      - "scripts/generate-billing-profiles.mjs"
+      - "scripts/generate-tool-access-approvals.mjs"
+      - "scripts/export-token-access-prices.mjs"
+      - "src/lib/billing/**"
+      - "src/data/billing-*.json"
+      - "src/data/billing-tool-access-approvals.json"
+      - "scripts/whisper/**"
+      - "src/components/engines/local-whisper-video-to-text-engine.tsx"
+      - "src/components/engines/whisper*"
+      - "src/lib/transcription/**"
+      - "src/lib/developer-studios-catalog.test.ts"
+      - "src/components/tools/tool-engine.tsx"
+      - "src/lib/offline/local-operation-policy.mjs"
+      - "apps/android/**"
+      - "apps/ios/**"
+      - "apps/shared/**"
+      - "src/data/catalog.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: whisper-local-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-and-catalog:
+    name: Generate catalogue, build local WebAssembly runtime and verify Web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out the integration branch
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: feat/video-to-text-local-whisper-base
+          token: ${{ github.token }}
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Apply non-breaking dependency security fixes
+        run: |
+          npm audit fix --no-fund
+          npm run audit:dependencies
+          npm ci --no-audit --no-fund
+
+      - name: Regenerate canonical tool registry and native catalogues
+        run: |
+          node --experimental-strip-types scripts/gen-catalog.mjs
+          node scripts/update-home-tools.mjs
+          npm run export:native-catalog
+          npm run export:native-execution-matrix
+          npm run generate:billing-profiles
+          node --input-type=module <<'NODE'
+          import { readFileSync } from "node:fs";
+          const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
+          const profiles = readJson("src/data/billing-profiles.json").profiles;
+          const approvals = readJson("src/data/billing-tool-access-approvals.json").profiles;
+          const nativeAccess = readJson("apps/shared/token-access-tools.json");
+          const profile = profiles.find((entry) => entry.toolId === "video-to-text");
+          const tariff = approvals.find((entry) => entry.toolId === "video-to-text");
+          if (!profile || profile.executionMode !== "local-device" || profile.clientSide !== true ||
+              profile.requiresBackend !== false || profile.billingKey !== "local.video_processing") {
+            throw new Error("Video to Text is not represented as a device-local video-processing billing profile.");
+          }
+          if (!tariff || tariff.billingKey !== "local.video_processing" ||
+              tariff.subunitsPerSession !== 1000 || tariff.unitLabel !== "operation" ||
+              tariff.adFreeAccessEnabled !== true) {
+            throw new Error("Video to Text is missing its approved one-token local operation tariff.");
+          }
+          if (!Array.isArray(nativeAccess.toolIds) || !nativeAccess.toolIds.includes("video-to-text")) {
+            throw new Error("Video to Text is missing from the native token-access registry.");
+          }
+          console.log("Verified device-local Video to Text billing profile, one-token tariff and native access registry.");
+          NODE
+
+      - name: Build whisper.cpp browser runtime with Emscripten
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace \
+            emscripten/emsdk:3.1.64 \
+            bash -lc '
+              set -euo pipefail
+              git clone --depth 1 --branch v1.7.5 --recurse-submodules --shallow-submodules https://github.com/ggml-org/whisper.cpp.git /tmp/whisper.cpp
+              test "$(git -C /tmp/whisper.cpp rev-parse HEAD)" = "51c6961c7b64b406833f4b6a4a20e67142f69225"
+              mkdir -p /workspace/.artifacts/whisper
+              emcmake cmake -S scripts/whisper/wasm -B /tmp/env-whisper-wasm \
+                -DWHISPER_CPP_SOURCE_DIR=/tmp/whisper.cpp \
+                -DWHISPER_RUNTIME_OUTPUT_DIR=/workspace/.artifacts/whisper \
+                -DCMAKE_BUILD_TYPE=Release
+              cmake --build /tmp/env-whisper-wasm --target env-whisper-wasm --parallel 2
+              test -s /workspace/.artifacts/whisper/whisper-runtime.js
+            '
+          runtime_bytes="$(wc -c < .artifacts/whisper/whisper-runtime.js)"
+          runtime_sha256="$(sha256sum .artifacts/whisper/whisper-runtime.js | cut -d ' ' -f1)"
+          echo "Compiled browser runtime: $runtime_bytes bytes (sha256 $runtime_sha256)"
+          test "$runtime_bytes" -gt 100000
+          test "$runtime_bytes" -lt 30000000
+          if find public -type f \( -name "whisper-runtime.js" -o -name "ggml-*.bin" -o -name "*.onnx" -o -name "*.tflite" \) | grep -q .; then
+            echo "Model weights must never be committed to enV hosting." >&2
+            exit 1
+          fi
+
+      - name: Generate pinned external runtime manifest and service-worker integrity policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime_bytes="$(wc -c < .artifacts/whisper/whisper-runtime.js)"
+          runtime_sha256="$(sha256sum .artifacts/whisper/whisper-runtime.js | cut -d ' ' -f1)"
+          runtime_branch="whisper-runtime-v1.7.5-${runtime_sha256:0:16}"
+          echo "WHISPER_RUNTIME_BRANCH=$runtime_branch" >> "$GITHUB_ENV"
+          export WHISPER_RUNTIME_BYTES="$runtime_bytes" WHISPER_RUNTIME_SHA256="$runtime_sha256" WHISPER_RUNTIME_BRANCH="$runtime_branch"
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from "node:fs";
+          const bytes = Number(process.env.WHISPER_RUNTIME_BYTES);
+          const digest = process.env.WHISPER_RUNTIME_SHA256;
+          const runtimeBranch = process.env.WHISPER_RUNTIME_BRANCH;
+          const source = `https://cdn.jsdelivr.net/gh/exploreofficialzz-star/enV@${runtimeBranch}/whisper-runtime.js`;
+          const cacheName = `env-whisper-runtime-${runtimeBranch}`;
+          if (!Number.isSafeInteger(bytes) || bytes <= 0 || !/^[a-f0-9]{64}$/.test(digest || "") || !/^whisper-runtime-v1[.]7[.]5-[a-f0-9]{16}$/.test(runtimeBranch || "")) throw new Error("Invalid Whisper runtime metadata.");
+          const manifest = [
+            "export const WHISPER_RUNTIME_MANIFEST = {",
+            `  version: "whisper.cpp-v1.7.5-${digest.slice(0,16)}",`,
+            `  url: "${source}",`,
+            `  cacheName: "${cacheName}",`,
+            `  bytes: ${bytes},`,
+            `  sha256: "${digest}",`,
+            "} as const;",
+            "",
+          ].join("\n");
+          writeFileSync("src/lib/transcription/whisper-runtime-manifest.ts", manifest);
+          const swPath = "public/env-sw.js";
+          let sw = readFileSync(swPath, "utf8");
+          sw = sw.replace(/const WHISPER_RUNTIME_SOURCE_URL = "[^"]+";/, `const WHISPER_RUNTIME_SOURCE_URL = "${source}";`);
+          sw = sw.replace(/const WHISPER_RUNTIME_CACHE = "[^"]+";/, `const WHISPER_RUNTIME_CACHE = "${cacheName}";`);
+          sw = sw.replace(/const WHISPER_RUNTIME_BYTES = \d+;/, `const WHISPER_RUNTIME_BYTES = ${bytes};`);
+          sw = sw.replace(/const WHISPER_RUNTIME_SHA256 = "[^"]+";/, `const WHISPER_RUNTIME_SHA256 = "${digest}";`);
+          if (!sw.includes(`const WHISPER_RUNTIME_SOURCE_URL = "${source}";`) || !sw.includes(`const WHISPER_RUNTIME_CACHE = "${cacheName}";`) || !sw.includes(`const WHISPER_RUNTIME_BYTES = ${bytes};`) || !sw.includes(`const WHISPER_RUNTIME_SHA256 = "${digest}";`)) throw new Error("Failed to pin Whisper runtime integrity in the service worker.");
+          writeFileSync(swPath, sw);
+          NODE
+
+      - name: Verify local execution policy and native coverage
+        run: |
+          npm run check:execution-policy
+          npm run check:local-whisper
+          npm run check:native-coverage
+          npm run check:native-executability
+          npm run check:native-backend-dispatch
+          npm run check:native-backend-forms
+          npm run check:catalog
+          npm run check:catalog-runtime
+          node scripts/coming-soon-deep-audit.mjs
+
+      - name: Build production Web application (generates TanStack route types)
+        run: npm run build
+
+      - name: Typecheck Web application after route generation
+        run: npm run typecheck
+
+      - name: Install FFmpeg for real media fixtures
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends ffmpeg
+
+      - name: Run Web tests
+        run: npm test
+
+      - name: Lint Web application
+        run: npm run lint
+
+      - name: Publish version-pinned runtime to external CDN source branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime_repo="$(mktemp -d)"
+          git init "$runtime_repo"
+          git -C "$runtime_repo" checkout --orphan "$WHISPER_RUNTIME_BRANCH"
+          cp .artifacts/whisper/whisper-runtime.js "$runtime_repo/whisper-runtime.js"
+          git -C "$runtime_repo" config user.name "github-actions[bot]"
+          git -C "$runtime_repo" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$runtime_repo" add whisper-runtime.js
+          git -C "$runtime_repo" commit -m "build(whisper): publish pinned browser runtime"
+          git -C "$runtime_repo" remote add origin "https://github.com/${GH_REPOSITORY}.git"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          GIT_TERMINAL_PROMPT=0 git -C "$runtime_repo" -c http.extraheader="AUTHORIZATION: basic $auth" push --force origin "HEAD:refs/heads/$WHISPER_RUNTIME_BRANCH"
+
+      - name: Commit generated catalogue and runtime manifest (never model weights or runtime files)
+        id: generated
+        shell: bash
+        run: |
+          set -euo pipefail
+          generated_paths=(
+            package-lock.json
+            src/data/catalog.ts
+            src/data/home-tools.json
+            src/data/billing-profiles.json
+            src/data/billing-profile-index.json
+            src/data/billing-profile-runtime-extensions.json
+            src/data/billing-tool-access-approvals.json
+            audit/billing-tool-audit-2026-10-18.md
+            apps/shared/token-access-tools.json
+            public/catalog-runtime/
+            apps/shared/catalog.json
+            apps/shared/native-engine-inventory.json
+            apps/shared/native-execution-matrix.json
+            src/lib/transcription/whisper-runtime-manifest.ts
+            public/env-sw.js
+          )
+          git diff --check
+          if [[ -z "$(git status --porcelain -- "${generated_paths[@]}")" ]]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "${generated_paths[@]}"
+          git commit -m "build(whisper): generate local runtime and catalogues"
+          git push origin "HEAD:feat/video-to-text-local-whisper-base"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch authoritative Android and iOS build workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for workflow in android-build.yml ios-build.yml; do
+            curl --fail-with-body --silent --show-error \
+              -X POST "https://api.github.com/repos/${GH_REPOSITORY}/actions/workflows/${workflow}/dispatches" \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              -d '{"ref":"feat/video-to-text-local-whisper-base"}'
+          done

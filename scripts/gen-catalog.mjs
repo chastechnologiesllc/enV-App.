@@ -971,7 +971,7 @@ add([
   ["facebook-video-downloader","Facebook Video Downloader","video","Download a supported public Facebook video URL through the enV media service.","custom","facebook-downloader","facebook video downloader",1,94,"p"],
   ["instagram-video-downloader","Instagram Video Downloader","video","Download supported public Instagram video media through the enV media service.","custom","instagram-downloader","instagram video downloader",0,91,"p"],
   ["x-video-downloader","X Video Downloader","video","Download supported public X video media through the enV media service.","custom","x-downloader","x twitter video downloader",0,86,"p"],
-  ["video-to-text","Video to Text","video","Transcribe speech from a video using a real speech-to-text model when configured.","custom","video-to-text","video transcription speech text",1,99,"p"],
+  ["video-to-text","Video to Text","video","Transcribe speech from a video locally on this device using Whisper Base multilingual; no media upload is required.","custom","video-to-text","video transcription speech text whisper offline local",1,99,"p"],
   ["video-to-subtitles","Video to Subtitles","video","Create timed subtitles from video speech using a real transcription pipeline when configured.","custom","video-to-subtitles","video subtitles srt captions",1,96,"p"],
   ["video-compressor","Video Compressor","video","Compress video locally when the browser processing pipeline is available.","custom","vcompress","compress video",0,92,"p"],
   ["video-to-gif","Video to GIF","video","Convert a video segment to an animated GIF using the media processing pipeline.","custom","vtogif","gif video",0,90,"p"],
@@ -2222,10 +2222,13 @@ for (const tool of tools) {
   tool.engine = { type: "video", op: "video-crop" };
 }
 
-// Transcription is a backend processor operation, not a generic video/audio transform.
+// Video to Text is an on-device Whisper operation. The other transcription tools
+// remain on their existing processor path until their own local implementations exist.
 for (const tool of tools) {
   if (!["audio-to-text","audio-to-subtitles","video-to-text","video-to-subtitles"].includes(tool.id)) continue;
-  tool.status = "active"; tool.clientSide = false; tool.requiresBackend = true; tool.requiresAuth = false;
+  tool.status = "active"; tool.requiresAuth = false;
+  tool.clientSide = tool.id === "video-to-text";
+  tool.requiresBackend = tool.id !== "video-to-text";
   tool.engine = { type: "custom", id: "transcription" };
 }
 
@@ -2323,6 +2326,23 @@ for (const tool of tools) {
   tool.description = screenshotRegistry.describeTool(config);
 }
 
+// Keep the Audio Studio catalogue as a canonical input to every regeneration.
+const audioStudioTools = JSON.parse(
+  readFileSync(new URL("../src/data/audio-studio-catalog.json", import.meta.url), "utf8"),
+);
+if (!Array.isArray(audioStudioTools)) throw new Error("The Audio Studio catalog must be an array.");
+const audioStudioIds = new Set();
+for (const tool of audioStudioTools) {
+  if (!tool || typeof tool.id !== "string" || !tool.id || audioStudioIds.has(tool.id)) {
+    throw new Error("The Audio Studio catalog contains an invalid or duplicate tool id.");
+  }
+  if (tool.category !== "audio" || tool.engine?.type !== "audio") {
+    throw new Error(`Audio Studio tool "${tool.id}" must use the audio category and engine.`);
+  }
+  if (seen.has(tool.id)) throw new Error(`Audio Studio tool "${tool.id}" already exists in the generated catalog.`);
+  audioStudioIds.add(tool.id);
+}
+
 const normalizedTools = applyGenericWorkflowPolicy(tools);
 normalizedTools.sort((a, b) =>
   compareAlphabetically(
@@ -2340,13 +2360,29 @@ for (let start = 0; start < serializedCatalog.length; start += chunkSize) {
   catalogChunks.push(JSON.stringify(serializedCatalog.slice(start, start + chunkSize)));
 }
 
+const audioStudioCatalogSource = JSON.stringify(audioStudioTools, null, 2);
 const body = `import type { ToolMeta } from "@/types/tool";
+import { designToolIcon } from "@/lib/tool-icon-design";
 
 const catalogJson = [
 ${catalogChunks.join(",\n")}
 ].join("");
 
-export const tools: ToolMeta[] = JSON.parse(catalogJson) as ToolMeta[];
+export const originalTools: ToolMeta[] = JSON.parse(catalogJson) as ToolMeta[];
+
+const audioStudioTools: ToolMeta[] = ${audioStudioCatalogSource};
+
+// Studios are additive: preserve every legacy slug and route as a compatibility entry.
+function withToolIconDesign(tool: ToolMeta): ToolMeta {
+  return { ...tool, ...designToolIcon(tool) };
+}
+
+export const tools: ToolMeta[] = originalTools.map((tool) => {
+  if (tool.id === "audio-sample-rate-converter") return withToolIconDesign({ ...tool, clientSide: true, requiresBackend: false, engine: { type: "audio" as const, op: "resample-local" } });
+  if (tool.id === "audio-channel-converter") return withToolIconDesign({ ...tool, clientSide: true, requiresBackend: false, engine: { type: "audio" as const, op: "channels-local" } });
+  if (tool.id === "audio-volume-control") return withToolIconDesign({ ...tool, clientSide: true, requiresBackend: false, engine: { type: "audio" as const, op: "volume-local" } });
+  return withToolIconDesign(tool);
+}).concat(audioStudioTools.filter((studioTool) => !originalTools.some((tool) => tool.id === studioTool.id)).map(withToolIconDesign));
 `;
 
 writeFileSync(new URL("../src/data/catalog.ts", import.meta.url), body);

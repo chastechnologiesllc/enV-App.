@@ -16,6 +16,11 @@ const PRIVATE_NAVIGATION_PATHS = [
 const CORE_CACHE_LIMIT = 800;
 const CACHE_STORED_AT_HEADER = "x-env-cache-stored-at";
 const ASSET_REVALIDATE_AFTER_MS = 6 * 60 * 60 * 1000;
+const WHISPER_RUNTIME_PATH = "/__env-local-runtime/whisper-runtime.js";
+const WHISPER_RUNTIME_CACHE = "env-whisper-runtime-whisper-runtime-v1.7.5-33581f725c511110";
+const WHISPER_RUNTIME_SOURCE_URL = "https://cdn.jsdelivr.net/gh/exploreofficialzz-star/enV@whisper-runtime-v1.7.5-33581f725c511110/whisper-runtime.js";
+const WHISPER_RUNTIME_BYTES = 1415839;
+const WHISPER_RUNTIME_SHA256 = "33581f725c511110fe0e161af5eab9e8b2bbd20f89b2b2cd7a5dc8375ecf2fff";
 const TOOL_CACHE_PREFIX = "env-tool-package-";
 const PACKAGE_DB = "env-tool-package-registry";
 const PACKAGE_DB_VERSION = 1;
@@ -178,8 +183,52 @@ async function recordToolAsset(session, request) {
   }
 }
 
+async function fetchWhisperRuntime(request) {
+  if (!/^[a-f0-9]{64}$/.test(WHISPER_RUNTIME_SHA256) || !Number.isSafeInteger(WHISPER_RUNTIME_BYTES) || WHISPER_RUNTIME_BYTES <= 0) {
+    throw new Error("The pinned Whisper runtime has not been generated yet.");
+  }
+  const upstream = await fetch(WHISPER_RUNTIME_SOURCE_URL, {
+    method: "GET",
+    mode: "cors",
+    credentials: "omit",
+    cache: "no-store",
+    redirect: "follow",
+  });
+  if (!upstream.ok || upstream.type === "opaque" || upstream.type === "opaqueredirect") {
+    throw new Error("The external Whisper runtime could not be downloaded.");
+  }
+  const bytes = await upstream.arrayBuffer();
+  if (bytes.byteLength !== WHISPER_RUNTIME_BYTES) {
+    throw new Error("The external Whisper runtime has an unexpected size.");
+  }
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const actual = [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, "0")).join("");
+  if (actual !== WHISPER_RUNTIME_SHA256) {
+    throw new Error("The external Whisper runtime failed its SHA-256 integrity check.");
+  }
+  const headers = new Headers({
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "public, max-age=31536000, immutable",
+    "X-EnV-Whisper-Runtime-SHA256": WHISPER_RUNTIME_SHA256,
+    "X-EnV-Whisper-Runtime-Bytes": String(WHISPER_RUNTIME_BYTES),
+  });
+  return new Response(bytes, { status: 200, headers });
+}
+
+async function handleWhisperRuntimeRequest(request) {
+  const cache = await caches.open(WHISPER_RUNTIME_CACHE);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  const response = await fetchWhisperRuntime(request);
+  await cache.put(request, stampedCacheResponse(response));
+  return response;
+}
+
 async function fetchAndStoreAsset(request, session, toolCache, coreCache) {
-  const response = await fetch(request);
+  const requestUrl = new URL(request.url);
+  const response = requestUrl.pathname === WHISPER_RUNTIME_PATH
+    ? await fetchWhisperRuntime(request)
+    : await fetch(request);
   if (!isUsableAssetResponse(response, request)) return response;
 
   try {
@@ -589,6 +638,10 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     const response = handleNavigation(event);
     event.respondWith(response);
+    return;
+  }
+  if (url.pathname === WHISPER_RUNTIME_PATH) {
+    event.respondWith(handleWhisperRuntimeRequest(request));
     return;
   }
   if (isCacheableAsset(request, url)) {

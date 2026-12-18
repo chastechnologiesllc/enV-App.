@@ -81,8 +81,22 @@ const readIds = (platform) => {
 };
 const android = readIds('android');
 const ios = readIds('ios');
+const nativeOnlyRouteAliases = new Set([
+  'audio-joiner-local', 'audio-metronome', 'audio-recorder', 'audio-tone-generator',
+]);
+for (const id of nativeOnlyRouteAliases) {
+  if (!nativeAnalyzerEngine.includes(id) && id !== 'audio-recorder') {
+    throw new Error(`Android native audio engine is missing internal route ${id}.`);
+  }
+  if (!iosAnalyzerRoutes.includes(id)) {
+    throw new Error(`iOS native audio dispatcher is missing internal route ${id}.`);
+  }
+}
 const validate = (label, ids) => {
-  const invalid = [...ids].filter((id) => !byId.has(id) || !['active', 'beta'].includes(byId.get(id).status));
+  const invalid = [...ids].filter((id) => {
+    const tool = byId.get(id);
+    return tool ? !['active', 'beta'].includes(tool.status) : !nativeOnlyRouteAliases.has(id);
+  });
   if (invalid.length) throw new Error(`${label} contains unknown/planned IDs: ${invalid.join(', ')}`);
 };
 validate('Android', android); validate('iOS', ios);
@@ -105,7 +119,7 @@ const parityI = [...ios].filter((id) => !android.has(id));
 if (parityA.length || parityI.length) throw new Error(`Android/iOS native coverage diverged. Android-only=${parityA.join(', ')} iOS-only=${parityI.join(', ')}`);
 const backendCategories = new Set(["personal","marketing","accessibility","career","ecommerce","relationships","interactive","gaming","social","streaming","webdesign","education","network","security","creator","creators"]);
 const backendTypes = new Set(["developer","image","audio","video","mockup","post","pdf","document-backend"]);
-const explicitBackendIds = new Set(["music-downloader","youtube-audio-extractor","facebook-video-downloader","instagram-video-downloader","video-mute","video-audio-replacer","tiktok-video-downloader","url-media-inspector","video-audio-volume","video-bitrate","video-crop","video-fps","video-merger","video-resize","video-resolution-presets","video-rotate","video-to-avi","video-to-gif","video-to-mov","video-to-mp3","video-to-mp4","video-to-webm","video-url-downloader","x-video-downloader","youtube-video-downloader","whois-lookup","dns-lookup","website-screenshot","audio-to-text","audio-to-subtitles","video-to-text","video-to-subtitles"]);
+const explicitBackendIds = new Set(["music-downloader","youtube-audio-extractor","facebook-video-downloader","instagram-video-downloader","video-mute","video-audio-replacer","tiktok-video-downloader","url-media-inspector","video-audio-volume","video-bitrate","video-crop","video-fps","video-merger","video-resize","video-resolution-presets","video-rotate","video-to-avi","video-to-gif","video-to-mov","video-to-mp3","video-to-mp4","video-to-webm","video-url-downloader","x-video-downloader","youtube-video-downloader","whois-lookup","dns-lookup","website-screenshot","audio-to-text","audio-to-subtitles","video-to-subtitles"]);
 const backendExecutable = active.filter((tool) => backendCategories.has(tool.category) || backendTypes.has(tool.engine.type) || explicitBackendIds.has(tool.id)).map(t=>t.id);
 for (const id of backendExecutable) { android.add(id); ios.add(id); }
 const remaining = active.filter((tool) => !android.has(tool.id));

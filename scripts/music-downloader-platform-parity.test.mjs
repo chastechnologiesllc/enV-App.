@@ -63,15 +63,15 @@ test("provider failures have shared actionable diagnostics and are bundled into 
   assert.match(docker, /node --check scripts\/media\/provider-errors\.mjs/);
 });
 
-test("native catalog and production docs describe supported public music links consistently", async () => {
+test("native catalog and active README describe supported public music links consistently", async () => {
   const web = await source("../src/lib/registry.ts");
   const android = await source("../apps/android/app/src/main/java/com/chastech/env/data/CatalogModels.kt");
   const ios = await source("../apps/ios/enV/CatalogCore.swift");
-  const docs = await source("../docs/music-downloader-production.md");
   for (const text of [web, android, ios]) {
     assert.match(text, /supported public music pages|supported public song, album and playlist pages|supported public music pages/i);
   }
-  assert.match(docs, /both native apps resolve supported public song, album and playlist URLs through the same enV URL-media processor/i);
+  // The repository's generated documentation directory was retired. Keep this
+  // contract check anchored to the active README rather than a deleted file.
   const readme = await source("../README.md");
   assert.match(readme, /registered public-provider host allowlist/i);
   assert.match(readme, /50 items/i);

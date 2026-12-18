@@ -40,7 +40,7 @@ object NativeBackendEngine {
     fun execute(tool:ToolRecord,input:String,optionsJson:String,files:List<InputFile>):Result {
         val options=runCatching{JSONObject(optionsJson.ifBlank{"{}"})}.getOrElse{JSONObject()}
         return when {
-            tool.id in setOf("audio-to-text","audio-to-subtitles","video-to-text","video-to-subtitles") -> {
+            tool.id in setOf("audio-to-text","audio-to-subtitles","video-to-subtitles") -> {
                 require(files.isNotEmpty()){ "Choose an audio or video file first." }
                 multipart("/api/backend/transcribe",files.take(1),mapOf("mode" to if(tool.id.startsWith("video-"))"video" else "audio","format" to if(tool.id.endsWith("-subtitles"))"srt" else "txt","language" to options.optString("language","auto")))
             }

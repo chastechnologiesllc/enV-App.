@@ -374,6 +374,52 @@ const allTools: ToolMeta[] = canonicalRuntimeTools.map((tool) => {
   return { ...tool, related };
 });
 const byId = new Map(allTools.map((t) => [t.id, t]));
+// Audio Studio deep links are stable route aliases into the existing shared audio
+// workspaces. Keep them routable without duplicating catalogue/search/billing identities.
+const makeAudioRouteAlias = (id: string, name: string, description: string, op = id): ToolMeta => ({
+  id,
+  name,
+  slug: id,
+  description,
+  category: "audio",
+  keywords: [name.toLowerCase(), "audio", "music", "studio", "local"],
+  tags: ["audio", "studio", "route-alias"],
+  icon: "AudioLines",
+  popularity: 1,
+  featured: false,
+  clientSide: true,
+  requiresBackend: false,
+  requiresAuth: false,
+  status: "active",
+  related: [],
+  engine: { type: "audio", op },
+});
+const audioStudioRouteAliases: ToolMeta[] = [
+  makeAudioRouteAlias("music-studio", "Music Studio", "Open the local music production workspace.", "music-studio"),
+  makeAudioRouteAlias("music-separator", "Music Separator", "Open the local stem separation workspace.", "music-separator"),
+  makeAudioRouteAlias("music-duet", "Music Duet", "Open the local duet recording workspace.", "music-duet"),
+  makeAudioRouteAlias("music-karaoke", "Music Karaoke", "Open the local karaoke and instrumental workspace.", "music-karaoke"),
+  makeAudioRouteAlias("music-stem-mixer", "Music Stem Mixer", "Open the local multistem mixing workspace.", "music-stem-mixer"),
+  makeAudioRouteAlias("music-practice", "Music Practice", "Open the local practice workspace.", "music-practice"),
+  makeAudioRouteAlias("audio-convert-studio", "Audio Convert Studio", "Open the shared audio conversion workspace.", "studio-convert"),
+  makeAudioRouteAlias("audio-edit-studio", "Audio Edit Studio", "Open the shared audio editing workspace.", "studio-edit"),
+  makeAudioRouteAlias("audio-calc-studio", "Audio Calculator Studio", "Open the shared audio calculation workspace.", "studio-calc"),
+  makeAudioRouteAlias("audio-transcribe-studio", "Audio Transcribe Studio", "Open the audio transcription workspace.", "studio-transcribe"),
+  makeAudioRouteAlias("audio-import-studio", "Audio Import Studio", "Open the audio import and recording workspace.", "studio-import"),
+  makeAudioRouteAlias("audio-platform-guide-studio", "Audio Platform Guide Studio", "Open the audio delivery guidance workspace.", "studio-platform"),
+  makeAudioRouteAlias("audio-lufs-meter", "Audio Loudness Estimate", "Estimate audio loudness locally from decoded samples."),
+  makeAudioRouteAlias("audio-spectrogram", "Audio Spectrogram", "Generate a local spectrogram image from an audio file."),
+  makeAudioRouteAlias("audio-trim-silence", "Audio Silence Trimmer", "Trim leading and trailing silence locally."),
+  makeAudioRouteAlias("audio-pitch-shift", "Audio Pitch Shifter", "Shift audio pitch locally; playback duration changes too."),
+  makeAudioRouteAlias("audio-tempo-change", "Audio Tempo Changer", "Change playback speed locally; pitch changes too."),
+  makeAudioRouteAlias("audio-compressor", "Audio Compressor", "Apply the local fixed gentle compression preset."),
+  makeAudioRouteAlias("audio-eq-simple", "Simple Audio Equalizer", "Apply local three-band equalization."),
+  makeAudioRouteAlias("audio-recorder", "Audio Recorder", "Record microphone audio locally and export WAV."),
+  makeAudioRouteAlias("audio-tone-generator", "Audio Tone Generator", "Generate a local test tone or noise."),
+  makeAudioRouteAlias("audio-metronome", "Audio Metronome", "Generate a local metronome click track."),
+  makeAudioRouteAlias("audio-joiner-local", "Local Audio Joiner", "Join audio files locally and export WAV."),
+].filter((tool) => !byId.has(tool.id));
+const audioStudioRouteAliasById = new Map(audioStudioRouteAliases.map((tool) => [tool.id, tool] as const));
 // Keep every former category/slug URL as an alias to the one canonical Studio
 // record. Aliases are routes, not additional tool identities or search records.
 const legacyAccessibilityRoutes = catalogRuntimeTools.filter((tool) => accessibilityStudioById.has(tool.id));
@@ -384,6 +430,7 @@ const byPath = new Map<string, ToolMeta>([
   ...allTools.map((t) => [`${t.category}/${t.slug}`, t] as const),
   ...legacyAccessibilityRoutes.map((tool) => [`${tool.category}/${tool.slug}`, accessibilityStudioById.get(tool.id)!] as const),
   ...virtualStudios.map((t) => [`${t.category}/${t.slug}`, t] as const),
+  ...audioStudioRouteAliases.map((tool) => [`audio/${tool.slug}`, tool] as const),
 ]);
 const byVirtualId = new Map(virtualStudios.map((tool) => [tool.id, tool] as const));
 // The old audio-analyze-studio URL remains usable, but its shared sandbox is
@@ -408,6 +455,8 @@ export function getToolById(id: string): ToolMeta | undefined {
   if (id === "audio-analyze-studio") return songMetadataAnalyzerTool;
   const virtual = byVirtualId.get(id);
   if (virtual) return virtual;
+  const audioAlias = audioStudioRouteAliasById.get(id);
+  if (audioAlias) return audioAlias;
   const tool = byId.get(id);
   return tool?.category === "accessibility" ? studioToolForLegacy(tool, allTools) : tool;
 }

@@ -13,6 +13,7 @@ export default tseslint.config(
       ".output/**",
       ".vercel/**",
       ".nitro/**",
+      ".artifacts/whisper/**",
       "node_modules/**",
       // Pinned third-party worker/WASM distributions are verified by the OCR
       // asset manifest and real browser checks, rather than rewriting vendor code.
