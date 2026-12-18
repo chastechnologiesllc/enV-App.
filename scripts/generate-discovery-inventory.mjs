@@ -288,18 +288,15 @@ export function renderReconciliationReport(inv, validation) {
 }
 
 function stableStringify(value) {
-  // Compact per-ID snapshots keep the checked-in inventory manageable while
-  // retaining stable identity, lifecycle, key surfaces, native class, guide
-  // destination and explanatory reason codes. Full records remain in memory
-  // for validation and report generation.
+  // Compact per-ID snapshots keep the checked-in inventory manageable. Stable
+  // IDs, category, runtime/search/SEO surfaces, native execution, guide route
+  // and canonical identity remain; names and lifecycle metadata are sourced
+  // from the canonical runtime catalogue when a consumer needs their display.
   if (!Array.isArray(value?.records)) return JSON.stringify(value, null, 1) + "\n";
   const { records, ...rest } = value;
   const snapshotRecords = records.map((record) => ({
     id: record.id,
-    name: record.name,
     category: record.category,
-    status: record.status,
-    kind: record.kind,
     s: {
       r: record.surfaces.runtime,
       q: record.surfaces.searchable,
@@ -311,7 +308,6 @@ function stableStringify(value) {
     n: record.nativeExecution,
     g: record.routes?.guideRoute ?? null,
     sc: record.seoCanonicalId,
-    reasons: record.reasons,
   }));
   const header = JSON.stringify({ ...rest, records: "__RECORDS__" }, null, 1);
   return header.replace('"__RECORDS__"', "[\n" + snapshotRecords.map((record) => " " + JSON.stringify(record)).join(",\n") + "\n ]") + "\n";
