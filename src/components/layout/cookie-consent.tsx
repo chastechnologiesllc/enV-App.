@@ -7,7 +7,7 @@ import {
   setAdsterraConsent,
 } from "@/lib/ads/adsterra";
 
-const NOTICE_KEY = "env.cookie-preferences.seen.v2";
+const NOTICE_KEY = "env.cookie-preferences.seen.v3";
 const OPEN_EVENT = "env:open-cookie-preferences";
 
 function markNoticeSeen(): boolean {
@@ -23,9 +23,6 @@ export function CookieConsent() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const analyticsEnabled = import.meta.env.VITE_ANALYTICS_ENABLED === "true";
   const advertisingEnabled = isAdsterraEnabled();
-  // Consent is managed from the normal Privacy page only. Do not show a
-  // site-wide advertising prompt on Home or interrupt qualified tool use.
-  const showPreferencesOnThisPage = pathname === "/privacy";
   const [visible, setVisible] = useState(false);
   const [analyticsAllowed, setAnalyticsAllowed] = useState(false);
   const [advertisingAllowed, setAdvertisingAllowed] = useState(false);
@@ -36,24 +33,23 @@ export function CookieConsent() {
     setAnalyticsAllowed(getAnalyticsConsent() === "granted");
     setAdvertisingAllowed(getAdsterraConsent() === "granted");
 
-    if (!showPreferencesOnThisPage) {
-      setVisible(false);
-      return;
-    }
-
+    // The controller is mounted in the root document, so apply the prompt
+    // on whichever enV route a first-time visitor opens directly.
     try {
       setVisible(window.localStorage.getItem(NOTICE_KEY) !== "1");
     } catch {
       setVisible(true);
     }
 
+    // The same preferences can always be reopened from the Privacy page.
     const reopen = () => {
+      if (pathname !== "/privacy") return;
       setError("");
       setVisible(true);
     };
     window.addEventListener(OPEN_EVENT, reopen);
     return () => window.removeEventListener(OPEN_EVENT, reopen);
-  }, [showPreferencesOnThisPage]);
+  }, [pathname]);
 
   async function savePreferences(
     nextAnalyticsAllowed: boolean,
@@ -108,12 +104,14 @@ export function CookieConsent() {
   if (!visible) return null;
 
   return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-3 z-[100] flex justify-center px-3 sm:bottom-5 sm:left-auto sm:right-5 sm:w-[min(94vw,34rem)] sm:px-0">
     <section
-      role="region"
+      role="dialog"
+      aria-modal="false"
       aria-label="Cookie preferences"
       aria-labelledby="env-cookie-title"
       aria-describedby="env-cookie-description"
-      className="mx-auto my-3 w-[calc(100%-1.5rem)] max-w-2xl rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-[var(--shadow-border)] sm:my-4 sm:p-5"
+      className="pointer-events-auto max-h-[min(82dvh,42rem)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-2xl sm:p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1">
@@ -121,7 +119,7 @@ export function CookieConsent() {
             Cookie preferences
           </h2>
           <p id="env-cookie-description" className="mt-1 text-xs leading-5 text-muted">
-            Essential storage is always active. Analytics and advertising are optional. On selected access-gated tools, guests who cannot use the ad-supported path may need to sign in. Signed-in users can use only that tool's separately reviewed enV token price; no tokens are charged while a price remains unapproved.
+            Essential storage is always active. Analytics and advertising are optional. Your choices are saved in this browser and can be changed later from the Privacy page.
           </p>
         </div>
         <a
@@ -217,5 +215,6 @@ export function CookieConsent() {
         </button>
       </div>
     </section>
+    </div>
   );
 }
