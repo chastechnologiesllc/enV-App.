@@ -68,7 +68,6 @@ const LAZY_ENGINE_COMPONENTS = new Set(
 );
 
 const DIRECT_TOOL_RENDERERS: Record<string, string> = {
-  "smartphone-prototype-lab": "SmartphonePrototypeLabEngine",
   "scene-studio": "SceneStudioEngine",
   "camera-studio": "CameraStudioEngine",
   "a-book": "ABookEngine",
