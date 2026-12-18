@@ -17,7 +17,18 @@ import { toolTaskGuidanceSource } from "../src/lib/tool-documentation.ts";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const outPath = path.join(root, "audit/discovery/tool-knowledge-index.json");
 const inventory = JSON.parse(fs.readFileSync(path.join(root, "audit/discovery/discovery-inventory.json"), "utf8"));
-const byInv = new Map(inventory.records.map((r) => [r.id, r]));
+const byInv = new Map(inventory.records.map((r) => [r.id, {
+  nativeExecution: r.nativeExecution ?? r.n ?? null,
+  surfaces: {
+    searchable: r.surfaces?.searchable ?? r.s?.q ?? false,
+    categoryRoutes: r.surfaces?.categoryRoutes ?? r.s?.c ?? [],
+    seoEligible: r.surfaces?.seoEligible ?? r.s?.e ?? false,
+    seoPublicToolPage: r.surfaces?.seoPublicToolPage ?? r.s?.p ?? false,
+    seoGuide: r.surfaces?.seoGuide ?? r.s?.g ?? false,
+  },
+  routes: { guideRoute: r.routes?.guideRoute ?? r.g ?? null },
+  seoCanonicalId: r.seoCanonicalId ?? r.sc ?? null,
+}]));
 
 const NATIVE_LABEL = {
   "offline-native": "native-device",
