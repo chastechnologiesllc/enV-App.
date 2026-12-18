@@ -972,9 +972,11 @@ export function ToolShell({
               aria-live="polite"
             >
               <div className="flex items-start gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-2 text-fg" aria-hidden="true">
-                  {accessPrompt.loading ? <span className="size-5 animate-spin rounded-full border-2 border-current border-r-transparent" /> : <span className="text-lg font-bold">enV</span>}
-                </span>
+                {accessPrompt.loading ? (
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-2 text-fg" aria-hidden="true">
+                    <span className="size-5 animate-spin rounded-full border-2 border-current border-r-transparent" />
+                  </span>
+                ) : null}
                 <div className="min-w-0 flex-1">
                   <h2 className="text-base font-semibold tracking-tight">{accessPrompt.title}</h2>
                   <p className="mt-1 text-sm leading-6 text-muted">{accessPrompt.message}</p>
