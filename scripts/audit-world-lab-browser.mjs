@@ -34,6 +34,20 @@ try {
       .waitFor({ state: "visible" });
     assert.equal(await page.locator(".wl-studio").count(), 0,
       `${tool.name} must not mount its restricted workspace`);
+
+    const dialog = page.getByRole("dialog");
+    for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 }]) {
+      await page.setViewportSize(viewport);
+      const bounds = await dialog.boundingBox();
+      const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      assert.ok(bounds && bounds.x >= 0 && bounds.y >= 0 &&
+        bounds.x + bounds.width <= viewport.width + 1 &&
+        bounds.y + bounds.height <= viewport.height + 1,
+      `${tool.name} production notice must fit the ${viewport.width}px viewport`);
+      assert.ok(documentWidth <= viewport.width + 3,
+        `${tool.name} production notice must not cause horizontal overflow`);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
   }
 
   const listing = await page.goto(origin + "/tools", {
