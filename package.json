@@ -12,6 +12,7 @@
     "cross-spawn": "7.1.2"
   },
   "scripts": {
+    "pretest": "npm run audit:business-studios-map",
     "audit:accessibility:live": "node scripts/audit-accessibility-live.mjs",
     "audit:accessibility:rendered": "node scripts/audit-accessibility-rendered.mjs",
     "audit:ai-micro-tools:browser": "node scripts/browser-ai-micro-tool-audit.mjs",
