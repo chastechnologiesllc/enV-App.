@@ -6,7 +6,8 @@ const policy = JSON.parse(fs.readFileSync(new URL("../apps/shared/execution-poli
 const catalog = parseGeneratedCatalog(fs.readFileSync(new URL("../src/data/catalog.ts", import.meta.url), "utf8"));
 const byFamily = new Map();
 for (const tool of catalog) {
-  const family = tool.engine?.type === "document-backend" ? "document-backend"
+  const family = tool.id === "video-to-text" ? "video-transcription"
+    : tool.engine?.type === "document-backend" ? "document-backend"
     : tool.engine?.type === "url-media" || tool.engine?.type === "url-media-info" ? "remote-url"
       : tool.category === "qr" ? "qr"
         : tool.category === "barcode" ? "barcode"

@@ -8,6 +8,15 @@ on:
       - "scripts/check-billing.mjs"
       - "docs/billing-operations-runbook.md"
       - "package.json"
+      - "scripts/gen-catalog.mjs"
+      - "scripts/catalog-reader.mjs"
+      - "scripts/generate-billing-profiles.mjs"
+      - "scripts/generate-tool-access-approvals.mjs"
+      - "scripts/export-token-access-prices.mjs"
+      - "src/data/catalog.ts"
+      - "src/data/audio-studio-catalog.json"
+      - "src/lib/offline/local-operation-policy.mjs"
+      - "apps/shared/native-engine-inventory.json"
       - ".github/workflows/billing-validation.yml"
   pull_request:
     paths:
@@ -19,6 +28,15 @@ on:
       - "scripts/check-billing.mjs"
       - "docs/billing-operations-runbook.md"
       - "package.json"
+      - "scripts/gen-catalog.mjs"
+      - "scripts/catalog-reader.mjs"
+      - "scripts/generate-billing-profiles.mjs"
+      - "scripts/generate-tool-access-approvals.mjs"
+      - "scripts/export-token-access-prices.mjs"
+      - "src/data/catalog.ts"
+      - "src/data/audio-studio-catalog.json"
+      - "src/lib/offline/local-operation-policy.mjs"
+      - "apps/shared/native-engine-inventory.json"
       - "package-lock.json"
       - ".github/workflows/billing-validation.yml"
 
@@ -46,6 +64,9 @@ jobs:
 
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
+
+      - name: Regenerate canonical catalogue metadata
+        run: node --experimental-strip-types scripts/gen-catalog.mjs
 
       - name: Regenerate the authoritative native inventory
         run: npm run export:native-catalog

@@ -74,6 +74,7 @@ async function activeWorker(captureCurrentPage = false, captureShellAssets = fal
         try {
           const url = new URL(name);
           return url.origin === window.location.origin &&
+            url.pathname !== "/__env-local-runtime/whisper-runtime.js" &&
             !url.pathname.startsWith("/api/") && !url.pathname.startsWith("/_serverFn/") &&
             /\.(?:m?js|css|wasm|woff2?|ttf|otf|svg|png|jpe?g|webp|avif)$/i.test(url.pathname);
         } catch { return false; }
@@ -180,6 +181,7 @@ export async function completeOfflineToolPackage(toolId: string, additionalAsset
       try {
         const url = new URL(name);
         return url.origin === window.location.origin &&
+            url.pathname !== "/__env-local-runtime/whisper-runtime.js" &&
           /\.(?:m?js|css|wasm|woff2?|ttf|otf|svg|png|jpe?g|webp|avif)$/i.test(url.pathname) &&
           !url.pathname.startsWith("/api/") && !url.pathname.startsWith("/_serverFn/");
       } catch { return false; }
