@@ -10,6 +10,7 @@ on:
       - "scripts/export-native-execution-matrix.mjs"
       - "scripts/check-execution-policy.mjs"
       - "scripts/check-local-whisper.mjs"
+      - "scripts/site-meta-plugin.test.mjs"
       - "public/env-sw.js"
       - "src/lib/transcription/whisper-runtime-manifest.ts"
       - "package.json"
