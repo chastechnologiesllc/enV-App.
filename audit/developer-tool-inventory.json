@@ -1,14 +1,5 @@
 [
   {
-    "id": "css-minifier-advanced",
-    "slug": "css-minifier-advanced",
-    "category": "developer",
-    "status": "active",
-    "engineType": "text",
-    "engineId": null,
-    "engineOp": "css-minify"
-  },
-  {
     "id": "developer-api-mock-response-generator",
     "slug": "developer-api-mock-response-generator",
     "category": "developer",
