@@ -369,6 +369,8 @@ export async function exportSceneVideo(options: VideoExportOptions): Promise<Vid
       video: adapters.video,
       audioEncoder: sound ? adapters.audio : undefined,
       onProgress: options.onProgress,
+      // every frame is drawn: free the 3D view and the decoded pictures before the sound is encoded and the file is made
+      onFramesDone: () => painter.dispose(),
       signal,
     });
     for (const note of painter.notes) if (!notes.includes(note)) notes.push(note); // pictures that failed to open while the video was made

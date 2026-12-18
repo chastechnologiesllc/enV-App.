@@ -691,3 +691,36 @@ test("running out of memory is explained with what to change, whichever way the 
     assert.equal(video.closed, 1);
   }
 });
+
+test("onFramesDone runs once, after the last frame and before any sound is encoded; never when the export is cancelled", async () => {
+  const events: string[] = [];
+  let audioCb: ((c: ChunkInfo, m: { audioSpecificConfig?: Uint8Array }) => void) | null = null;
+  const audioEncoder: AudioEncoderAdapter = {
+    onChunk(c) {
+      audioCb = c;
+    },
+    async configure(c) {
+      return { codec: "aac", sampleRate: c.sampleRate, channels: c.channels, frameSamples: 1024 };
+    },
+    async encode(_samples, ts) {
+      events.push("sound");
+      audioCb?.({ data: Uint8Array.of(1, 2, 3), timestampUs: ts, durationUs: 23220, isKey: true }, { audioSpecificConfig: Uint8Array.of(0x12, 0x08) });
+    },
+    async flush() {},
+    close() {},
+  };
+  for (const make of [exportMp4, exportMp4Blob]) {
+    events.length = 0;
+    const src = source(5, { async renderFrame(frame) { events.push("frame " + frame); return { frame }; } });
+    await make({ source: src, audio: { sampleRate: 8000, samples: new Float32Array(8000).fill(0.5) }, quality: "low", video: fakeVideo(), audioEncoder, onFramesDone: () => events.push("done") });
+    assert.deepEqual(events.slice(0, 6), ["frame 0", "frame 1", "frame 2", "frame 3", "frame 4", "done"]);
+    assert.equal(events.filter((e) => e === "done").length, 1);
+    assert.ok(events.slice(6).every((e) => e === "sound") && events.length > 6, "all the sound comes after done");
+  }
+
+  const controller = new AbortController();
+  let done = 0;
+  const cancelling = source(5, { async renderFrame(frame) { if (frame === 2) controller.abort(); return { frame }; } });
+  await assert.rejects(exportMp4Blob({ source: cancelling, audio: null, quality: "low", video: fakeVideo(), signal: controller.signal, onFramesDone: () => done++ }), (e: Error) => e.name === "AbortError");
+  assert.equal(done, 0);
+});

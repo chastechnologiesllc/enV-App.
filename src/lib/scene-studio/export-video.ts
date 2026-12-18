@@ -57,6 +57,11 @@ export interface ExportRequest {
   signal?: AbortSignal;
   /** Seconds between key frames. Default 2. */
   keyFrameEverySeconds?: number;
+  /**
+   * Called once, after the last frame has been rendered and handed to the encoder. The picture-making memory (the 3D view,
+   * decoded photos) is no longer needed then, so a caller can free it before the sound is encoded and the file is put together.
+   */
+  onFramesDone?(): void;
 }
 
 const BITS_PER_PIXEL: Record<ExportQuality, number> = { low: 0.06, medium: 0.1, high: 0.16 };
@@ -201,6 +206,7 @@ async function runExport(req: ExportRequest, asBlob: boolean): Promise<Uint8Arra
       await video.encode(image, frame, frame % keyEvery === 0);
       req.onProgress?.(frame + 1, frameCount);
     }
+    req.onFramesDone?.();
 
     if (audioEncoder && withAudio && audioSettings) {
       // Cover exactly the video's length: resample if the selected codec needs another supported
