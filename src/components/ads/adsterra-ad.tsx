@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { isApplicationOnline } from "@/lib/ads/policy";
+import { waitForVisibleAdsterraFrame } from "@/lib/ads/placement-access";
 import {
   ADSTERRA_BANNER_UNITS,
   ADSTERRA_NATIVE_BANNER,
@@ -111,11 +112,21 @@ function appendBannerScript(
     }, 15_000);
     script.addEventListener("load", () => {
       window.clearTimeout(loadTimeout);
-      script.dataset.envAdsterraLoaded = "true";
-      window.dispatchEvent(new CustomEvent("env:adsterra-placement-loaded", {
-        detail: { placementId: unit.placementId },
-      }));
-      resolve();
+      void waitForVisibleAdsterraFrame(slot, 5_000).then((visible) => {
+        if (!slot.isConnected) {
+          resolve();
+          return;
+        }
+        if (!visible) {
+          reject(new Error("Adsterra loaded a script but did not render a visible placement frame."));
+          return;
+        }
+        script.dataset.envAdsterraLoaded = "true";
+        window.dispatchEvent(new CustomEvent("env:adsterra-placement-loaded", {
+          detail: { placementId: unit.placementId },
+        }));
+        resolve();
+      });
     }, { once: true });
     script.addEventListener("error", () => {
       window.clearTimeout(loadTimeout);
@@ -272,12 +283,19 @@ export function AdsterraNativeBanner() {
     script.addEventListener("load", () => {
       window.clearTimeout(loadTimeout);
       if (failureHandled) return;
-      failureHandled = true;
-      script.dataset.envAdsterraLoaded = "true";
-      window.dispatchEvent(new CustomEvent("env:adsterra-placement-loaded", {
-        detail: { placementId: ADSTERRA_NATIVE_BANNER.placementId },
-      }));
-      if (active) setFailed(false);
+      void waitForVisibleAdsterraFrame(container, 5_000).then((visible) => {
+        if (!active || failureHandled) return;
+        if (!visible) {
+          fail();
+          return;
+        }
+        failureHandled = true;
+        script.dataset.envAdsterraLoaded = "true";
+        window.dispatchEvent(new CustomEvent("env:adsterra-placement-loaded", {
+          detail: { placementId: ADSTERRA_NATIVE_BANNER.placementId },
+        }));
+        setFailed(false);
+      });
     }, { once: true });
     script.addEventListener("error", () => {
       window.clearTimeout(loadTimeout);

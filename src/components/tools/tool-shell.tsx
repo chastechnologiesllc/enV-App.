@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { disclaimerText } from "@/lib/content";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { ToolAccessGate, type ToolAccessFailureReason } from "@/components/tools/tool-access-gate";
-import { ADSTERRA_ACCESS_LOAD_TIMEOUT_MS, waitForAdsterraPlacement } from "@/lib/ads/placement-access";
-import { ADSTERRA_TOKEN_FALLBACK_CHANGED_EVENT, getAdsterraTokenFallback, shouldUseAdsterraForAccess } from "@/lib/ads/access-mode";
+import { ADSTERRA_ACCESS_LOAD_TIMEOUT_MS, hasVisibleAdsterraPlacement, waitForAdsterraPlacement } from "@/lib/ads/placement-access";
+import { ADSTERRA_TOKEN_FALLBACK_CHANGED_EVENT, getAdsterraTokenFallback, setAdsterraTokenFallback, shouldUseAdsterraForAccess } from "@/lib/ads/access-mode";
 import { recordAnalyticsEvent, recordToolExecutionResult } from "@/lib/analytics/client";
 import { toolDocumentationPath } from "@/lib/tool-documentation";
 import { getRelatedTools, toolPath } from "@/lib/registry";
@@ -55,16 +55,17 @@ export function ToolShell({
   const [adsterraConsent, setAdsterraConsentState] = useState(getAdsterraConsent);
   const [adsterraPlacementLoaded, setAdsterraPlacementLoaded] = useState(false);
   const [adsterraLoadFailed, setAdsterraLoadFailed] = useState(false);
+  const [adPlacementRetryNonce, setAdPlacementRetryNonce] = useState(0);
   const [adsterraFallbackEnabled, setAdsterraFallbackEnabled] = useState(getAdsterraTokenFallback);
   const [forceAdsterraFallback, setForceAdsterraFallback] = useState(false);
   const { user: accessUser, isPending: accessAuthPending } = useCurrentUserState();
   const accessToolIds = String(import.meta.env.VITE_AD_ACCESS_TOOL_IDS ?? "");
   const tokenAccessAvailable = hasApprovedToolAccessPrice(tool.id);
-  const accessGateEnabled = import.meta.env.VITE_AD_ACCESS_GATE_ENABLED === "true";
-  const adAccessGateEnabled = accessGateEnabled && toolAdEligible;
-  // Ad-excluded active tools are token-only. They must not bypass the access gate
-  // merely because they are not eligible for the Web advertising provider.
-  const tokenOnlyGateEnabled = accessGateEnabled && tool.status === "active" && !toolAdEligible;
+  // Every active tool requires a verified access route. Ads-eligible tools use
+  // consented Adsterra access; all excluded tools are token-only. No public
+  // environment flag may disable this gate or create an anonymous free path.
+  const adAccessGateEnabled = tool.status === "active" && toolAdEligible;
+  const tokenOnlyGateEnabled = tool.status === "active" && !toolAdEligible;
   const toolAccessGateRequired = adAccessGateEnabled || tokenOnlyGateEnabled;
   const [toolAccessUnlocked, setToolAccessUnlocked] = useState(false);
   const [toolAccessMode, setToolAccessMode] = useState<"ads" | "tokens" | null>(null);
@@ -106,7 +107,13 @@ export function ToolShell({
   const lastWalletAccessRefreshAtRef = useRef(0);
 
   const openSmartlinkForOutputAction = () => {
-    if (!adsterraAdsEnabled || !applicationOnline || toolAccessMode === "tokens" || tokenReservationRef.current) return;
+    if (
+      !adsterraAdsEnabled ||
+      !applicationOnline ||
+      toolAccessMode === "tokens" ||
+      tokenReservationRef.current ||
+      (toolAccessMode === "ads" && (!adsterraPlacementLoaded || !hasVisibleAdsterraPlacement(document)))
+    ) return;
     const now = Date.now();
     if (now - lastOutputSmartlinkOpenedAtRef.current < 750) return;
     lastOutputSmartlinkOpenedAtRef.current = now;
@@ -141,8 +148,33 @@ export function ToolShell({
     shouldUseAdsterraForAccess(Boolean(accessUser), adsterraFallbackEnabled, tokenAccessAvailable, forceAdsterraFallback);
   const toolAccessCurrentlyUnlocked = !toolAccessGateRequired ||
     (applicationOnline
-      ? toolAccessUnlocked && (toolAccessMode !== "ads" || adsterraAdsEnabled)
+      ? toolAccessUnlocked && (
+          toolAccessMode !== "ads" ||
+          (adsterraAdsEnabled && adsterraPlacementLoaded)
+        )
       : offlineAllowanceAccessAvailable);
+
+  // Revoke an ad-backed unlock if an extension later hides/removes the frame.
+  // The same check also runs before each execution entry point below.
+  useEffect(() => {
+    if (toolAccessMode !== "ads" || !toolAccessUnlocked) return;
+    const verifyVisibleAd = () => {
+      if (document.visibilityState !== "visible") return;
+      if (adsterraPlacementLoaded && hasVisibleAdsterraPlacement(document)) return;
+      setAdsterraLoadFailed(true);
+      setAdsterraPlacementLoaded(false);
+      setToolAccessUnlocked(false);
+      setToolAccessMode(null);
+    };
+    const interval = window.setInterval(verifyVisibleAd, 2_500);
+    window.addEventListener("focus", verifyVisibleAd);
+    document.addEventListener("visibilitychange", verifyVisibleAd);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", verifyVisibleAd);
+      document.removeEventListener("visibilitychange", verifyVisibleAd);
+    };
+  }, [toolAccessMode, toolAccessUnlocked, adsterraPlacementLoaded]);
 
   useEffect(() => {
     const syncFallback = () => {
@@ -209,7 +241,7 @@ export function ToolShell({
     void waitForAdsterraPlacement(
       window,
       ADSTERRA_ACCESS_LOAD_TIMEOUT_MS + 1_000,
-      () => document.querySelector('script[data-env-adsterra-loaded="true"]') !== null,
+      () => hasVisibleAdsterraPlacement(document),
     ).then((loaded) => {
       if (!active) return;
       if (!loaded) {
@@ -224,7 +256,7 @@ export function ToolShell({
       setAccessNotice(null);
     });
     return () => { active = false; };
-  }, [adAccessGateEnabled, adsterraAdsEnabled]);
+  }, [adAccessGateEnabled, adsterraAdsEnabled, adPlacementRetryNonce]);
 
   const clearAccessNotice = useCallback(() => {
     if (accessNoticeTimerRef.current !== null) window.clearTimeout(accessNoticeTimerRef.current);
@@ -305,10 +337,34 @@ export function ToolShell({
   };
 
   const enableAdsterraFallback = useCallback(() => {
-    if (!toolAdEligible || tokenOnlyGateEnabled) return;
+    if (!toolAdEligible || tokenOnlyGateEnabled || !adsterraQualified) return;
+    if (!setAdsterraTokenFallback(true)) {
+      showAccessNotice("The advertising fallback choice could not be saved in this browser. Check site storage and try again.");
+      return;
+    }
+    setAdsterraFallbackEnabled(true);
     setForceAdsterraFallback(true);
     setAdsterraLoadFailed(false);
-  }, [toolAdEligible, tokenOnlyGateEnabled]);
+    setAdsterraPlacementLoaded(false);
+    setToolAccessUnlocked(false);
+    setToolAccessMode(null);
+    setAdPlacementRetryNonce((value) => value + 1);
+  }, [toolAdEligible, tokenOnlyGateEnabled, adsterraQualified, showAccessNotice]);
+
+  const retryAdsterraPlacement = useCallback(() => {
+    if (!adsterraQualified || adsterraConsent !== "granted" || !applicationOnline) return;
+    setAdsterraLoadFailed(false);
+    setAdsterraPlacementLoaded(false);
+    setToolAccessUnlocked(false);
+    setToolAccessMode(null);
+    setAdPlacementRetryNonce((value) => value + 1);
+  }, [adsterraQualified, adsterraConsent, applicationOnline]);
+
+  const retryTokenAccess = useCallback(() => {
+    setToolAccessFailure(null);
+    setAccessAttemptNonce((value) => value + 1);
+    clearAccessNotice();
+  }, [clearAccessNotice]);
 
   const tokenAccessRequest = useCallback(async () => {
     if (!accessUser) return { ok: false as const, message: "Sign in before using enV tokens.", errorCode: "AUTH_REQUIRED" };
@@ -608,6 +664,101 @@ export function ToolShell({
   }
 
   const cat = CATEGORY_MAP[tool.category];
+  const accessPrompt = (() => {
+    const base = {
+      loading: false,
+      showSignup: false,
+      showLogin: false,
+      showWallet: false,
+      showAllowAds: false,
+      showPrivacy: false,
+      showRetryAds: false,
+      showRetryTokens: false,
+    };
+    if (!applicationOnline) {
+      return { ...base, title: "Connection required", message: "Reconnect to enV to verify this tool's access. Offline use is available only with a valid, selected enV token allowance." };
+    }
+    if (accessAuthPending) {
+      return { ...base, loading: true, title: "Checking your enV account", message: "enV is verifying whether this tool should use your Wallet or the guest advertising route." };
+    }
+    if (!accessUser) {
+      if (!toolAdEligible) {
+        return { ...base, showSignup: true, showLogin: true, title: "Sign in to use this tool", message: "This tool does not support advertising. It requires an approved enV token price and a signed-in account; it is never available as a free no-ad tool." };
+      }
+      if (!adsterraQualified) {
+        return { ...base, showSignup: true, showLogin: true, title: "Guest access is unavailable here", message: "Advertising is not enabled in this deployment. Create an enV account to use approved token access without guest ads." };
+      }
+      if (adsterraConsent !== "granted") {
+        return { ...base, showSignup: true, showLogin: true, showPrivacy: true, title: "Choose how to continue", message: "Guest access to this tool requires optional advertising. You can allow advertising in Privacy preferences, or create an account and use enV tokens without guest ads." };
+      }
+      if (adsterraLoadFailed || !adsterraPlacementLoaded) {
+        return {
+          ...base,
+          loading: !adsterraLoadFailed,
+          showSignup: true,
+          showLogin: true,
+          showRetryAds: adsterraLoadFailed,
+          title: adsterraLoadFailed ? "Advertising was blocked or unavailable" : "Preparing ad-supported access",
+          message: adsterraLoadFailed
+            ? "A visible advertisement could not be verified in this browser. Disable the ad blocker and retry, or create an account to use enV without guest ads."
+            : "A visible advertisement must load before guest access is unlocked. You can create an account to use approved enV token access without guest ads.",
+        };
+      }
+      return { ...base, loading: true, title: "Verifying ad-supported access", message: "enV is checking the visible advertisement before opening this tool." };
+    }
+
+    if (tokenOnlyGateEnabled) {
+      if (!tokenAccessAvailable) {
+        return { ...base, title: "An enV token price is required", message: "This tool does not support ads, and its token price has not been approved yet. It remains locked; there is no free or advertising bypass." };
+      }
+      if (toolAccessFailure === "insufficient_tokens") {
+        return { ...base, showWallet: true, title: "Not enough enV tokens", message: "This tool is token-only. Add enV tokens to your Wallet to continue; advertising cannot unlock this tool." };
+      }
+      if (toolAccessFailure === "verification_failed") {
+        return { ...base, showRetryTokens: true, title: "Could not verify token access", message: "No tokens were charged. Retry the secure Wallet check to continue." };
+      }
+      return { ...base, loading: true, title: "Checking your enV Wallet", message: "An approved token reservation is required before this tool can run." };
+    }
+
+    if (tokenAccessAvailable && toolAccessFailure === "verification_failed") {
+      return { ...base, showRetryTokens: true, showWallet: true, title: "Could not verify token access", message: "No tokens were charged. Retry the Wallet check, or open your Wallet to review your balance." };
+    }
+
+    if (tokenAccessAvailable && toolAccessFailure === "insufficient_tokens") {
+      if (!adsterraQualified) {
+        return { ...base, showWallet: true, title: "Not enough enV tokens", message: "Ads are not available in this deployment. Add enV tokens to continue." };
+      }
+      if (!adsterraFallbackEnabled) {
+        return { ...base, showWallet: true, showAllowAds: true, showPrivacy: adsterraConsent !== "granted", title: "Choose how to continue", message: "Your Wallet cannot cover this run. Buy more enV tokens, or explicitly allow advertising as a fallback for this eligible tool." };
+      }
+      if (adsterraConsent !== "granted") {
+        return { ...base, showWallet: true, showPrivacy: true, title: "Advertising consent is still off", message: "Your Wallet cannot cover this run. Buy more enV tokens, or allow optional advertising in Privacy preferences to use this tool with ads." };
+      }
+      if (adsterraLoadFailed) {
+        return { ...base, showWallet: true, showRetryAds: true, title: "Ads were blocked or unavailable", message: "Your Wallet cannot cover this run and enV could not verify a visible ad. Buy more tokens, disable the ad blocker, or retry ad loading." };
+      }
+      return { ...base, loading: true, showWallet: true, title: "Preparing ad-supported access", message: "Your token balance cannot cover this run. A visible ad must load before this tool can continue." };
+    }
+
+    if (tokenAccessAvailable) {
+      return { ...base, loading: true, title: "Checking your enV Wallet", message: "Approved token prices are checked first. The tool unlocks only after a successful reservation." };
+    }
+
+    if (!adsterraQualified) {
+      return { ...base, title: "No approved access route", message: "This tool has no approved token price and advertising is unavailable in this deployment. It cannot be used until an approved access route is available." };
+    }
+    if (!adsterraFallbackEnabled) {
+      return { ...base, showAllowAds: true, showPrivacy: adsterraConsent !== "granted", title: "Advertising access is required", message: "This tool does not have an approved token price yet. Enable advertising fallback in Settings and allow optional advertising to continue." };
+    }
+    if (adsterraConsent !== "granted") {
+      return { ...base, showPrivacy: true, title: "Advertising consent is required", message: "Your ad fallback is enabled, but advertising consent is not granted in this browser. Choose optional advertising in Privacy preferences to continue." };
+    }
+    if (adsterraLoadFailed) {
+      return { ...base, showRetryAds: true, title: "Ads were blocked or unavailable", message: "This tool has no approved token price yet, so Wallet tokens cannot unlock it. Disable the ad blocker and retry once a visible ad can load." };
+    }
+    return { ...base, loading: true, title: "Preparing ad-supported access", message: "A visible advertisement must load before this tool can be used." };
+  })();
+
   const toolContent = isMusicSandbox ? (
     <>
       {isFullscreen ? <div className="env-tool-fullscreen__toolbar">
@@ -693,7 +844,7 @@ export function ToolShell({
         {tool.category !== "creators" ? <p className="col-start-2 col-span-2 row-start-2 text-sm leading-6 text-muted sm:hidden">{offlineAwareToolDescription(tool)}</p> : null}
       </header>
 
-      {!isFullscreen && adsterraAdsEnabled ? <AdsterraResponsiveBanner key={tool.id} /> : null}
+      {!isFullscreen && adsterraAdsEnabled ? <AdsterraResponsiveBanner key={tool.id + "-responsive-" + adPlacementRetryNonce} /> : null}
 
       {storageError ? <p className="mt-3 text-sm text-danger" role="status">{storageError}</p> : null}
 
@@ -719,7 +870,17 @@ export function ToolShell({
           const label = [action.getAttribute("aria-label"), action.getAttribute("title"), action.textContent].filter(Boolean).join(" ");
           const operationOverride = action.getAttribute("data-env-tool-operation");
           if (operationOverride === "true" || (operationOverride !== "false" && isToolExecutionActionLabel(label))) {
-            if (toolAccessGateRequired && !toolAccessCurrentlyUnlocked) {
+            if (
+              toolAccessGateRequired &&
+              (!toolAccessCurrentlyUnlocked ||
+                (toolAccessMode === "ads" && (!adsterraPlacementLoaded || !hasVisibleAdsterraPlacement(document))))
+            ) {
+              if (toolAccessMode === "ads") {
+                setAdsterraLoadFailed(true);
+                setAdsterraPlacementLoaded(false);
+                setToolAccessUnlocked(false);
+                setToolAccessMode(null);
+              }
               blockToolAction(event);
               return;
             }
@@ -728,7 +889,17 @@ export function ToolShell({
           }
         }}
         onSubmitCapture={(event) => {
-          if (toolAccessGateRequired && !toolAccessCurrentlyUnlocked) {
+          if (
+            toolAccessGateRequired &&
+            (!toolAccessCurrentlyUnlocked ||
+              (toolAccessMode === "ads" && (!adsterraPlacementLoaded || !hasVisibleAdsterraPlacement(document))))
+          ) {
+            if (toolAccessMode === "ads") {
+              setAdsterraLoadFailed(true);
+              setAdsterraPlacementLoaded(false);
+              setToolAccessUnlocked(false);
+              setToolAccessMode(null);
+            }
             blockToolAction(event);
             return;
           }
@@ -738,7 +909,17 @@ export function ToolShell({
         onChangeCapture={(event) => {
           const target = event.target;
           if (target instanceof HTMLInputElement && target.type === "file") {
-            if (toolAccessGateRequired && !toolAccessCurrentlyUnlocked) {
+            if (
+              toolAccessGateRequired &&
+              (!toolAccessCurrentlyUnlocked ||
+                (toolAccessMode === "ads" && (!adsterraPlacementLoaded || !hasVisibleAdsterraPlacement(document))))
+            ) {
+              if (toolAccessMode === "ads") {
+                setAdsterraLoadFailed(true);
+                setAdsterraPlacementLoaded(false);
+                setToolAccessUnlocked(false);
+                setToolAccessMode(null);
+              }
               blockToolAction(event);
               return;
             }
@@ -746,7 +927,17 @@ export function ToolShell({
           }
         }}
         onDropCapture={(event) => {
-          if (toolAccessGateRequired && !toolAccessCurrentlyUnlocked) {
+          if (
+            toolAccessGateRequired &&
+            (!toolAccessCurrentlyUnlocked ||
+              (toolAccessMode === "ads" && (!adsterraPlacementLoaded || !hasVisibleAdsterraPlacement(document))))
+          ) {
+            if (toolAccessMode === "ads") {
+              setAdsterraLoadFailed(true);
+              setAdsterraPlacementLoaded(false);
+              setToolAccessUnlocked(false);
+              setToolAccessMode(null);
+            }
             blockToolAction(event);
             return;
           }
@@ -762,7 +953,7 @@ export function ToolShell({
             online={applicationOnline}
             tokenAccessAvailable={tokenAccessAvailable}
             autoUseTokens={Boolean(accessUser && tokenAccessAvailable && applicationOnline)}
-            allowAdFallback={adsterraFallbackEnabled || !accessUser || !tokenAccessAvailable}
+            allowAdFallback={!accessUser || adsterraFallbackEnabled}
             accessUnlocked={toolAccessCurrentlyUnlocked}
             accessAttemptNonce={accessAttemptNonce}
             onTokenFallbackToAds={enableAdsterraFallback}
@@ -772,9 +963,69 @@ export function ToolShell({
             onUnlocked={grantToolAccess}
           />
         ) : null}
-        <ToolExecutionTelemetryContext.Provider value={executionTelemetry}>
-          {toolContent}
-        </ToolExecutionTelemetryContext.Provider>
+        {toolAccessGateRequired && !toolAccessCurrentlyUnlocked ? (
+          <div className="flex min-h-[260px] w-full items-center justify-center p-3 sm:p-6">
+            <section
+              className="w-full max-w-xl rounded-2xl border border-border bg-surface p-5 text-fg shadow-xl sm:p-7"
+              role="region"
+              aria-label="Tool access required"
+              aria-live="polite"
+            >
+              <div className="flex items-start gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-2 text-fg" aria-hidden="true">
+                  {accessPrompt.loading ? <span className="size-5 animate-spin rounded-full border-2 border-current border-r-transparent" /> : <span className="text-lg font-bold">enV</span>}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-base font-semibold tracking-tight">{accessPrompt.title}</h2>
+                  <p className="mt-1 text-sm leading-6 text-muted">{accessPrompt.message}</p>
+                </div>
+              </div>
+              {accessNotice ? <p className="mt-3 rounded-lg border border-danger/30 bg-surface-2 px-3 py-2 text-xs text-danger" role="alert">{accessNotice}</p> : null}
+              <div className="mt-5 flex flex-wrap items-center gap-2">
+                {accessPrompt.showSignup ? (
+                  <Link to="/signup" className="inline-flex min-h-10 items-center justify-center rounded-lg bg-fg px-4 py-2 text-sm font-semibold text-bg hover:opacity-90">
+                    Sign up to use enV without ads
+                  </Link>
+                ) : null}
+                {accessPrompt.showLogin ? (
+                  <Link to="/login" className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-4 py-2 text-sm font-semibold text-fg hover:bg-surface-2">
+                    Sign in
+                  </Link>
+                ) : null}
+                {accessPrompt.showWallet ? (
+                  <Link to="/wallet" className="inline-flex min-h-10 items-center justify-center rounded-lg bg-fg px-4 py-2 text-sm font-semibold text-bg hover:opacity-90">
+                    Buy enV tokens
+                  </Link>
+                ) : null}
+                {accessPrompt.showAllowAds ? (
+                  <button type="button" onClick={enableAdsterraFallback} className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-4 py-2 text-sm font-semibold text-fg hover:bg-surface-2">
+                    Allow ads instead
+                  </button>
+                ) : null}
+                {accessPrompt.showPrivacy ? (
+                  <Link to="/privacy" className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-4 py-2 text-sm font-semibold text-fg hover:bg-surface-2">
+                    Manage advertising preferences
+                  </Link>
+                ) : null}
+                {accessPrompt.showRetryAds ? (
+                  <button type="button" onClick={retryAdsterraPlacement} className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-4 py-2 text-sm font-semibold text-fg hover:bg-surface-2">
+                    Retry ad loading
+                  </button>
+                ) : null}
+                {accessPrompt.showRetryTokens ? (
+                  <button type="button" onClick={retryTokenAccess} className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-4 py-2 text-sm font-semibold text-fg hover:bg-surface-2">
+                    Retry access check
+                  </button>
+                ) : null}
+              </div>
+              {accessPrompt.loading ? <p className="mt-4 text-xs text-muted">The tool remains locked until enV verifies an allowed access route.</p> : null}
+            </section>
+          </div>
+        ) : (
+          <ToolExecutionTelemetryContext.Provider value={executionTelemetry}>
+            {toolContent}
+          </ToolExecutionTelemetryContext.Provider>
+        )}
         {accessNotice ? (
           <div className="pointer-events-none fixed inset-x-4 top-20 z-[100] mx-auto max-w-lg" role="status" aria-live="polite">
             <p className="rounded-xl border border-border bg-surface px-4 py-3 text-sm leading-5 text-fg shadow-lg">
@@ -787,14 +1038,14 @@ export function ToolShell({
 
       {!isFullscreen && adsterraAdsEnabled ? (
         <>
-          <AdsterraBanner key={`${tool.id}-300x250`} format="300x250" />
-          <AdsterraNativeBanner key={tool.id} />
+          <AdsterraBanner key={`${tool.id}-300x250-${adPlacementRetryNonce}`} format="300x250" />
+          <AdsterraNativeBanner key={tool.id + "-native-" + adPlacementRetryNonce} />
         </>
       ) : null}
 
       {tool.category !== "creators" ? (
         <>
-      <AiAssistPanel toolId={tool.id} />
+      {(!toolAccessGateRequired || toolAccessCurrentlyUnlocked) ? <AiAssistPanel toolId={tool.id} /> : null}
 
       <section className="mt-10" aria-labelledby="tool-guide-heading">
         <h2 id="tool-guide-heading" className="text-lg font-semibold">What this tool does</h2>
