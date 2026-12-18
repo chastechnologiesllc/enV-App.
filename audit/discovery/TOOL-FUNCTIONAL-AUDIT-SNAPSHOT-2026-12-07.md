@@ -33,13 +33,13 @@ The summary separately reports 17 source-inspected tools, 7 source-inspection ev
 | Registry surface | Count | Result |
 |---|---:|---|
 | Raw source catalogue | 10,001 | 10,001 unique IDs; no duplicates |
-| Web runtime | 10,014 | 10,014 unique IDs; no duplicates |
-| Searchable registry | 9,979 | 9,979 unique IDs |
+| Web runtime | 10,013 | 10,013 unique IDs; no duplicates |
+| Searchable registry | 9,978 | 9,978 unique IDs |
 | Source IDs missing from runtime | 0 | None |
-| Runtime-only extensions | 13 | `a-book`, `batch-file-renamer`, `camera-studio`, `duplicate-file-finder`, `file-compare`, `file-organizer`, `file-search`, `file-to-txt`, `folder-size-analyzer`, `music-downloader`, `scene-studio`, `smartphone-prototype-lab`, `zip-any-file` |
+| Runtime-only extensions | 12 | `a-book`, `batch-file-renamer`, `camera-studio`, `duplicate-file-finder`, `file-compare`, `file-organizer`, `file-search`, `file-to-txt`, `folder-size-analyzer`, `music-downloader`, `scene-studio`, `zip-any-file` |
 | Searchable-only virtual entries | 14 | The 14 Developer Studio workspace records |
 | Runtime records intentionally absent from general search | 49 | 48 Accessibility action variants plus the legacy `audio-analyze-studio` alias |
-| Runtime/search overlap | 9,965 | Stable IDs present in both registries |
+| Runtime/search overlap | 9,964 | Stable IDs present in both registries |
 
 The 49 runtime/search differences are intentional information architecture, not 49 missing products:
 
