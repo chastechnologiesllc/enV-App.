@@ -2326,6 +2326,23 @@ for (const tool of tools) {
   tool.description = screenshotRegistry.describeTool(config);
 }
 
+// Keep the Audio Studio catalogue as a canonical input to every regeneration.
+const audioStudioTools = JSON.parse(
+  readFileSync(new URL("../src/data/audio-studio-catalog.json", import.meta.url), "utf8"),
+);
+if (!Array.isArray(audioStudioTools)) throw new Error("The Audio Studio catalog must be an array.");
+const audioStudioIds = new Set();
+for (const tool of audioStudioTools) {
+  if (!tool || typeof tool.id !== "string" || !tool.id || audioStudioIds.has(tool.id)) {
+    throw new Error("The Audio Studio catalog contains an invalid or duplicate tool id.");
+  }
+  if (tool.category !== "audio" || tool.engine?.type !== "audio") {
+    throw new Error(`Audio Studio tool "${tool.id}" must use the audio category and engine.`);
+  }
+  if (seen.has(tool.id)) throw new Error(`Audio Studio tool "${tool.id}" already exists in the generated catalog.`);
+  audioStudioIds.add(tool.id);
+}
+
 const normalizedTools = applyGenericWorkflowPolicy(tools);
 normalizedTools.sort((a, b) =>
   compareAlphabetically(
@@ -2343,13 +2360,29 @@ for (let start = 0; start < serializedCatalog.length; start += chunkSize) {
   catalogChunks.push(JSON.stringify(serializedCatalog.slice(start, start + chunkSize)));
 }
 
+const audioStudioCatalogSource = JSON.stringify(audioStudioTools, null, 2);
 const body = `import type { ToolMeta } from "@/types/tool";
+import { designToolIcon } from "@/lib/tool-icon-design";
 
 const catalogJson = [
-${catalogChunks.join(",\n")}
+${catalogChunks.join(",\\n")}
 ].join("");
 
-export const tools: ToolMeta[] = JSON.parse(catalogJson) as ToolMeta[];
+export const originalTools: ToolMeta[] = JSON.parse(catalogJson) as ToolMeta[];
+
+const audioStudioTools: ToolMeta[] = ${audioStudioCatalogSource};
+
+// Studios are additive: preserve every legacy slug and route as a compatibility entry.
+function withToolIconDesign(tool: ToolMeta): ToolMeta {
+  return { ...tool, ...designToolIcon(tool) };
+}
+
+export const tools: ToolMeta[] = originalTools.map((tool) => {
+  if (tool.id === "audio-sample-rate-converter") return withToolIconDesign({ ...tool, clientSide: true, requiresBackend: false, engine: { type: "audio" as const, op: "resample-local" } });
+  if (tool.id === "audio-channel-converter") return withToolIconDesign({ ...tool, clientSide: true, requiresBackend: false, engine: { type: "audio" as const, op: "channels-local" } });
+  if (tool.id === "audio-volume-control") return withToolIconDesign({ ...tool, clientSide: true, requiresBackend: false, engine: { type: "audio" as const, op: "volume-local" } });
+  return withToolIconDesign(tool);
+}).concat(audioStudioTools.filter((studioTool) => !originalTools.some((tool) => tool.id === studioTool.id)).map(withToolIconDesign));
 `;
 
 writeFileSync(new URL("../src/data/catalog.ts", import.meta.url), body);
