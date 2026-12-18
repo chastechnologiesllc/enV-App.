@@ -53,14 +53,15 @@ try {
   await page.getByText("The World Lab", { exact: true }).waitFor({ state: "visible", timeout: 30000 });
   await page.getByText("Under production", { exact: true }).waitFor({ state: "visible", timeout: 30000 });
 
-  await page.goto(origin + "/tools", { waitUntil: "domcontentloaded", timeout: 60000 });
+  await page.goto(origin + "/tools?q=world%20lab", {
+    waitUntil: "domcontentloaded",
+    timeout: 60000,
+  });
   await page.getByRole("heading", { name: "All tools", exact: true })
     .waitFor({ state: "visible", timeout: 30000 });
-  const search = page.getByRole("combobox", { name: "Search tools" });
-  await search.fill("world lab");
-  const worldSuggestion = page.getByRole("option").filter({ hasText: "The World Lab" });
-  await worldSuggestion.waitFor({ state: "visible", timeout: 30000 });
-  await worldSuggestion.click();
+  const worldLabCard = page.getByRole("button").filter({ hasText: "The World Lab" });
+  await worldLabCard.waitFor({ state: "visible", timeout: 30000 });
+  await worldLabCard.click();
   await page.getByRole("heading", { name: "The World Lab is under production", exact: true })
     .waitFor({ state: "visible", timeout: 30000 });
 
