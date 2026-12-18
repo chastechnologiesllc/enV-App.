@@ -46,7 +46,27 @@ try {
   assert.equal(await page.getByText("Filter and sort", { exact: true }).count(), 0,
     "All Tools must not render the removed filter/sort card");
 
-  for (const term of ["smartphone", "world lab"]) {
+  await page.goto(origin + "/tools", {
+    waitUntil: "domcontentloaded",
+    timeout: 60000,
+  });
+  await page.getByRole("heading", { name: "All tools", exact: true })
+    .waitFor({ state: "visible", timeout: 30000 });
+  const search = page.getByRole("combobox", { name: "Search tools" });
+
+  for (const [term, hiddenName] of [
+    ["smartphone", "Smartphone Prototype Lab"],
+    ["world lab", "The World Lab"],
+  ]) {
+    await search.fill(term);
+    await page.waitForFunction(() => {
+      const list = document.querySelector('[role="listbox"]');
+      return Boolean(list) && !list.textContent?.includes("Preparing quick suggestions…");
+    }, undefined, { timeout: 30000 });
+    assert.equal(await page.getByRole("option").filter({ hasText: hiddenName }).count(), 0,
+      `${hiddenName} must be absent from All Tools autocomplete`);
+    await search.fill("");
+
     await page.goto(origin + "/tools?q=" + encodeURIComponent(term), {
       waitUntil: "domcontentloaded",
       timeout: 60000,
@@ -57,6 +77,9 @@ try {
       "Smartphone Prototype Lab must be absent from All Tools search results");
     assert.equal(await page.getByText("The World Lab", { exact: true }).count(), 0,
       "The World Lab must be absent from All Tools search results");
+    await page.goto(origin + "/tools", { waitUntil: "domcontentloaded", timeout: 60000 });
+    await page.getByRole("heading", { name: "All tools", exact: true })
+      .waitFor({ state: "visible", timeout: 30000 });
   }
 
   assert.deepEqual(pageErrors, [], "No unhandled browser page errors");
