@@ -293,7 +293,7 @@ function SceneBuildPanel({
           label: `${speaker}: ${text.slice(0, 42)}`,
         }),
       });
-      const url = URL.createObjectURL(new Blob([made.bytes as BlobPart], { type: "video/mp4" }));
+      const url = URL.createObjectURL(made.file);
       resultUrl.current = url;
       setResult({ ...made, url, name: downloadName(projectName, "mp4") });
       telemetry?.finish("success");
@@ -484,7 +484,7 @@ function SceneBuildPanel({
             </Button>
             <span className="text-sm tabular-nums text-muted" aria-live="off">{timeLabel(playhead)} / {timeLabel(duration)}</span>
             <div className="ml-auto">
-              <Button size="sm" onClick={() => saveBytes(result.bytes, result.name, "video/mp4")}>
+              <Button size="sm" onClick={() => saveBytes(result.file, result.name, "video/mp4")}>
                 <Download /> Export
               </Button>
             </div>

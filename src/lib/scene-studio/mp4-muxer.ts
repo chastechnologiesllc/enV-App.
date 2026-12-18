@@ -1,6 +1,8 @@
 /**
  * Minimal MP4 (ISO base media file format) writer: one H.264 video track and an optional AAC or
- * Opus audio track, assembled in memory. Pure TypeScript, no third-party code, no DOM types.
+ * Opus audio track. The file is assembled in memory (`finish`) or, for long videos, as a Blob that is
+ * stitched together from pieces (`finishToBlob`), so no single huge array is ever needed.
+ * Pure TypeScript, no third-party code, no DOM types.
  *
  * Deliberate limits:
  * - No B-frames. The encoder runs without them, so decode order equals presentation order and no
@@ -41,6 +43,16 @@ export interface ChunkInfo {
   durationUs: number;
   isKey: boolean;
 }
+/** A chunk whose bytes were already put into a `ChunkSpill`. `avcc` says whether those bytes passed the AVCC check. */
+export interface StoredChunkInfo {
+  spill: ChunkSpill;
+  start: number;
+  size: number;
+  avcc: boolean;
+  timestampUs: number;
+  durationUs: number;
+  isKey: boolean;
+}
 export interface Mp4MuxerOptions {
   video: VideoTrackConfig;
   audio?: AudioTrackConfig;
@@ -63,7 +75,11 @@ const CHUNK_US = 500_000;
 const MAX_U32 = 0xffff_ffff;
 
 interface Sample {
-  data: Uint8Array;
+  /** The encoded bytes, or null when they sit in `spill` at `start`. */
+  data: Uint8Array | null;
+  size: number;
+  spill?: ChunkSpill;
+  start?: number;
   timestampUs: number;
   durationUs: number;
   isKey: boolean;
@@ -83,6 +99,72 @@ interface ChunkPlan {
   count: number;
   startUs: number;
   bytes: number;
+}
+
+// ---- spill: encoded bytes kept as Blob segments ----------------------------------------------
+
+/** About this many bytes are gathered before they are moved into a Blob segment. */
+const SPILL_SEGMENT_BYTES = 4 * 1024 * 1024;
+
+/**
+ * A run of encoded bytes kept as Blob segments. A browser keeps Blob data outside the script's memory and may hold it on
+ * disk, so minutes of video never need one big ArrayBuffer. `add` takes ownership of the bytes: do not change them afterwards.
+ */
+export class ChunkSpill {
+  private readonly segments: Blob[] = [];
+  private pending: Uint8Array[] = [];
+  private pendingBytes = 0;
+  private bytes = 0;
+  private joined: Blob | null = null;
+  private readonly segmentBytes: number;
+
+  constructor(segmentBytes: number = SPILL_SEGMENT_BYTES) {
+    this.segmentBytes = segmentBytes;
+  }
+
+  /** Bytes added so far. */
+  get length(): number {
+    return this.bytes;
+  }
+
+  /** Adds bytes at the end and returns where they start. */
+  add(data: Uint8Array): number {
+    const start = this.bytes;
+    this.pending.push(data);
+    this.pendingBytes += data.length;
+    this.bytes += data.length;
+    this.joined = null;
+    if (this.pendingBytes >= this.segmentBytes) this.flush();
+    return start;
+  }
+
+  private flush(): void {
+    if (this.pending.length === 0) return;
+    this.segments.push(new Blob(this.pending as BlobPart[]));
+    this.pending = [];
+    this.pendingBytes = 0;
+  }
+
+  /** Keeps a chunk's bytes here and returns the chunk in the form the muxer takes without holding the bytes itself. */
+  store(c: ChunkInfo): StoredChunkInfo {
+    const usable = c.data instanceof Uint8Array && c.data.length > 0;
+    return {
+      spill: this,
+      start: usable ? this.add(c.data) : this.bytes,
+      size: usable ? c.data.length : 0,
+      avcc: usable && isAvcc(c.data),
+      timestampUs: c.timestampUs,
+      durationUs: c.durationUs,
+      isKey: c.isKey,
+    };
+  }
+
+  /** Bytes `start` up to (not including) `end`, as a Blob that shares the stored data instead of copying it. */
+  slice(start: number, end: number): Blob {
+    this.flush();
+    this.joined ??= new Blob(this.segments);
+    return this.joined.slice(start, end);
+  }
 }
 
 // ---- byte helpers ----------------------------------------------------------------------------
@@ -302,7 +384,7 @@ function planChunks(tracks: Track[]): ChunkPlan[] {
     let first = 0;
     let bytes = 0;
     for (let i = 0; i < t.samples.length; i++) {
-      bytes += t.samples[i].data.length;
+      bytes += t.samples[i].size;
       const next = t.samples[i + 1];
       if (!next || next.timestampUs - t.samples[first].timestampUs >= CHUNK_US) {
         plan.push({ track, first, count: i + 1 - first, startUs: t.samples[first].timestampUs, bytes });
@@ -341,7 +423,7 @@ function trak(id: number, l: TrackLayout, dataStart: number, wide: boolean): Uin
     fullBox("stts", 0, 0, u32(l.runs.length / 2), u32(...l.runs)),
     ...(isVideo ? [fullBox("stss", 0, 0, u32(keyNumbers.length), u32(...keyNumbers))] : []),
     fullBox("stsc", 0, 0, u32(stsc.length / 3), u32(...stsc)),
-    fullBox("stsz", 0, 0, u32(0, track.samples.length), u32(...track.samples.map((s) => s.data.length))),
+    fullBox("stsz", 0, 0, u32(0, track.samples.length), u32(...track.samples.map((s) => s.size))),
     wide
       ? fullBox("co64", 0, 0, u32(absolute.length), ...absolute.map(u64))
       : fullBox("stco", 0, 0, u32(absolute.length), u32(...absolute)),
@@ -408,20 +490,21 @@ export class Mp4Muxer {
     this.wide = opts.wide === true;
   }
 
-  addVideoChunk(c: ChunkInfo): void {
+  addVideoChunk(c: ChunkInfo | StoredChunkInfo): void {
     this.add(this.video, c);
   }
 
-  addAudioChunk(c: ChunkInfo): void {
+  addAudioChunk(c: ChunkInfo | StoredChunkInfo): void {
     if (!this.audio) throw new Error("This file was set up without an audio track, so audio cannot be added.");
     this.add(this.audio, c);
   }
 
-  private add(track: Track, c: ChunkInfo): void {
+  private add(track: Track, c: ChunkInfo | StoredChunkInfo): void {
     const isVideo = track.kind === "video";
     const label = `${isVideo ? "Video frame" : "Audio frame"} ${track.samples.length + 1}`;
     if (this.finished) throw new Error("This file is already finished. Create a new Mp4Muxer to start another one.");
-    if (!(c.data instanceof Uint8Array) || c.data.length === 0) throw new Error(`${label} has no data.`);
+    const size = "spill" in c ? c.size : c.data instanceof Uint8Array ? c.data.length : 0;
+    if (size === 0) throw new Error(`${label} has no data.`);
     if (!Number.isFinite(c.timestampUs) || c.timestampUs < 0) throw new Error(`${label} has an invalid time (${c.timestampUs} microseconds).`);
     if (!Number.isFinite(c.durationUs) || c.durationUs < 0) throw new Error(`${label} has an invalid duration (${c.durationUs} microseconds).`);
     const previous = track.samples[track.samples.length - 1];
@@ -435,19 +518,25 @@ export class Mp4Muxer {
           (isVideo ? " Frames stored out of order (B-frames) are not supported." : ""),
       );
     }
-    if (isVideo && !isAvcc(c.data)) {
+    if (isVideo && !("spill" in c ? c.avcc : isAvcc(c.data))) {
       throw new Error(`${label} is not AVCC H.264 (NAL units each starting with a 4-byte length). Annex B start codes are not accepted.`);
     }
-    track.samples.push({ data: c.data, timestampUs: c.timestampUs, durationUs: c.durationUs, isKey: c.isKey });
+    track.samples.push(
+      "spill" in c
+        ? { data: null, size, spill: c.spill, start: c.start, timestampUs: c.timestampUs, durationUs: c.durationUs, isKey: c.isKey }
+        : { data: c.data, size, timestampUs: c.timestampUs, durationUs: c.durationUs, isKey: c.isKey },
+    );
   }
 
-  /** Builds the file. The muxer keeps references to the chunk buffers until now, so do not reuse them. */
-  finish(): Uint8Array {
+  /** Checks that a file can be written, then marks the muxer finished. */
+  private begin(): void {
     if (this.finished) throw new Error("This file is already finished. Create a new Mp4Muxer to start another one.");
     if (this.video.samples.length === 0) throw new Error("There are no video frames to write.");
     if (this.audio && this.audio.samples.length === 0) throw new Error("The audio track was set up but no audio frames were added.");
-    this.finished = true;
+  }
 
+  /** The boxes around the media data and the order the media data goes in. */
+  private layout(): { tracks: Track[]; plan: ChunkPlan[]; ftyp: Uint8Array; moovBox: Uint8Array; mdatHeader: Uint8Array; payload: number } {
     const tracks = this.audio ? [this.video, this.audio] : [this.video];
     const plan = planChunks(tracks);
     const layouts: TrackLayout[] = tracks.map((track) => ({ track, ...timing(track), samplesPerChunk: [], chunkOffsets: [] }));
@@ -474,6 +563,17 @@ export class Mp4Muxer {
     const moovBox = moov(layouts, at.dataStart, wide);
     // A 64-bit mdat is a size field of 1 followed by the real size after the type.
     const mdatHeader = wide ? concat([u32(1), ascii("mdat"), u64(payload + 16)]) : concat([u32(payload + 8), ascii("mdat")]);
+    return { tracks, plan, ftyp, moovBox, mdatHeader, payload };
+  }
+
+  /** Builds the file in one array. The muxer keeps references to the chunk buffers until now, so do not reuse them. */
+  finish(): Uint8Array {
+    this.begin();
+    if (this.video.samples.some((s) => s.data === null) || (this.audio?.samples.some((s) => s.data === null) ?? false)) {
+      throw new Error("These frames are kept in a Blob, not in memory. Use finishToBlob() to build the file.");
+    }
+    this.finished = true;
+    const { tracks, plan, ftyp, moovBox, mdatHeader, payload } = this.layout();
 
     const out = new Uint8Array(ftyp.length + moovBox.length + mdatHeader.length + payload);
     let pos = 0;
@@ -486,9 +586,53 @@ export class Mp4Muxer {
     put(mdatHeader);
     for (const c of plan) {
       const samples = tracks[c.track].samples;
-      for (let i = c.first; i < c.first + c.count; i++) put(samples[i].data);
+      for (let i = c.first; i < c.first + c.count; i++) put(samples[i].data!);
     }
     if (!this.fastStart) put(moovBox);
     return out;
+  }
+
+  /**
+   * Builds the same file as `finish`, but as a Blob stitched together from the boxes and the stored frames, so the finished
+   * video never exists as one big array. The bytes are identical to `finish`'s.
+   */
+  finishToBlob(type = "video/mp4"): Blob {
+    this.begin();
+    this.finished = true;
+    const { tracks, plan, ftyp, moovBox, mdatHeader } = this.layout();
+    const parts: BlobPart[] = [ftyp as BlobPart];
+    if (this.fastStart) parts.push(moovBox as BlobPart);
+    parts.push(mdatHeader as BlobPart);
+    for (const c of plan) {
+      const samples = tracks[c.track].samples;
+      // frames kept in a spill become one shared slice per run; frames still held as arrays are copied into a small Blob
+      let held: Uint8Array[] = [];
+      let run: { spill: ChunkSpill; start: number; end: number } | null = null;
+      for (let i = c.first; i < c.first + c.count; i++) {
+        const sample = samples[i];
+        if (sample.spill && sample.start !== undefined) {
+          if (held.length > 0) {
+            parts.push(new Blob(held as BlobPart[]));
+            held = [];
+          }
+          if (run !== null && run.spill === sample.spill && run.end === sample.start) {
+            run.end = sample.start + sample.size;
+          } else {
+            if (run !== null) parts.push(run.spill.slice(run.start, run.end));
+            run = { spill: sample.spill, start: sample.start, end: sample.start + sample.size };
+          }
+        } else {
+          if (run !== null) {
+            parts.push(run.spill.slice(run.start, run.end));
+            run = null;
+          }
+          held.push(sample.data!);
+        }
+      }
+      if (held.length > 0) parts.push(new Blob(held as BlobPart[]));
+      if (run !== null) parts.push(run.spill.slice(run.start, run.end));
+    }
+    if (!this.fastStart) parts.push(moovBox as BlobPart);
+    return new Blob(parts, { type });
   }
 }

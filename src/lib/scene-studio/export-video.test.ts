@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { avcCodecString, bitrateFor, checkExportSupport, exportMp4, makeOpusIdentificationHeader, makeWebCodecsAdapters } from "./export-video.ts";
+import { avcCodecString, bitrateFor, checkExportSupport, exportMp4, exportMp4Blob, makeOpusIdentificationHeader, makeWebCodecsAdapters } from "./export-video.ts";
 import type { AudioEncoderAdapter, ChunkInfo, FrameSource, VideoEncoderAdapter } from "./export-video.ts";
 import { decodeErrors, hasFfmpeg, hasOpusEncoder, makeAac, makeH264, makeOpus, probe } from "./test-media.ts";
 import type { AacClip, H264Clip } from "./test-media.ts";
@@ -619,4 +619,75 @@ test("makeWebCodecsAdapters audio wrapper sends mono f32-planar blocks and maps 
   assert.equal(got[1].asc, undefined);
   assert.equal(got[1].c.timestampUs, 23220);
   assert.equal(got[0].c.isKey, true);
+});
+
+// ---- the Blob version, made for long videos on phones ---------------------------------------
+
+test("exportMp4Blob makes the same file as exportMp4, frame for frame", async () => {
+  const emit = (_f: unknown, index: number, key: boolean): ChunkInfo => {
+    const extra = 300 + ((index * 37) % 500);
+    const data = new Uint8Array(4 + 1 + extra);
+    new DataView(data.buffer).setUint32(0, 1 + extra);
+    data[4] = key ? 0x65 : 0x41;
+    for (let i = 0; i < extra; i++) data[5 + i] = (index + i) & 0xff;
+    return { data, timestampUs: index * 100_000, durationUs: 100_000, isKey: key };
+  };
+  const request = () => ({ source: source(200), audio: null, quality: "medium" as const, video: fakeVideo({ emit }), keyFrameEverySeconds: 1 });
+  const bytes = await exportMp4(request());
+  const blob = await exportMp4Blob(request());
+  assert.ok(blob instanceof Blob);
+  assert.equal(blob.type, "video/mp4");
+  assert.equal(blob.size, bytes.length);
+  assert.deepEqual(new Uint8Array(await blob.arrayBuffer()), bytes);
+});
+
+test("exportMp4Blob reports problems with the same plain sentences and still closes the encoder", async () => {
+  const failing = fakeVideo({ failAt: 2 });
+  await assert.rejects(exportMp4Blob({ source: source(10), audio: null, quality: "low", video: failing }), (e: Error) => /^Making the video failed: the encoder ran out of memory$/.test(e.message));
+  assert.equal(failing.closed, 1);
+
+  const noSettings = fakeVideo({ avcC: null });
+  await assert.rejects(exportMp4Blob({ source: source(3), audio: null, quality: "low", video: noSettings }), /did not report its settings/);
+
+  // a frame that is not AVCC, an empty frame and frames out of order are explained, not written
+  const annexB = fakeVideo({ emit: (_f, i, key) => ({ data: Uint8Array.of(0, 0, 0, 1, 0x65, 0x88, 0x84, 0x00), timestampUs: i * 100_000, durationUs: 100_000, isKey: key }) });
+  await assert.rejects(exportMp4Blob({ source: source(3), audio: null, quality: "low", video: annexB }), /not AVCC/);
+  const empty = fakeVideo({ emit: (_f, i, key) => ({ data: new Uint8Array(0), timestampUs: i * 100_000, durationUs: 100_000, isKey: key }) });
+  await assert.rejects(exportMp4Blob({ source: source(3), audio: null, quality: "low", video: empty }), /no data/);
+  const sameTime = fakeVideo({ emit: (_f, _i, key) => ({ data: Uint8Array.of(0, 0, 0, 4, key ? 0x65 : 0x41, 0x88, 0x84, 0), timestampUs: 0, durationUs: 100_000, isKey: key }) });
+  await assert.rejects(exportMp4Blob({ source: source(3), audio: null, quality: "low", video: sameTime }), /not later/);
+
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(exportMp4Blob({ source: source(5), audio: null, quality: "low", video: fakeVideo(), signal: controller.signal }), (e: Error) => e.name === "AbortError");
+});
+
+test("end to end: the Blob version of real H.264 + AAC plays, and is byte-identical to the array version", { skip }, async () => {
+  const fps = 15;
+  const clip = makeH264(2, fps, 320, 240, fps);
+  const aac = makeAac(2, 44100, 1);
+  const request = () => ({
+    source: source(clip.samples.length, { fps }),
+    audio: { sampleRate: 44100, samples: new Float32Array(44100 * 2) },
+    quality: "medium" as const,
+    video: realVideo(clip),
+    audioEncoder: realAudio(aac),
+    keyFrameEverySeconds: 1,
+  });
+  const bytes = await exportMp4(request());
+  const blob = await exportMp4Blob(request());
+  const fromBlob = new Uint8Array(await blob.arrayBuffer());
+  assert.deepEqual(fromBlob, bytes);
+  const info = probe(fromBlob);
+  assert.equal(info.streams.find((x) => x.codec_type === "video")!.nb_frames, "30");
+  assert.equal(info.streams.find((x) => x.codec_type === "audio")!.codec_name, "aac");
+  assert.equal(decodeErrors(fromBlob), "");
+});
+
+test("running out of memory is explained with what to change, whichever way the file is made", async () => {
+  for (const make of [exportMp4, exportMp4Blob]) {
+    const video = fakeVideo({ emit: () => { throw new RangeError("Array buffer allocation failed"); } });
+    await assert.rejects(make({ source: source(4), audio: null, quality: "high", video }), (e: Error) => /^Making the video failed: this device ran out of memory\. Choose a lower quality, a smaller size or a shorter video/.test(e.message) && !/Array buffer/.test(e.message));
+    assert.equal(video.closed, 1);
+  }
 });

@@ -4,8 +4,8 @@
  * All browser pieces are injected (`VideoEncoderAdapter`, `AudioEncoderAdapter`, `FrameSource`) so the loop can
  * be tested in Node. `makeWebCodecsAdapters` at the bottom is the only code that touches real browser APIs.
  */
-import { Mp4Muxer } from "./mp4-muxer.ts";
-import type { ChunkInfo } from "./mp4-muxer.ts";
+import { ChunkSpill, Mp4Muxer } from "./mp4-muxer.ts";
+import type { ChunkInfo, StoredChunkInfo } from "./mp4-muxer.ts";
 
 export type { ChunkInfo } from "./mp4-muxer.ts";
 
@@ -139,15 +139,29 @@ function abortError(): Error {
 /**
  * Renders frames 0..frameCount-1 strictly in order, one at a time, and returns the finished MP4.
  * Encoders are always closed, even when something fails or the request is cancelled.
+ * The whole file is built as one array, which is fine for short videos and for tests.
  */
 export async function exportMp4(req: ExportRequest): Promise<Uint8Array> {
+  return (await runExport(req, false)) as Uint8Array;
+}
+
+/**
+ * The same video as `exportMp4`, made for long videos and phones: the encoded frames are moved into Blob segments as they
+ * arrive and the file is stitched together from them, so no array the size of the whole video is ever needed.
+ */
+export async function exportMp4Blob(req: ExportRequest): Promise<Blob> {
+  return (await runExport(req, true)) as Blob;
+}
+
+async function runExport(req: ExportRequest, asBlob: boolean): Promise<Uint8Array | Blob> {
   const { source, video, audioEncoder, signal } = req;
   const { width, height, fps, frameCount } = source;
   if (!Number.isInteger(frameCount) || frameCount < 1) throw new Error("The scene has no frames to make into a video.");
   if (!(fps > 0)) throw new Error("The frame rate must be above zero.");
   if (width % 2 !== 0 || height % 2 !== 0) throw new Error("The video width and height must be even numbers.");
 
-  const videoChunks: ChunkInfo[] = [];
+  const videoSpill = asBlob ? new ChunkSpill() : null;
+  const videoChunks: (ChunkInfo | StoredChunkInfo)[] = [];
   const audioChunks: ChunkInfo[] = [];
   let avcC: Uint8Array | undefined;
   let audioSettings: AudioEncodingSettings | undefined;
@@ -155,7 +169,7 @@ export async function exportMp4(req: ExportRequest): Promise<Uint8Array> {
   let opusHead: Uint8Array | undefined;
   video.onChunk((c, meta) => {
     if (meta.avcC && !avcC) avcC = meta.avcC;
-    videoChunks.push(c);
+    videoChunks.push(videoSpill ? videoSpill.store(c) : c);
   });
   audioEncoder?.onChunk((c, meta) => {
     if (meta.audioSpecificConfig && !audioSpecificConfig) audioSpecificConfig = meta.audioSpecificConfig;
@@ -241,10 +255,13 @@ export async function exportMp4(req: ExportRequest): Promise<Uint8Array> {
       const origin = audioChunks[0].timestampUs; // the muxer wants each track to start at 0
       for (const c of audioChunks) muxer.addAudioChunk({ ...c, timestampUs: c.timestampUs - origin });
     }
-    return muxer.finish();
+    return asBlob ? muxer.finishToBlob() : muxer.finish();
   } catch (e) {
     if (e instanceof Error && e.name === "AbortError") throw e;
     const message = e instanceof Error ? e.message : String(e);
+    if (/array buffer allocation failed|invalid (?:typed )?array length/i.test(message)) {
+      throw new Error("Making the video failed: this device ran out of memory. Choose a lower quality, a smaller size or a shorter video, then try again.");
+    }
     throw new Error(/^(The |This |Making)/.test(message) ? message : `Making the video failed: ${message}`);
   } finally {
     for (const closable of [video, audioEncoder]) {

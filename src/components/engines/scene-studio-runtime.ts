@@ -10,7 +10,7 @@ import type { CaptionGroup, SpokenLine } from "@/lib/scene-studio/captions";
 import { composeFrame } from "@/lib/scene-studio/compose2d";
 import type { Drawable } from "@/lib/scene-studio/compose2d";
 import { SceneRenderer, webglAvailable } from "@/lib/scene-studio/babylon-renderer";
-import { checkExportSupport, avcCodecString, bitrateFor, exportMp4, makeWebCodecsAdapters } from "@/lib/scene-studio/export-video";
+import { checkExportSupport, avcCodecString, bitrateFor, exportMp4Blob, makeWebCodecsAdapters } from "@/lib/scene-studio/export-video";
 import type { FrameSource } from "@/lib/scene-studio/export-video";
 import { createFrameSampler } from "@/lib/scene-studio/frame-state";
 import type { FrameState } from "@/lib/scene-studio/frame-state";
@@ -248,7 +248,8 @@ export interface VideoExportOptions {
 }
 
 export interface VideoExportResult {
-  bytes: Uint8Array;
+  /** The finished MP4, kept as a Blob so a long video never has to sit in one array. */
+  file: Blob;
   /** Notes for the person, in plain words. */
   notes: string[];
   /** True when the video has no sound track. */
@@ -361,7 +362,7 @@ export async function exportSceneVideo(options: VideoExportOptions): Promise<Vid
       },
     };
     options.onStage("Making the video");
-    const bytes = await exportMp4({
+    const file = await exportMp4Blob({
       source,
       audio: sound ? { sampleRate: SOUND_RATE, samples: mixed } : null,
       quality: scene.export.quality,
@@ -371,7 +372,7 @@ export async function exportSceneVideo(options: VideoExportOptions): Promise<Vid
       signal,
     });
     for (const note of painter.notes) if (!notes.includes(note)) notes.push(note); // pictures that failed to open while the video was made
-    return { bytes, notes, silent: !sound || !adapters.audio };
+    return { file, notes, silent: !sound || !adapters.audio };
   } finally {
     painter.dispose();
   }
