@@ -1,6 +1,6 @@
 {
   "pricingVersion": "env-metering-preview-2026-10-18-v1",
-  "toolCount": 27,
+  "toolCount": 26,
   "profiles": [
     {
       "toolId": "a-book",
@@ -508,33 +508,6 @@
       "priceStatus": "provisional",
       "manualAuditRequired": true,
       "classificationReason": "Local execution metadata plus video category/engine; media operations receive an intensity-based draft profile.",
-      "pricingVersion": "env-metering-preview-2026-10-18-v1"
-    },
-    {
-      "toolId": "smartphone-prototype-lab",
-      "toolName": "Smartphone Prototype Lab",
-      "category": "design",
-      "toolStatus": "active",
-      "engineType": "custom",
-      "clientSide": true,
-      "requiresBackend": false,
-      "executionMode": "cloud-or-remote",
-      "billingKey": "cloud.generic_processing",
-      "pricingMode": "measured-provider-cost",
-      "provisionalSubunitsPerUnit": null,
-      "unitLabel": "operation",
-      "meteringDimensions": [
-        "input-size",
-        "processing-time",
-        "provider-cost",
-        "retries"
-      ],
-      "optionalAiAssistProfile": null,
-      "premiumRequired": false,
-      "adsEligible": false,
-      "priceStatus": "provisional",
-      "manualAuditRequired": true,
-      "classificationReason": "Backend execution metadata; a per-tool processor-cost mapping is still required.",
       "pricingVersion": "env-metering-preview-2026-10-18-v1"
     },
     {
