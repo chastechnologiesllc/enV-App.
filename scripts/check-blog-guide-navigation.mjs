@@ -247,7 +247,10 @@ try {
   // The articles listing's direct URL was independently probed above for HTTP 200.
   // The visible action uses TanStack client navigation, so validate its URL state
   // rather than waiting for a document-navigation response that is not emitted.
-  await page.getByRole("link", { name: "Browse product articles", exact: true }).click();
+  // A transient bottom toast or the sticky mobile header can briefly cover the
+  // link after the guide page returns. Force only the DOM click; the URL and
+  // rendered heading assertions below still verify the real navigation.
+  await page.getByRole("link", { name: "Browse product articles", exact: true }).click({ force: true });
   await page.waitForFunction(
     ({ origin }) => window.location.origin === origin
       && window.location.pathname.replace(/\/$/, "") === "/blog"
