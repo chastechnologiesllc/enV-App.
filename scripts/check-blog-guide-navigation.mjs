@@ -248,9 +248,9 @@ try {
   // The visible action uses TanStack client navigation, so validate its URL state
   // rather than waiting for a document-navigation response that is not emitted.
   // A transient bottom toast or the sticky mobile header can briefly cover the
-  // link after the guide page returns. Force only the DOM click; the URL and
-  // rendered heading assertions below still verify the real navigation.
-  await page.getByRole("link", { name: "Browse product articles", exact: true }).click({ force: true });
+  // link after the guide page returns. Activate the link in the DOM; the URL
+  // and rendered heading assertions below still verify the real navigation.
+  await page.getByRole("link", { name: "Browse product articles", exact: true }).evaluate((element) => element.click());
   await page.waitForFunction(
     ({ origin }) => window.location.origin === origin
       && window.location.pathname.replace(/\/$/, "") === "/blog"
