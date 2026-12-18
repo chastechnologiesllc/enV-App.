@@ -51,23 +51,23 @@ test("browser chrome metadata follows the active light or dark theme", () => {
 test("All Tools preserves query URL state, category ordering, and progressive expansion", () => {
   const tools = readFileSync(join(PROJECT_ROOT, "src/routes/tools/index.tsx"), "utf8");
   assert.match(tools, /flex items-center gap-4/);
-  assert.match(tools, /w-\\[52vw\\] shrink-0 max-w-\\[18rem\\]/);
-  assert.match(tools, /validateSearch: \\(search: Record<string, unknown>\\) => \\({ q: decodeDiscoveryState\\(search\\)\\.q }\\)/);
-  assert.match(tools, /const \\{ q: query = "" } = Route\\.useSearch\\(\\)/);
-  assert.match(tools, /<SearchBox[\\s\\S]*?value=\\{query\\}[\\s\\S]*?onEnter=\\{updateQuery\\}/);
-  assert.match(tools, /searchToolResultsCached\\(all, query, all\\.length, \\{ includeReasons: false \\}\\)/);
-  assert.match(tools, /search: \\{ q: value \\}/);
+  assert.match(tools, /w-\[52vw\] shrink-0 max-w-\[18rem\]/);
+  assert.match(tools, /validateSearch: \(search: Record<string, unknown>\) => \(\{ q: decodeDiscoveryState\(search\)\.q \}\)/);
+  assert.match(tools, /const \{ q: query = "" \} = Route\.useSearch\(\)/);
+  assert.match(tools, /<SearchBox[\s\S]*?value=\{query\}[\s\S]*?onEnter=\{updateQuery\}/);
+  assert.match(tools, /searchToolResultsCached\(all, query, all\.length, \{ includeReasons: false \}\)/);
+  assert.match(tools, /search: \{ q: value \}/);
   assert.match(tools, /replace: true/);
-  assert.match(tools, /setVisibleByCategory\\(\\{\\}\\)/);
-  assert.match(tools, /orderCategoriesForDiscovery\\(CATEGORIES\\)/);
-  assert.match(tools, /title: "All enV Tools \\| Workspaces, Studios & Everyday Tools"/);
-  assert.match(tools, /Explore enV's full tools platform: development, design, business, commerce, creative media and productivity workspaces, plus focused everyday tools\\./);
-  assert.doesNotMatch(tools, /Calculators, Converters and Utilities \\| enV|Find calculators, converters/);
+  assert.match(tools, /setVisibleByCategory\(\{\}\)/);
+  assert.match(tools, /orderCategoriesForDiscovery\(CATEGORIES\)/);
+  assert.match(tools, /title: "All enV Tools \| Workspaces, Studios & Everyday Tools"/);
+  assert.match(tools, /Explore enV's full tools platform: development, design, business, commerce, creative media and productivity workspaces, plus focused everyday tools\./);
+  assert.doesNotMatch(tools, /Calculators, Converters and Utilities \| enV|Find calculators, converters/);
 
   const categorySource = readFileSync(join(PROJECT_ROOT, "src/data/categories.ts"), "utf8");
-  const categoryOrder = categorySource.match(/export const CATEGORY_DISCOVERY_ORDER: CategoryId\\[\\] = \\[([\\s\\S]*?)\\];/)?.[1] ?? "";
+  const categoryOrder = categorySource.match(/export const CATEGORY_DISCOVERY_ORDER: CategoryId\[\] = \[([\s\S]*?)\];/)?.[1] ?? "";
   const orderedIds = [...categoryOrder.matchAll(/"([a-z-]+)"/g)].map((match) => match[1]);
-  const categoryIds = [...categorySource.matchAll(/\\bid:\\s*"([a-z-]+)"/g)].map((match) => match[1]);
+  const categoryIds = [...categorySource.matchAll(/\bid:\s*"([a-z-]+)"/g)].map((match) => match[1]);
   assert.equal(orderedIds.length, 43, "All 43 catalogue categories must have an explicit discovery position.");
   assert.equal(new Set(orderedIds).size, orderedIds.length, "The category discovery order must not contain duplicate IDs.");
   assert.deepEqual([...orderedIds].sort(), [...categoryIds].sort(), "Every category must appear exactly once in the discovery order.");
@@ -83,9 +83,9 @@ test("All Tools preserves query URL state, category ordering, and progressive ex
   assert.match(tools, /text-lg font-bold text-accent/);
   assert.match(tools, /flex justify-end/);
   assert.match(tools, /text-accent/);
-  assert.match(tools, /visibleByCategory\\[category\\.id\\] \\?\\? INITIAL_TOOLS_PER_CATEGORY/);
-  assert.match(tools, /Math\\.min\\(visibleCount \\+ MORE_TOOLS_PER_CLICK, categoryMatches\\.length\\)/);
-  assert.doesNotMatch(tools, /PAGE_SIZE|Showing \\\\d+–|Page \\\\{safePage\\\\}/);
+  assert.match(tools, /visibleByCategory\[category\.id\] \?\? INITIAL_TOOLS_PER_CATEGORY/);
+  assert.match(tools, /Math\.min\(visibleCount \+ MORE_TOOLS_PER_CLICK, categoryMatches\.length\)/);
+  assert.doesNotMatch(tools, /PAGE_SIZE|Showing \d+–|Page \{safePage\}/);
 });
 test("tool detail Save action stays in the title row and the description wraps below it on compact screens", () => {
   const shell = readFileSync(join(PROJECT_ROOT, "src/components/tools/tool-shell.tsx"), "utf8");
