@@ -10034,5 +10034,5 @@
  {"id":"youtube-video-size-calculator","l":"active","c":"video","e":["video","youtube-video-size-calculator"],"a":["native-with-enV-service","native-with-enV-service"],"d":[true,["video"],true,true,"/blog/tool-youtube-video-size-calculator"],"g":"engine-specific"},
  {"id":"z-score-calculator","l":"active","c":"calculators","e":["calculator",null],"a":["native-device","native-device"],"d":[true,["calculators"],true,true,"/blog/tool-z-score-calculator"],"g":"engine-specific"},
  {"id":"zip-any-file","l":"active","c":"files","e":["custom",null],"a":["native-device","native-device"],"d":[true,["files"],true,true,"/blog/tool-zip-any-file"],"g":"operation-specific"}
- ]"
+ ]
 }
