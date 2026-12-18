@@ -44,12 +44,10 @@ export function buildKnowledgeIndex() {
     const native = inv?.nativeExecution ?? null;
     return {
       id: tool.id,
-      n: tool.name,
       l: tool.status,
       c: tool.category,
       e: [tool.engine?.type ?? null, tool.engine?.op ?? null],
       a: [
-        tool.status === "planned" ? "planned-not-usable" : "web",
         native ? NATIVE_LABEL[native.android] ?? null : null,
         native ? NATIVE_LABEL[native.ios] ?? null : null,
       ],
@@ -59,7 +57,6 @@ export function buildKnowledgeIndex() {
         !!inv?.surfaces.seoEligible,
         !!inv?.surfaces.seoPublicToolPage,
         inv?.routes?.guideRoute ?? null,
-        inv?.seoCanonicalId ?? null,
       ],
       g: inv?.surfaces.seoGuide ? toolTaskGuidanceSource(tool) : null,
     };
@@ -71,7 +68,7 @@ export function buildKnowledgeIndex() {
     inventorySha256: inventory.inventorySha256,
     recordCount: records.length,
     verifiedDefault: NOT_INSPECTED,
-    verifiedFieldPolicy: "No implementation capability is asserted by this static index. A field is publishable only after exact-ID source review and execution evidence; NOT_INSPECTED is the default and is never filled from catalogue copy.",
+    verifiedFieldPolicy: "This compact index records catalogue identity and declared availability only. No implementation capability is asserted; NOT_INSPECTED remains the default until exact-ID source review and execution evidence exist.",
     records,
   };
 }
