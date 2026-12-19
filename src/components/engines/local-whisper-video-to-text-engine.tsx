@@ -35,8 +35,9 @@ type WorkerResponse =
   | { type: "result"; id: number; segments: Segment[] }
   | { type: "error"; id?: number; message: string };
 
-function workerRequest<T extends WorkerResponse["type"]>(worker: Worker, message: object, transfer: Transferable[], expected: T, id?: number): Promise<Extract<WorkerResponse, { type: T }>> {
+function workerRequest<T extends WorkerResponse["type"]>(worker: Worker, message: object, transfer: Transferable[], expected: T, id?: number, timeoutMs = 0): Promise<Extract<WorkerResponse, { type: T }>> {
   return new Promise((resolve, reject) => {
+    let timeout: number | undefined;
     const listener = (event: MessageEvent<WorkerResponse>) => {
       const data = event.data;
       if (data.type === "error" && (data.id === undefined || id === undefined || data.id === id)) {
@@ -57,6 +58,7 @@ function workerRequest<T extends WorkerResponse["type"]>(worker: Worker, message
       reject(new Error("The local Whisper worker returned an unreadable response."));
     };
     const cleanup = () => {
+      if (timeout !== undefined) window.clearTimeout(timeout);
       worker.removeEventListener("message", listener);
       worker.removeEventListener("error", onWorkerError);
       worker.removeEventListener("messageerror", onMessageError);
@@ -64,6 +66,12 @@ function workerRequest<T extends WorkerResponse["type"]>(worker: Worker, message
     worker.addEventListener("message", listener);
     worker.addEventListener("error", onWorkerError);
     worker.addEventListener("messageerror", onMessageError);
+    if (timeoutMs > 0) {
+      timeout = window.setTimeout(() => {
+        cleanup();
+        reject(new Error("The local Whisper runtime did not release cleanly."));
+      }, timeoutMs);
+    }
     try {
       worker.postMessage(message, transfer);
     } catch (cause) {
@@ -264,7 +272,7 @@ export function LocalWhisperVideoToTextEngine() {
       if (worker) {
         // Release Whisper's native context before terminating its worker so
         // WebAssembly weights and inference buffers are freed deterministically.
-        try { await workerRequest(worker, { type: "release" }, [], "released"); } catch { /* Worker may already have failed. */ }
+        try { await workerRequest(worker, { type: "release" }, [], "released", undefined, 1_000); } catch { /* Worker may already have failed or timed out. */ }
         worker.terminate();
       }
       setTranscribing(false);
