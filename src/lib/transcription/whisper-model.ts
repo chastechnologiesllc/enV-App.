@@ -44,7 +44,7 @@ async function writeStoredModel(model: StoredModel): Promise<void> {
   } finally { db.close(); }
 }
 
-async function removeStoredModel(id = WHISPER_BASE_MODEL.id): Promise<void> {
+async function removeStoredModel(id: string = WHISPER_BASE_MODEL.id): Promise<void> {
   const db = await openDatabase();
   try {
     await new Promise<void>((resolve, reject) => {
