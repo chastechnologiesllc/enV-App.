@@ -59,22 +59,22 @@ test("All Tools preserves query URL state, category ordering, and progressive ex
   assert.match(tools, /search: \{ q: value \}/);
   assert.match(tools, /replace: true/);
   assert.match(tools, /setVisibleByCategory\(\{\}\)/);
-  assert.match(tools, /orderCategoriesForDiscovery\(CATEGORIES\)/);
+  assert.match(tools, /const alphabeticCollator = new Intl\.Collator\("en", \{ sensitivity: "base", numeric: true \}\)/);
+  assert.match(tools, /\.sort\(\(left, right\) => compareAlphabetically\(left\.name, right\.name\)\)/);
+  assert.match(tools, /\.filter\(\(match\) => match\.tool\.category === category\.id\)[\s\S]*?\.sort\(\(left, right\) => compareAlphabetically\(left\.tool\.name, right\.tool\.name\)/);
+  assert.doesNotMatch(tools, /orderCategoriesForDiscovery/);
   assert.match(tools, /title: "All enV Tools \| Workspaces, Studios & Everyday Tools"/);
   assert.match(tools, /Explore enV's full tools platform: development, design, business, commerce, creative media and productivity workspaces, plus focused everyday tools\./);
   assert.doesNotMatch(tools, /Calculators, Converters and Utilities \| enV|Find calculators, converters/);
 
   const categorySource = readFileSync(join(PROJECT_ROOT, "src/data/categories.ts"), "utf8");
-  const categoryOrder = categorySource.match(/export const CATEGORY_DISCOVERY_ORDER: CategoryId\[\] = \[([\s\S]*?)\];/)?.[1] ?? "";
-  const orderedIds = [...categoryOrder.matchAll(/"([a-z-]+)"/g)].map((match) => match[1]);
-  const categoryIds = [...categorySource.matchAll(/\bid:\s*"([a-z-]+)"/g)].map((match) => match[1]);
-  assert.equal(orderedIds.length, 43, "All 43 catalogue categories must have an explicit discovery position.");
-  assert.equal(new Set(orderedIds).size, orderedIds.length, "The category discovery order must not contain duplicate IDs.");
-  assert.deepEqual([...orderedIds].sort(), [...categoryIds].sort(), "Every category must appear exactly once in the discovery order.");
-  assert.ok(orderedIds.indexOf("developer") < orderedIds.indexOf("calculators"), "Developer workspaces must appear before calculators in the All Tools directory.");
-  assert.ok(orderedIds.indexOf("business") < orderedIds.indexOf("converters"), "Business workflows must appear before converters in the All Tools directory.");
-  assert.ok(orderedIds.indexOf("audio") < orderedIds.indexOf("calculators"), "Creative media categories must appear before everyday utilities.");
-  assert.match(categorySource, /function orderCategoriesForDiscovery/);
+  const categoryNames = [...categorySource.matchAll(/\bid:\s*"[a-z-]+"\s*,\s*name:\s*"((?:\\\\.|[^"\\\\])*)"/g)]
+    .map((match) => match[1]);
+  assert.deepEqual(
+    categoryNames,
+    [...categoryNames].sort((left, right) => left.localeCompare(right, "en", { sensitivity: "base", numeric: true })),
+    "Category labels in the catalogue metadata must remain alphabetical.",
+  );
 
   assert.match(tools, /INITIAL_TOOLS_PER_CATEGORY = 3/);
   assert.match(tools, /MORE_TOOLS_PER_CLICK = 6/);

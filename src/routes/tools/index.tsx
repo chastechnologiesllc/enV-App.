@@ -4,7 +4,7 @@ import { ChevronDown } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { ToolCard } from "@/components/tools/tool-card";
 import { SearchBox } from "@/components/tools/search-box";
-import { CATEGORIES, orderCategoriesForDiscovery } from "@/data/categories";
+import { CATEGORIES } from "@/data/categories";
 import { getSearchableTools, getToolsByCategory } from "@/lib/registry";
 import { searchToolResultsCached } from "@/lib/search-autocomplete";
 import { toolIcon } from "@/lib/icons";
@@ -15,8 +15,10 @@ import { decodeDiscoveryState } from "@/lib/discovery-filters";
 export const Route = createFileRoute("/tools/")({
   validateSearch: (search: Record<string, unknown>) => ({ q: decodeDiscoveryState(search).q }),
   head: () => {
-    const discoveryCategories = orderCategoriesForDiscovery(CATEGORIES);
-    const visibleTools = discoveryCategories.flatMap((category) =>
+    const alphabeticalCategories = [...CATEGORIES].sort((left, right) =>
+      compareAlphabetically(left.name, right.name)
+    );
+    const visibleTools = alphabeticalCategories.flatMap((category) =>
       canonicalSeoTools(getToolsByCategory(category.id).filter(isIndexableTool)).slice(0, 3)
     );
     return seoPageHead({
@@ -29,6 +31,9 @@ export const Route = createFileRoute("/tools/")({
   },
   component: Tools,
 });
+
+const alphabeticCollator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+const compareAlphabetically = (left: string, right: string) => alphabeticCollator.compare(left, right);
 
 const INITIAL_TOOLS_PER_CATEGORY = 3;
 const MORE_TOOLS_PER_CLICK = 6;
@@ -47,10 +52,18 @@ function Tools() {
   );
   const matchingResults = resultSet.matches;
   const sections = useMemo(
-    () => orderCategoriesForDiscovery(CATEGORIES).map((category) => ({
-      category,
-      matches: matchingResults.filter((match) => match.tool.category === category.id),
-    })).filter((section) => section.matches.length > 0),
+    () => [...CATEGORIES]
+      .sort((left, right) => compareAlphabetically(left.name, right.name))
+      .map((category) => ({
+        category,
+        matches: matchingResults
+          .filter((match) => match.tool.category === category.id)
+          .sort((left, right) =>
+            compareAlphabetically(left.tool.name, right.tool.name) ||
+            left.tool.id.localeCompare(right.tool.id)
+          ),
+      }))
+      .filter((section) => section.matches.length > 0),
     [matchingResults],
   );
 
