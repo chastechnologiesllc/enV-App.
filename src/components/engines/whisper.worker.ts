@@ -1,4 +1,4 @@
-import { WHISPER_TINY_MODEL } from "@/lib/transcription/whisper-model-config";
+import { WHISPER_BASE_MODEL } from "@/lib/transcription/whisper-model-config";
 
 type WhisperSegment = { text: string; start: number; end: number };
 type WorkerRequest =
@@ -21,7 +21,7 @@ let busy = false;
 async function loadRuntime(): Promise<WhisperRuntime> {
   if (!modulePromise) {
     modulePromise = (async () => {
-      const runtimeUrl = new URL(WHISPER_TINY_MODEL.runtimeUrl, self.location.origin).href;
+      const runtimeUrl = new URL(WHISPER_BASE_MODEL.runtimeUrl, self.location.origin).href;
       // Import the version-pinned same-origin runtime directly. This avoids
       // blob: script execution and therefore does not require weakening CSP.
       const runtimeModule = await import(/* @vite-ignore */ runtimeUrl) as { default?: WhisperFactory };
@@ -44,22 +44,22 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       const runtime = await loadRuntime();
       const bytes = new Uint8Array(message.model);
       try {
-        runtime.FS.writeFile("/whisper-tiny-q5_1.bin", bytes);
+        runtime.FS.writeFile("/whisper-base-q5_1.bin", bytes);
       } finally {
         bytes.fill(0);
       }
-      if (!runtime.initModel("/whisper-tiny-q5_1.bin")) {
-        runtime.FS.unlink("/whisper-tiny-q5_1.bin");
+      if (!runtime.initModel("/whisper-base-q5_1.bin")) {
+        runtime.FS.unlink("/whisper-base-q5_1.bin");
         throw new Error("Whisper rejected the installed model file.");
       }
-      runtime.FS.unlink("/whisper-tiny-q5_1.bin");
+      runtime.FS.unlink("/whisper-base-q5_1.bin");
       whisper = runtime;
       self.postMessage({ type: "ready" });
       return;
     }
     if (message.type === "transcribe") {
       if (!whisper || busy) throw new Error("The local Whisper model is not ready.");
-      const maxAudioBytes = WHISPER_TINY_MODEL.chunkSeconds * 16_000 * Float32Array.BYTES_PER_ELEMENT;
+      const maxAudioBytes = WHISPER_BASE_MODEL.chunkSeconds * 16_000 * Float32Array.BYTES_PER_ELEMENT;
       if (message.audio.byteLength === 0 || message.audio.byteLength > maxAudioBytes) {
         throw new Error("The audio segment is too large for low-memory transcription. Try the video again.");
       }
