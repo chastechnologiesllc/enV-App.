@@ -122,7 +122,7 @@ assert.match(shell, /\(!toolAccessGateRequired \|\| toolAccessCurrentlyUnlocked\
 
 assert.match(shell, /Open Wallet/, "Signed-in users must be able to open Wallet from the under-tool access checklist.");
 assert.match(shell, /Allow ads instead/, "Signed-in users may explicitly opt into ads after an insufficient token balance on eligible tools.");
-assert.match(shell, /Manage advertising preferences/, "Visitors can reopen Privacy preferences to grant advertising consent.");
+assert.match(shell, /Advertising preferences/, "Visitors can reopen Privacy preferences from the under-tool access checklist.");
 assert.match(shell, /Advertising was blocked or unavailable/, "A blocked ad placement must keep the guest tool locked and show the signup path.");
 assert.match(shell, /This tool does not support advertising[\s\S]*never available as a free no-ad tool/, "Ad-excluded active tools must never offer free guest access.");
 assert.match(shell, /Sign in to use this tool with enV tokens/, "Guests of token-only tools receive a sign-in message only after attempting to run.");
