@@ -59,7 +59,7 @@ test("All Tools preserves query URL state, category ordering, and progressive ex
   assert.match(tools, /search: \{ q: value \}/);
   assert.match(tools, /replace: true/);
   assert.match(tools, /setVisibleByCategory\(\{\}\)/);
-  assert.match(tools, /const alphabeticCollator = new Intl\.Collator\("en", \{ sensitivity: "base", numeric: true \}\)/);
+  assert.match(tools, /const alphabeticCollator = new Intl\.Collator\("en", \{ sensitivity: "base", numeric: true, ignorePunctuation: true \}\)/);
   assert.match(tools, /\.sort\(\(left, right\) => compareAlphabetically\(left\.name, right\.name\)\)/);
   assert.match(tools, /\.filter\(\(match\) => match\.tool\.category === category\.id\)[\s\S]*?\.sort\(\(left, right\) => compareAlphabetically\(left\.tool\.name, right\.tool\.name\)/);
   assert.doesNotMatch(tools, /orderCategoriesForDiscovery/);
@@ -70,9 +70,10 @@ test("All Tools preserves query URL state, category ordering, and progressive ex
   const categorySource = readFileSync(join(PROJECT_ROOT, "src/data/categories.ts"), "utf8");
   const categoryNames = [...categorySource.matchAll(/\bid:\s*"[a-z-]+"\s*,\s*name:\s*"((?:\\\\.|[^"\\\\])*)"/g)]
     .map((match) => match[1]);
+  const categoryCollator = new Intl.Collator("en", { sensitivity: "base", numeric: true, ignorePunctuation: true });
   assert.deepEqual(
     categoryNames,
-    [...categoryNames].sort((left, right) => left.localeCompare(right, "en", { sensitivity: "base", numeric: true })),
+    [...categoryNames].sort((left, right) => categoryCollator.compare(left, right)),
     "Category labels in the catalogue metadata must remain alphabetical.",
   );
 

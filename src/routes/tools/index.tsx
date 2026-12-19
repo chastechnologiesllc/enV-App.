@@ -32,7 +32,7 @@ export const Route = createFileRoute("/tools/")({
   component: Tools,
 });
 
-const alphabeticCollator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+const alphabeticCollator = new Intl.Collator("en", { sensitivity: "base", numeric: true, ignorePunctuation: true });
 const compareAlphabetically = (left: string, right: string) => alphabeticCollator.compare(left, right);
 
 const INITIAL_TOOLS_PER_CATEGORY = 3;
