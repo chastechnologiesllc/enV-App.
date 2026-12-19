@@ -1,8 +1,8 @@
 import { registerEnVServiceWorker } from "@/lib/offline/tool-package-client";
 import { WHISPER_RUNTIME_MANIFEST } from "./whisper-runtime-manifest";
 
-import { WHISPER_TINY_MODEL } from "./whisper-model-config";
-export { WHISPER_TINY_MODEL } from "./whisper-model-config";
+import { WHISPER_BASE_MODEL } from "./whisper-model-config";
+export { WHISPER_BASE_MODEL } from "./whisper-model-config";
 
 const DATABASE = "env-local-models";
 const STORE = "models";
@@ -24,7 +24,7 @@ async function readStoredModel(): Promise<StoredModel | null> {
   const db = await openDatabase();
   try {
     return await new Promise((resolve, reject) => {
-      const request = db.transaction(STORE, "readonly").objectStore(STORE).get(WHISPER_TINY_MODEL.id);
+      const request = db.transaction(STORE, "readonly").objectStore(STORE).get(WHISPER_BASE_MODEL.id);
       request.onsuccess = () => resolve((request.result as StoredModel | undefined) ?? null);
       request.onerror = () => reject(request.error ?? new Error("The local model cache could not be read."));
     });
@@ -44,7 +44,7 @@ async function writeStoredModel(model: StoredModel): Promise<void> {
   } finally { db.close(); }
 }
 
-async function removeStoredModel(id = WHISPER_TINY_MODEL.id): Promise<void> {
+async function removeStoredModel(id = WHISPER_BASE_MODEL.id): Promise<void> {
   const db = await openDatabase();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -56,13 +56,7 @@ async function removeStoredModel(id = WHISPER_TINY_MODEL.id): Promise<void> {
   } finally { db.close(); }
 }
 
-async function removeLegacyBaseModel(): Promise<void> {
-  // Remove the previous 57 MiB model before installing Tiny. Keeping both
-  // models on constrained phones needlessly doubles the offline storage cost.
-  await removeStoredModel("whisper-base-q5_1");
-}
-
-async function digestBlob(blob: Blob): Promise<string> {
+legacy Base deletion helperasync function digestBlob(blob: Blob): Promise<string> {
   const bytes = await blob.arrayBuffer();
   try {
     const digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -74,8 +68,8 @@ async function digestBlob(blob: Blob): Promise<string> {
 
 async function getStoredModel(): Promise<StoredModel | null> {
   const stored = await readStoredModel();
-  if (!stored || stored.bytes !== WHISPER_TINY_MODEL.bytes || stored.blob.size !== WHISPER_TINY_MODEL.bytes ||
-      stored.sha256 !== WHISPER_TINY_MODEL.sha256) return null;
+  if (!stored || stored.bytes !== WHISPER_BASE_MODEL.bytes || stored.blob.size !== WHISPER_BASE_MODEL.bytes ||
+      stored.sha256 !== WHISPER_BASE_MODEL.sha256) return null;
   // The complete model is checksum-verified before its first cache write. Avoid
   // allocating another 31 MiB ArrayBuffer every time the tool screen is opened.
   return stored;
@@ -88,7 +82,7 @@ async function getStoredAndVerify(): Promise<StoredModel | null> {
   // before they are passed into the on-device WASM runtime.
   if (verifiedInstalledAt === stored.installedAt) return stored;
   const digest = await digestBlob(stored.blob);
-  if (digest !== WHISPER_TINY_MODEL.sha256) {
+  if (digest !== WHISPER_BASE_MODEL.sha256) {
     verifiedInstalledAt = null;
     await removeStoredModel();
     return null;
@@ -101,7 +95,7 @@ async function isWhisperRuntimeCached(): Promise<boolean> {
   if (!("caches" in globalThis) || !/^[a-f0-9]{64}$/.test(WHISPER_RUNTIME_MANIFEST.sha256) ||
       !Number.isSafeInteger(WHISPER_RUNTIME_MANIFEST.bytes) || WHISPER_RUNTIME_MANIFEST.bytes <= 0) return false;
   const cache = await caches.open(WHISPER_RUNTIME_MANIFEST.cacheName);
-  const request = new Request(new URL(WHISPER_TINY_MODEL.runtimeUrl, location.origin).href);
+  const request = new Request(new URL(WHISPER_BASE_MODEL.runtimeUrl, location.origin).href);
   const response = await cache.match(request);
   return Boolean(response && response.headers.get("x-env-whisper-runtime-sha256") === WHISPER_RUNTIME_MANIFEST.sha256 &&
     Number(response.headers.get("x-env-whisper-runtime-bytes") ?? 0) === WHISPER_RUNTIME_MANIFEST.bytes);
@@ -138,17 +132,16 @@ export async function installWhisperModel(options: { signal?: AbortSignal; onPro
     throw new Error("This browser does not support secure offline storage required for local transcription.");
   }
   const existingModel = await getStoredAndVerify();
-  await removeLegacyBaseModel();
   const estimate = await navigator.storage?.estimate?.();
   const available = typeof estimate?.quota === "number" && typeof estimate?.usage === "number"
     ? estimate.quota - estimate.usage : undefined;
   const expectedRuntimeSizeBytes = Number.isSafeInteger(WHISPER_RUNTIME_MANIFEST.bytes) ? WHISPER_RUNTIME_MANIFEST.bytes : 0;
-  const requiredInstallBytes = WHISPER_TINY_MODEL.bytes + Math.max(0, expectedRuntimeSizeBytes);
+  const requiredInstallBytes = WHISPER_BASE_MODEL.bytes + Math.max(0, expectedRuntimeSizeBytes);
   // Leave room for IndexedDB bookkeeping and browser-managed write overhead.
   // The model itself is streamed and stored as a Blob; do not demand a second
   // full copy of the old Base model on devices with limited free space.
   if (!existingModel && available !== undefined && available < requiredInstallBytes + 16 * 1024 * 1024) {
-    throw new Error("Not enough free storage to install the offline speech model. Free about 50 MB and try again.");
+    throw new Error("Not enough free storage to install the offline speech model. Free about 75 MB and try again.");
   }
   if (navigator.storage?.persist) {
     try { await navigator.storage.persist(); } catch { /* Non-persistent storage can still be used. */ }
@@ -160,7 +153,7 @@ export async function installWhisperModel(options: { signal?: AbortSignal; onPro
     throw new Error("The pinned local Whisper runtime has not been published yet. Reconnect after the runtime installation becomes available.");
   }
   await ensureServiceWorkerControlsPage();
-  const runtimeRequest = new Request(new URL(WHISPER_TINY_MODEL.runtimeUrl, location.origin).href);
+  const runtimeRequest = new Request(new URL(WHISPER_BASE_MODEL.runtimeUrl, location.origin).href);
   const runtimeResponse = await fetch(runtimeRequest, { signal: options.signal, credentials: "same-origin", cache: "no-cache" });
   const runtimeType = (runtimeResponse.headers.get("content-type") ?? "").toLowerCase();
   const runtimeDigest = runtimeResponse.headers.get("x-env-whisper-runtime-sha256");
@@ -170,7 +163,7 @@ export async function installWhisperModel(options: { signal?: AbortSignal; onPro
     throw new Error("The external Whisper runtime failed its version or integrity check.");
   }
   options.onProgress?.(10);
-  const workletResponse = await fetch(new URL(WHISPER_TINY_MODEL.workletUrl, location.origin), {
+  const workletResponse = await fetch(new URL(WHISPER_BASE_MODEL.workletUrl, location.origin), {
     signal: options.signal, credentials: "same-origin", cache: "no-cache",
   });
   const workletType = (workletResponse.headers.get("content-type") ?? "").toLowerCase();
@@ -180,13 +173,17 @@ export async function installWhisperModel(options: { signal?: AbortSignal; onPro
 
   options.onProgress?.(15);
   const existing = await getStoredAndVerify();
-  if (existing) { options.onProgress?.(100); return; }
-  const response = await fetch(WHISPER_TINY_MODEL.url, {
+  if (existing) {
+    await removeStoredModel("whisper-tiny-q5_1");
+    options.onProgress?.(100);
+    return;
+  }
+  const response = await fetch(WHISPER_BASE_MODEL.url, {
     signal: options.signal, mode: "cors", credentials: "omit", redirect: "follow", cache: "no-store",
   });
   if (!response.ok || !response.body) throw new Error("The Whisper model download failed. Check your connection and try again.");
   const declaredLength = Number(response.headers.get("content-length") ?? 0);
-  if (declaredLength && declaredLength !== WHISPER_TINY_MODEL.bytes) throw new Error("The model host returned an unexpected file size.");
+  if (declaredLength && declaredLength !== WHISPER_BASE_MODEL.bytes) throw new Error("The model host returned an unexpected file size.");
 
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -200,12 +197,12 @@ export async function installWhisperModel(options: { signal?: AbortSignal; onPro
       if (options.signal?.aborted) throw new DOMException("Download cancelled.", "AbortError");
       if (value) {
         received += value.byteLength;
-        if (received > WHISPER_TINY_MODEL.bytes) throw new Error("The downloaded model exceeded its expected size.");
+        if (received > WHISPER_BASE_MODEL.bytes) throw new Error("The downloaded model exceeded its expected size.");
         chunks.push(value);
-        options.onProgress?.(Math.min(99, 15 + Math.floor(received / WHISPER_TINY_MODEL.bytes * 84)));
+        options.onProgress?.(Math.min(99, 15 + Math.floor(received / WHISPER_BASE_MODEL.bytes * 84)));
       }
     }
-    if (received !== WHISPER_TINY_MODEL.bytes) throw new Error("The model download was incomplete. It was not installed.");
+    if (received !== WHISPER_BASE_MODEL.bytes) throw new Error("The model download was incomplete. It was not installed.");
     for (const chunk of chunks) {
       if (!(chunk.buffer instanceof ArrayBuffer)) {
         throw new Error("The downloaded model buffer is not compatible with secure local storage.");
@@ -232,10 +229,11 @@ export async function installWhisperModel(options: { signal?: AbortSignal; onPro
   }
   if (!blob) throw new Error("The downloaded model could not be prepared for local storage.");
   const digest = await digestBlob(blob);
-  if (digest !== WHISPER_TINY_MODEL.sha256) throw new Error("The Whisper model failed its SHA-256 integrity check.");
+  if (digest !== WHISPER_BASE_MODEL.sha256) throw new Error("The Whisper model failed its SHA-256 integrity check.");
   const installedAt = Date.now();
-  await writeStoredModel({ id: WHISPER_TINY_MODEL.id, blob, bytes: WHISPER_TINY_MODEL.bytes, sha256: digest, installedAt });
+  await writeStoredModel({ id: WHISPER_BASE_MODEL.id, blob, bytes: WHISPER_BASE_MODEL.bytes, sha256: digest, installedAt });
   verifiedInstalledAt = installedAt;
+  await removeStoredModel("whisper-tiny-q5_1");
   options.onProgress?.(100);
 }
 
