@@ -154,6 +154,8 @@ export function ToolShell({
         )
       : offlineAllowanceAccessAvailable);
 
+  const showAccessChecklist = toolAccessGateRequired && !toolAccessCurrentlyUnlocked;
+
   // Revoke an ad-backed unlock if an extension later hides/removes the frame.
   // The same check also runs before each execution entry point below.
   useEffect(() => {
@@ -293,7 +295,7 @@ export function ToolShell({
     }
     if (accessAuthPending) return "Checking your enV account. Try again in a moment.";
     if (toolAccessFailure === "verification_failed") {
-      return "enV could not verify access. No tokens were charged. Please retry.";
+      return "Wallet access could not be verified. Please retry the access check.";
     }
     if (accessUser && tokenAccessAvailable && toolAccessFailure !== "insufficient_tokens") {
       return "Checking your enV access. Try again in a moment.";
@@ -399,7 +401,7 @@ export function ToolShell({
       if (!response.ok || payload?.ok !== true || !payload.data?.reservationId) {
         return {
           ok: false as const,
-          message: payload?.message ?? "Token access could not be approved. No tokens were charged.",
+          message: payload?.message ?? "Wallet access could not be approved.",
           errorCode: payload?.error,
         };
       }
@@ -709,7 +711,7 @@ export function ToolShell({
 
     if (tokenOnlyGateEnabled) {
       if (!tokenAccessAvailable) {
-        return { ...base, title: "An enV token price is required", message: "This tool does not support ads, and its token price has not been approved yet. It remains locked; there is no free or advertising bypass." };
+        return { ...base, title: "An enV token price is required", message: "This tool does not support ads. Access stays locked until its token price is approved." };
       }
       if (toolAccessFailure === "insufficient_tokens") {
         return { ...base, showWallet: true, title: "Not enough enV tokens", message: "This tool is token-only. Add enV tokens to your Wallet to continue; advertising cannot unlock this tool." };
@@ -721,7 +723,7 @@ export function ToolShell({
     }
 
     if (tokenAccessAvailable && toolAccessFailure === "verification_failed") {
-      return { ...base, showRetryTokens: true, showWallet: true, title: "Could not verify token access", message: "No tokens were charged. Retry the Wallet check, or open your Wallet to review your balance." };
+      return { ...base, showRetryTokens: true, showWallet: true, title: "Could not verify token access", message: "Wallet access could not be verified. Retry the access check or open Wallet." };
     }
 
     if (tokenAccessAvailable && toolAccessFailure === "insufficient_tokens") {
@@ -963,81 +965,87 @@ export function ToolShell({
             onUnlocked={grantToolAccess}
           />
         ) : null}
-        {toolAccessGateRequired && !toolAccessCurrentlyUnlocked ? (
-          <div className="flex min-h-[260px] w-full items-center justify-center p-3 sm:p-6">
-            <section
-              className="w-full max-w-xl rounded-2xl border border-border bg-surface p-5 text-fg shadow-xl sm:p-7"
-              role="region"
-              aria-label="Tool access required"
-              aria-live="polite"
-            >
-              <div className="flex items-start gap-3">
-                <span
-                  className={`grid size-10 shrink-0 place-items-center rounded-xl bg-surface-2 text-fg${accessPrompt.loading ? "" : " invisible"}`}
-                  aria-hidden="true"
-                >
-                  <span className="size-5 animate-spin rounded-full border-2 border-current border-r-transparent" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <h2 className="text-base font-semibold tracking-tight">{accessPrompt.title}</h2>
-                  <p className="mt-1 text-sm leading-6 text-muted">{accessPrompt.message}</p>
-                </div>
-              </div>
-              {accessNotice ? <p className="mt-3 rounded-lg border border-danger/30 bg-surface-2 px-3 py-2 text-xs text-danger" role="alert">{accessNotice}</p> : null}
-              <div className="mt-5 flex flex-wrap items-center gap-2">
-                {accessPrompt.showSignup ? (
-                  <Link to="/signup" className="inline-flex min-h-10 items-center justify-center rounded-lg bg-fg px-4 py-2 text-sm font-semibold text-bg hover:opacity-90">
-                    Sign up to use enV without ads
-                  </Link>
-                ) : null}
-                {accessPrompt.showLogin ? (
-                  <Link to="/login" className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-4 py-2 text-sm font-semibold text-fg hover:bg-surface-2">
-                    Sign in
-                  </Link>
-                ) : null}
-                {accessPrompt.showWallet ? (
-                  <Link to="/wallet" className="inline-flex min-h-10 items-center justify-center rounded-lg bg-fg px-4 py-2 text-sm font-semibold text-bg hover:opacity-90">
-                    Buy enV tokens
-                  </Link>
-                ) : null}
-                {accessPrompt.showAllowAds ? (
-                  <button type="button" onClick={enableAdsterraFallback} className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-4 py-2 text-sm font-semibold text-fg hover:bg-surface-2">
-                    Allow ads instead
-                  </button>
-                ) : null}
-                {accessPrompt.showPrivacy ? (
-                  <Link to="/privacy" className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-4 py-2 text-sm font-semibold text-fg hover:bg-surface-2">
-                    Manage advertising preferences
-                  </Link>
-                ) : null}
-                {accessPrompt.showRetryAds ? (
-                  <button type="button" onClick={retryAdsterraPlacement} className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-4 py-2 text-sm font-semibold text-fg hover:bg-surface-2">
-                    Retry ad loading
-                  </button>
-                ) : null}
-                {accessPrompt.showRetryTokens ? (
-                  <button type="button" onClick={retryTokenAccess} className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-4 py-2 text-sm font-semibold text-fg hover:bg-surface-2">
-                    Retry access check
-                  </button>
-                ) : null}
-              </div>
-              {accessPrompt.loading ? <p className="mt-4 text-xs text-muted">The tool remains locked until enV verifies an allowed access route.</p> : null}
-            </section>
-          </div>
-        ) : (
-          <ToolExecutionTelemetryContext.Provider value={executionTelemetry}>
-            {toolContent}
-          </ToolExecutionTelemetryContext.Provider>
-        )}
-        {accessNotice ? (
-          <div className="pointer-events-none fixed inset-x-4 top-20 z-[100] mx-auto max-w-lg" role="status" aria-live="polite">
-            <p className="rounded-xl border border-border bg-surface px-4 py-3 text-sm leading-5 text-fg shadow-lg">
-              {accessNotice}
-            </p>
-          </div>
-        ) : null}
-        {!minimal && !isFullscreen && tool.category !== "creators" ? <ToolCommunityPanel toolId={tool.id} discussionHref={"/community" + toolPath(tool)} initialFeed={initialCommunityFeed} /> : null}
+        <ToolExecutionTelemetryContext.Provider value={executionTelemetry}>
+          {toolContent}
+        </ToolExecutionTelemetryContext.Provider>
+
       </section>
+
+      {showAccessChecklist ? (
+        <section
+          className="mt-3 rounded-xl border border-border bg-surface px-3 py-3 sm:px-4"
+          role="region"
+          aria-label="Access checklist"
+          aria-live="polite"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold">Access checklist</h2>
+            <span className="text-xs text-muted">Runs in the background</span>
+          </div>
+          <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-3 sm:gap-3">
+            <li className="flex items-center justify-between gap-2 rounded-md bg-surface-2 px-2 py-1.5">
+              <span className="text-muted">Account</span>
+              <span className="font-medium">{accessAuthPending ? "Checking" : accessUser ? "Verified" : "Guest"}</span>
+            </li>
+            <li className="flex items-center justify-between gap-2 rounded-md bg-surface-2 px-2 py-1.5">
+              <span className="text-muted">Connection</span>
+              <span className="font-medium">{applicationOnline ? "Online" : "Offline"}</span>
+            </li>
+            <li className="flex items-center justify-between gap-2 rounded-md bg-surface-2 px-2 py-1.5">
+              <span className="text-muted">Access route</span>
+              <span className="font-medium">{toolAccessFailure ? "Needs attention" : accessPrompt.loading ? "Checking" : "Action needed"}</span>
+            </li>
+          </ul>
+          {accessNotice ? (
+            <p className="mt-2 text-xs text-danger" role="status">{accessNotice}</p>
+          ) : accessPrompt.loading ? (
+            <p className="mt-2 text-xs text-muted">The tool stays on screen while access is checked. Run actions unlock when a valid route is confirmed.</p>
+          ) : (
+            <p className="mt-2 text-xs text-muted">{accessPrompt.message}</p>
+          )}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {accessPrompt.showSignup ? (
+              <Link to="/signup" className="inline-flex min-h-9 items-center justify-center rounded-lg bg-fg px-3 py-1.5 text-xs font-semibold text-bg hover:opacity-90">
+                Sign up to use enV without ads
+              </Link>
+            ) : null}
+            {accessPrompt.showLogin ? (
+              <Link to="/login" className="inline-flex min-h-9 items-center justify-center rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-fg hover:bg-surface-2">
+                Sign in
+              </Link>
+            ) : null}
+            {accessPrompt.showWallet ? (
+              <Link to="/wallet" className="inline-flex min-h-9 items-center justify-center rounded-lg bg-fg px-3 py-1.5 text-xs font-semibold text-bg hover:opacity-90">
+                Open Wallet
+              </Link>
+            ) : null}
+            {accessPrompt.showAllowAds ? (
+              <button type="button" onClick={enableAdsterraFallback} className="inline-flex min-h-9 items-center justify-center rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-fg hover:bg-surface-2">
+                Allow ads instead
+              </button>
+            ) : null}
+            {accessPrompt.showPrivacy ? (
+              <Link to="/privacy" className="inline-flex min-h-9 items-center justify-center rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-fg hover:bg-surface-2">
+                Advertising preferences
+              </Link>
+            ) : null}
+            {accessPrompt.showRetryAds ? (
+              <button type="button" onClick={retryAdsterraPlacement} className="inline-flex min-h-9 items-center justify-center rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-fg hover:bg-surface-2">
+                Retry ad check
+              </button>
+            ) : null}
+            {accessPrompt.showRetryTokens ? (
+              <button type="button" onClick={retryTokenAccess} className="inline-flex min-h-9 items-center justify-center rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-fg hover:bg-surface-2">
+                Retry access check
+              </button>
+            ) : null}
+          </div>
+        </section>
+      ) : accessNotice ? (
+        <p className="mt-3 text-xs text-muted" role="status">{accessNotice}</p>
+      ) : null}
+
+      {!minimal && !isFullscreen && tool.category !== "creators" ? <ToolCommunityPanel toolId={tool.id} discussionHref={"/community" + toolPath(tool)} initialFeed={initialCommunityFeed} /> : null}
 
       {!isFullscreen && adsterraAdsEnabled ? (
         <>

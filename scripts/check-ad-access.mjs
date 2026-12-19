@@ -5,7 +5,6 @@ import { resolve } from "node:path";
 const read = (path) => readFileSync(resolve(path), "utf8");
 const root = read("src/routes/__root.tsx");
 const shell = read("src/components/tools/tool-shell.tsx");
-const blockedAccessUi = shell.split("{toolAccessGateRequired && !toolAccessCurrentlyUnlocked ? (")[1]?.split("<ToolExecutionTelemetryContext.Provider")[0] ?? "";
 const executionActions = read("src/lib/billing/tool-execution-actions.ts");
 const worldLabRoute = read("src/routes/tools/$category/$slug.tsx");
 const worldLab = read("src/components/world-lab/world-lab.tsx");
@@ -88,13 +87,15 @@ assert.match(shell, /toolAccessGateRequired = adAccessGateEnabled \|\| tokenOnly
 assert.match(shell, /const tokenAccessAvailable = hasApprovedToolAccessPrice\(tool\.id\)/, "Online token access must use separately approved prices, independently of offline eligibility.");
 assert.doesNotMatch(shell, /adAccessGateEnabled =\s*import\.meta\.env\.VITE_AD_ACCESS_GATE_ENABLED === "true" &&\s*toolAdEligible &&\s*isPaidHybridAccessToolId/, "An approved token-price list must never narrow the Adsterra access gate.");
 assert.match(shell, /toolAccessGateRequired && !toolAccessCurrentlyUnlocked/, "Tool actions must remain blocked until a valid access route unlocks them.");
-assert.match(shell, /toolAccessGateRequired && !toolAccessCurrentlyUnlocked\s*\?\s*\(/, "The access gate must replace and unmount locked tool content until access is verified.");
-assert.match(shell, /ToolExecutionTelemetryContext\.Provider value=\{executionTelemetry\}[\s\S]*\{toolContent\}/, "Tool content must mount only after an approved access route unlocks it.");
+assert.doesNotMatch(shell, /<div className="flex min-h-\[260px\] w-full items-center justify-center/, "Access must never replace tool content with a blocking card.");
+assert.match(shell, /<ToolExecutionTelemetryContext\.Provider value=\{executionTelemetry\}>\s*\{toolContent\}\s*<\/ToolExecutionTelemetryContext\.Provider>/, "Tool content must remain mounted while access checks run.");
+assert.match(shell, /const showAccessChecklist = toolAccessGateRequired && !toolAccessCurrentlyUnlocked/, "Checklist state must not determine whether the tool is mounted.");
 assert.match(shell, /onClickCapture=\{\(event\) => \{[\s\S]*blockToolAction\(event\)/, "Run buttons must be stopped before their tool handlers when access is not ready.");
 assert.match(shell, /onSubmitCapture=\{\(event\) => \{[\s\S]*blockToolAction\(event\)/, "Form submissions must be stopped before tool execution when access is not ready.");
 assert.match(shell, /onChangeCapture=\{\(event\) => \{[\s\S]*target\.type === "file"[\s\S]*blockToolAction\(event\)/, "File-triggered processing must remain behind the access check.");
 assert.match(shell, /onDropCapture=\{\(event\) => \{[\s\S]*blockToolAction\(event\)/, "Dropped files must remain behind the access check.");
-assert.match(shell, /accessNotice[\s\S]*role="status" aria-live="polite"/, "A short message appears only after an access-blocked action.");
+assert.match(shell, /accessNotice[\s\S]*role="status"/, "Blocked-action feedback must be placed in the inline checklist, not a top-of-screen toast.");
+assert.doesNotMatch(shell, /pointer-events-none fixed inset-x-4 top-20/, "Access checks and failures must not use a floating overlay.");
 assert.match(shell, /setTimeout\(\(\) => \{[\s\S]*setAccessNotice\(null\)[\s\S]*4_500/, "Access feedback must clear automatically instead of persisting as a gate panel.");
 assert.match(shell, /online=\{applicationOnline\}/, "The access gate must receive verified enV origin reachability.");
 assert.match(shell, /tokenAccessAvailable=\{tokenAccessAvailable\}/, "The access gate must receive the independent approved-price state.");
@@ -108,8 +109,8 @@ assert.match(gate, /return null;/, "The access controller must have no visible U
 assert.doesNotMatch(gate, /<section|<button|<Link|<dialog/, "The access controller must not render a card, chooser, or popup.");
 assert.doesNotMatch(gate, /Create an enV account|Add enV tokens in Wallet|Continue with enV tokens|Allow ads and continue|Continue with Adsterra|Allow Adsterra/i, "The hidden access controller must not contain visible access messages or provider labels.");
 assert.match(shell, /Sign up to use enV without ads/, "Guests who reject ads or use an ad-blocked browser must be offered account creation.");
-assert.ok(blockedAccessUi.length > 0, "Locked tools must render a persistent access panel instead of mounting their execution UI.");
-assert.match(blockedAccessUi, /Sign up to use enV without ads/, "Guests must be offered account creation for ad-free access.");
+assert.match(shell, /aria-label="Access checklist"[\s\S]*Runs in the background[\s\S]*\{toolContent\}/, "Access status and recovery actions must be placed underneath the still-mounted tool.");
+
 assert.match(shell, /if \(adsterraConsent !== "granted"\) \{\s*return \{ \.\.\.base, showSignup: true, showLogin: true, showPrivacy: true/, "Guests who reject optional advertising must be asked to sign up or change their Privacy choice.");
 assert.match(shell, /if \(adsterraLoadFailed \|\| !adsterraPlacementLoaded\)[\s\S]*showSignup: true/, "Guests must not unlock a tool when a browser blocks the ad placement.");
 assert.match(shell, /if \(tokenAccessAvailable && toolAccessFailure === "insufficient_tokens"\)[\s\S]*showWallet: true, showAllowAds: true/, "Signed-in users with insufficient tokens must be offered Wallet or explicit advertising fallback.");
@@ -127,7 +128,7 @@ assert.match(shell, /Checking your enV access\. Try again in a moment\./, "Signe
 assert.match(shell, /Enable optional advertising in Privacy preferences, or sign in to use enV tokens/, "Guests without saved advertising consent receive an on-demand neutral message.");
 assert.match(shell, /Reconnect to verify access/, "Offline access failure is explained only after a blocked tool action.");
 assert.match(shell, /autoUseTokens=\{Boolean\(accessUser && tokenAccessAvailable && applicationOnline\)\}/, "Approved token prices are checked silently for signed-in online users.");
-assert.match(gate, /onAccessFailure/, "The hidden access controller must report a blocked reason for an on-demand message.");
+assert.match(gate, /onAccessFailure/, "The hidden access controller must report access failures for the checklist underneath the tool.");
 assert.match(gate, /accessUnlocked/, "The hidden access controller must prepare a new reservation after a paid run finishes.");
 assert.match(placementAccess, /ADSTERRA_ACCESS_LOAD_TIMEOUT_MS = 20_000/, "Adsterra access must use a bounded placement-load timeout.");
 assert.match(placementAccess, /removeEventListener/, "The placement-load waiter must remove its listener after success or timeout.");
