@@ -58,7 +58,11 @@ export function ToolShell({
   const [adPlacementRetryNonce, setAdPlacementRetryNonce] = useState(0);
   const [adsterraFallbackEnabled, setAdsterraFallbackEnabled] = useState(getAdsterraTokenFallback);
   const [forceAdsterraFallback, setForceAdsterraFallback] = useState(false);
-  const { user: accessUser, isPending: accessAuthPending } = useCurrentUserState();
+  const { user: sessionUser, isPending: accessAuthPending } = useCurrentUserState();
+  // Auth-disabled builds expose DEV_USER for local UI conveniences. It is not
+  // a real authenticated account and must use the public guest ad-access route,
+  // never the wallet reservation route.
+  const accessUser = sessionUser && !sessionUser.isDevFallback ? sessionUser : null;
   const accessToolIds = String(import.meta.env.VITE_AD_ACCESS_TOOL_IDS ?? "");
   const tokenAccessAvailable = hasApprovedToolAccessPrice(tool.id);
   // Every active tool requires a verified access route. Ads-eligible tools use

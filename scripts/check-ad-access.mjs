@@ -75,6 +75,8 @@ assert.match(accessModeTests, /signed-in users can use eligible unpriced tools w
 assert.match(accessModeTests, /an approved affordable token route always takes priority over advertising/);
 assert.match(shell, /This tool has no approved token price yet\. Enable ads in Settings to continue\./, "Signed-in users of unpriced eligible tools must get an accurate settings message.");
 assert.match(shell, /isAdsterraQualifiedTool\(tool\)/, "Adsterra eligibility must use the explicitly requested Studio/Labs/AI/high-end exclusions.");
+assert.match(shell, /const accessUser = sessionUser && !sessionUser\.isDevFallback \? sessionUser : null/, "Auth-disabled DEV_USER must be treated as a public guest, never as a wallet-authenticated account.");
+assert.match(shell, /autoUseTokens=\{Boolean\(accessUser && tokenAccessAvailable && applicationOnline\)\}/, "Only a real authenticated account may initiate the token reservation at page entry.");
 assert.match(shell, /const adAccessGateEnabled = tool\.status === "active" && toolAdEligible;/, "Every active ad-eligible tool must use the Adsterra access gate regardless of public environment flags.");
 assert.doesNotMatch(shell, /VITE_AD_ACCESS_GATE_ENABLED|accessGateEnabled/, "No public environment switch may disable active Web tool access enforcement.");
 assert.doesNotMatch(env, /^VITE_AD_ACCESS_GATE_ENABLED=/m, "The Web environment template must not expose an access bypass switch.");
