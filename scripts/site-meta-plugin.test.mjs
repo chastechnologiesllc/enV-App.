@@ -61,7 +61,7 @@ test("All Tools preserves query URL state, category ordering, and progressive ex
   assert.match(tools, /setVisibleByCategory\(\{\}\)/);
   assert.match(tools, /const alphabeticCollator = new Intl\.Collator\("en", \{ sensitivity: "base", numeric: true, ignorePunctuation: true \}\)/);
   assert.match(tools, /\.sort\(\(left, right\) => compareAlphabetically\(left\.name, right\.name\)\)/);
-  assert.match(tools, /\.filter\(\(match\) => match\.tool\.category === category\.id\)[\s\S]*?\.sort\(\(left, right\) => compareAlphabetically\(left\.tool\.name, right\.tool\.name\)/);
+  assert.match(tools, /\.filter\(\(match\) => match\.tool\.category === category\.id\)[\s\S]*?\.sort\(\(left, right\) =>\s*compareAlphabetically\(left\.tool\.name, right\.tool\.name\)/);
   assert.doesNotMatch(tools, /orderCategoriesForDiscovery/);
   assert.match(tools, /title: "All enV Tools \| Workspaces, Studios & Everyday Tools"/);
   assert.match(tools, /Explore enV's full tools platform: development, design, business, commerce, creative media and productivity workspaces, plus focused everyday tools\./);
