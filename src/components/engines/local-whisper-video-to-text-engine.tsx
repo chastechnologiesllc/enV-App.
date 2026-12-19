@@ -67,8 +67,7 @@ export function LocalWhisperVideoToTextEngine() {
   const [installed, setInstalled] = useState(false);
   const [dialog, setDialog] = useState(false);
   const [installing, setInstalling] = useState(false);
-  const [installProgress, setInstallProgress] = useState(0);
-  const [transcribing, setTranscribing] = useState(false);
+    const [transcribing, setTranscribing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [output, setOutput] = useState("");
@@ -88,13 +87,13 @@ export function LocalWhisperVideoToTextEngine() {
   const install = async () => {
     setInstalling(true);
     setError(null);
-    setInstallProgress(0);
     try {
-      await installWhisperBase({ onProgress: setInstallProgress });
+      await installWhisperBase();
       setInstalled(true);
       setDialog(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The on-device Whisper dependencies could not be installed.");
+      setError(cause instanceof Error ? cause.message : "The on-device dependencies could not be installed.");
+      setDialog(false);
     } finally {
       setInstalling(false);
     }
@@ -223,20 +222,14 @@ export function LocalWhisperVideoToTextEngine() {
     setError(null); setOutput(""); setResultBlob(null); setProgress(0);
   };
 
-  return <div className="space-y-5">
-    {dialog ? <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-4" role="presentation">
-      <section role="dialog" aria-modal="true" aria-labelledby="whisper-install-title" className="w-full max-w-md rounded-2xl border border-border bg-surface p-5 shadow-2xl">
-        <div className="flex items-start gap-3">
-          <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><Download className="size-5" aria-hidden="true" /></div>
-          <div><h2 id="whisper-install-title" className="text-base font-semibold">Prepare offline transcription</h2><p className="mt-1 text-sm text-muted">Install the browser runtime and Whisper Base multilingual once. Both are version-pinned, verified and cached on this device; the model downloads directly from its publisher. Your video is never uploaded.</p></div>
+  return <div className="relative isolate space-y-5">
+    {dialog ? <div className="absolute inset-0 z-30 flex items-start justify-center rounded-2xl bg-black/35 px-3 py-4 backdrop-blur-[2px] sm:px-4" role="presentation">
+      <section role="dialog" aria-modal="true" aria-labelledby="whisper-install-title" className="w-full max-w-sm rounded-2xl border border-border bg-surface p-4 shadow-xl">
+        <h2 id="whisper-install-title" className="text-base font-semibold">Install dependencies</h2>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="ghost" disabled={installing} onClick={() => setDialog(false)}>Not now</Button>
+          <Button disabled={installing} onClick={() => void install()}>{installing ? "Installing…" : "Install"}</Button>
         </div>
-        <div className="my-4 rounded-xl border border-border bg-surface-2 p-3 text-sm">
-          <div className="flex items-center justify-between"><span className="font-medium">whisper.cpp browser runtime</span><span className="text-xs text-muted">Pinned build</span></div>
-          <div className="mt-2 flex items-center justify-between"><span className="font-medium">Whisper Base Q5_1 multilingual model</span><span className="tabular-nums text-muted">57 MiB</span></div>
-          <p className="mt-1 text-xs text-muted">Both dependencies are verified and cached on this device for offline reuse.</p>
-          {installing ? <div className="mt-3"><div className="h-2 overflow-hidden rounded-full bg-border"><div className="h-full rounded-full bg-accent" style={{ width: `${installProgress}%` }} /></div><p className="mt-1 text-right text-xs text-muted">{installProgress}%</p></div> : null}
-        </div>
-        <div className="flex justify-end gap-2"><Button variant="ghost" disabled={installing} onClick={() => setDialog(false)}>Not now</Button><Button disabled={installing} onClick={() => void install()}>{installing ? "Installing dependencies…" : "Install on this device"}</Button></div>
       </section>
     </div> : null}
 
@@ -253,9 +246,9 @@ export function LocalWhisperVideoToTextEngine() {
       </div>
     </section>
     {transcribing ? <div className="rounded-xl border border-border bg-surface-2 p-3"><div className="flex items-center justify-between text-xs text-muted"><span>Transcribing locally</span><span className="tabular-nums">{progress}%</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-border"><div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${progress}%` }} /></div></div> : null}
-    <div className="flex items-start gap-2 rounded-xl border border-border bg-surface-2 px-3 py-3 text-xs text-muted"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" /><p>Only the first-time model and runtime installation uses the network. Transcription runs offline on this device; video and audio are never sent to enV.</p></div>
+    <div className="flex items-start gap-2 rounded-xl border border-border bg-surface-2 px-3 py-3 text-xs text-muted"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" /><p>Only the first-time setup uses the network. Transcription runs offline on this device; video and audio are never sent to enV.</p></div>
     <ErrorBanner message={error} />
-    <div className="flex flex-wrap gap-2"><Button onClick={() => void transcribe()} disabled={transcribing || !file || !installed}>{transcribing ? "Transcribing…" : "Transcribe video"}</Button>{resultBlob ? <Button variant="outline" onClick={() => downloadBlob(resultBlob, `${file?.name.replace(/\.[^.]+$/, "") || "transcript"}.txt`)}><Download aria-hidden="true" />Download TXT</Button> : null}<Button variant="ghost" onClick={reset} disabled={transcribing}><RotateCcw aria-hidden="true" />Reset</Button>{!installed ? <Button variant="outline" onClick={() => setDialog(true)}>Install offline model</Button> : null}</div>
+    <div className="flex flex-wrap gap-2"><Button onClick={() => void transcribe()} disabled={transcribing || !file || !installed}>{transcribing ? "Transcribing…" : "Transcribe video"}</Button>{resultBlob ? <Button variant="outline" onClick={() => downloadBlob(resultBlob, `${file?.name.replace(/\.[^.]+$/, "") || "transcript"}.txt`)}><Download aria-hidden="true" />Download TXT</Button> : null}<Button variant="ghost" onClick={reset} disabled={transcribing}><RotateCcw aria-hidden="true" />Reset</Button>{!installed ? <Button variant="outline" onClick={() => setDialog(true)}>Install dependencies</Button> : null}</div>
     {output ? <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"><div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3"><div className="flex items-center gap-2"><FileText className="size-4 text-accent" aria-hidden="true" /><h2 className="text-sm font-semibold">Transcript</h2></div><span className="text-xs text-muted">TXT · timestamped</span></div><pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap p-4 text-sm leading-6">{output}</pre></section> : null}
   </div>;
 }
