@@ -48,11 +48,11 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       } finally {
         bytes.fill(0);
       }
-      if (!runtime.initModel("/whisper-base-q5_1.bin")) {
-        runtime.FS.unlink("/whisper-base-q5_1.bin");
+      if (!runtime.initModel("/whisper-tiny-q5_1.bin")) {
+        runtime.FS.unlink("/whisper-tiny-q5_1.bin");
         throw new Error("Whisper rejected the installed model file.");
       }
-      runtime.FS.unlink("/whisper-base-q5_1.bin");
+      runtime.FS.unlink("/whisper-tiny-q5_1.bin");
       whisper = runtime;
       self.postMessage({ type: "ready" });
       return;
