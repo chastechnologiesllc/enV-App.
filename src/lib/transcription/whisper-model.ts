@@ -134,14 +134,19 @@ export async function installWhisperModel(options: { signal?: AbortSignal; onPro
     throw new Error("This browser does not support secure offline storage required for local transcription.");
   }
   const existingModel = await getStoredAndVerify();
-  const estimate = await navigator.storage?.estimate?.();
-  const available = typeof estimate?.quota === "number" && typeof estimate?.usage === "number"
+  let estimate = await navigator.storage?.estimate?.();
+  let available = typeof estimate?.quota === "number" && typeof estimate?.usage === "number"
     ? estimate.quota - estimate.usage : undefined;
   const expectedRuntimeSizeBytes = Number.isSafeInteger(WHISPER_RUNTIME_MANIFEST.bytes) ? WHISPER_RUNTIME_MANIFEST.bytes : 0;
   const requiredInstallBytes = WHISPER_BASE_MODEL.bytes + Math.max(0, expectedRuntimeSizeBytes);
   // Leave room for IndexedDB bookkeeping and browser-managed write overhead.
-  // The model itself is streamed and stored as a Blob; do not demand a second
-  // full copy of the old Base model on devices with limited free space.
+  if (!existingModel && available !== undefined && available < requiredInstallBytes + 16 * 1024 * 1024) {
+    // Reclaim the older Tiny cache only when it prevents installing Base.
+    await removeStoredModel("whisper-tiny-q5_1").catch(() => undefined);
+    estimate = await navigator.storage?.estimate?.();
+    available = typeof estimate?.quota === "number" && typeof estimate?.usage === "number"
+      ? estimate.quota - estimate.usage : undefined;
+  }
   if (!existingModel && available !== undefined && available < requiredInstallBytes + 16 * 1024 * 1024) {
     throw new Error("Not enough free storage to install the offline speech model. Free about 75 MB and try again.");
   }
