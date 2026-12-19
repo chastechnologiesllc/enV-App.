@@ -5,10 +5,10 @@ import UniformTypeIdentifiers
 import whisper
 
 private enum NativeWhisperBaseModel {
-    static let url = URL(string: "https://huggingface.co/ggerganov/whisper.cpp/resolve/c521a4b02f422512d734391fdf08bb08c0862f68/ggml-tiny-q5_1.bin")!
-    static let expectedBytes: Int64 = 32_152_673
-    static let sha256 = "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7"
-    static let fileName = "ggml-tiny-q5_1.bin"
+    static let url = URL(string: "https://huggingface.co/ggerganov/whisper.cpp/resolve/c521a4b02f422512d734391fdf08bb08c0862f68/ggml-base-q5_1.bin")!
+    static let expectedBytes: Int64 = 59_707_625
+    static let sha256 = "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"
+    static let fileName = "ggml-base-q5_1.bin"
 
     static func fileURL() throws -> URL {
         let root = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
@@ -26,20 +26,15 @@ private enum NativeWhisperBaseModel {
               let attributes = try? FileManager.default.attributesOfItem(atPath: file.path),
               (attributes[.size] as? NSNumber)?.int64Value == expectedBytes,
               (try? checksum(file)) == sha256 else { return false }
-        let legacy = file.deletingLastPathComponent().appendingPathComponent("ggml-base-q5_1.bin")
-        try? FileManager.default.removeItem(at: legacy)
         return true
     }
 
     static func install(progress: @escaping @Sendable (Double) -> Void) async throws {
         let destination = try fileURL()
         if isInstalled() { progress(1); return }
-        // Remove the previously installed Base model before downloading Tiny.
-        let legacy = destination.deletingLastPathComponent().appendingPathComponent("ggml-base-q5_1.bin")
-        try? FileManager.default.removeItem(at: legacy)
         let volume = try destination.deletingLastPathComponent().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         if let free = volume.volumeAvailableCapacityForImportantUsage, free < expectedBytes + 16 * 1024 * 1024 {
-            throw NativeWhisperError.message("Not enough free storage. Free about 50 MB and try again.")
+            throw NativeWhisperError.message("Not enough free storage. Free about 75 MB and try again.")
         }
 
         let (temporary, response) = try await URLSession.shared.download(from: url)
@@ -63,6 +58,8 @@ private enum NativeWhisperBaseModel {
         try FileManager.default.moveItem(at: temporary, to: partial)
         try? FileManager.default.removeItem(at: destination)
         try FileManager.default.moveItem(at: partial, to: destination)
+        let previousTiny = destination.deletingLastPathComponent().appendingPathComponent("ggml-tiny-q5_1.bin")
+        try? FileManager.default.removeItem(at: previousTiny)
         progress(1)
     }
 
@@ -313,7 +310,7 @@ struct NativeWhisperVideoToTextView: View {
 
             if installing {
                 ProgressView(value: installProgress)
-                Text("Installing Whisper Tiny on this device… \\(Int(installProgress * 100))%").font(.caption).foregroundStyle(Color.envMuted)
+                Text("Installing Whisper Base on this device… \\(Int(installProgress * 100))%").font(.caption).foregroundStyle(Color.envMuted)
             } else if !installed {
                 Button("Install offline model") { showInstall = true }.buttonStyle(.bordered)
             }
@@ -373,7 +370,7 @@ struct NativeWhisperVideoToTextView: View {
             Button("Not now", role: .cancel) { }
             Button(installing ? "Installing…" : "Install on this device") { installModel() }.disabled(installing)
         } message: {
-            Text("Install Whisper Tiny multilingual (31 MiB) once. The model downloads directly from its publisher, is checksum-verified, and stays in private device storage. No video or audio is uploaded.")
+            Text("Install Whisper Base multilingual (57 MiB) once. The model downloads directly from its publisher, is checksum-verified, and stays in private device storage. No video or audio is uploaded.")
         }
         .fileExporter(
             isPresented: $showExporter,
