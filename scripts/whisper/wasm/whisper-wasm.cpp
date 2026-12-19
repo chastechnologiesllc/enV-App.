@@ -32,7 +32,7 @@ emscripten::val transcribe(emscripten::val audio, std::string language, bool tra
     using emscripten::val;
     if (!g_context) throw std::runtime_error("Whisper model is not loaded.");
     const int count = audio["length"].as<int>();
-    if (count <= 0 || count > 30 * WHISPER_SAMPLE_RATE) {
+    if (count <= 0 || count > 15 * WHISPER_SAMPLE_RATE) {
         throw std::runtime_error("Audio segment must contain between 1 sample and 30 seconds.");
     }
 
