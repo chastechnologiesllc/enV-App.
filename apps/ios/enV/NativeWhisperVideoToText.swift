@@ -105,8 +105,8 @@ private final class NativeWhisperContext {
     deinit { release() }
 
     func transcribe(_ samples: [Float], language: String, translate: Bool) throws -> [NativeWhisperSegment] {
-        guard let context, !samples.isEmpty, samples.count <= 15 * 16_000 else {
-            throw NativeWhisperError.message("Whisper audio segment is invalid or exceeds the 15-second memory limit.")
+        guard let context, !samples.isEmpty, samples.count <= 10 * 16_000 else {
+            throw NativeWhisperError.message("Whisper audio segment is invalid or exceeds the 10-second memory limit.")
         }
         var params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY)
         params.print_realtime = false
@@ -195,10 +195,10 @@ private enum NativeWhisperVideoEngine {
         let whisper = try NativeWhisperContext(model: model)
         defer { whisper.release() }
         var chunk = [Float]()
-        chunk.reserveCapacity(15 * 16_000)
+        chunk.reserveCapacity(10 * 16_000)
         var lines = [String]()
         var samplesProcessed: Int64 = 0
-        let capacity = 15 * 16_000
+        let capacity = 10 * 16_000
 
         func consume(_ samples: inout [Float]) throws {
             guard !samples.isEmpty else { return }
