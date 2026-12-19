@@ -123,7 +123,7 @@ export async function isWhisperModelInstalled(): Promise<boolean> {
   const model = await getStoredAndVerify();
   if (!model) return false;
   // Once Base is verified, reclaim the older Tiny cache left by an interrupted upgrade.
-  await removeStoredModel("whisper-tiny-q5_1");
+  await removeStoredModel("whisper-tiny-q5_1").catch(() => undefined);
   try { return await isWhisperRuntimeCached(); }
   catch { return false; }
 }
