@@ -703,7 +703,17 @@ export function ToolShell({
     }
 
     if (tokenAccessAvailable && toolAccessFailure === "verification_failed") {
-      return { ...base, showRetryTokens: true, showWallet: true, title: "Could not verify token access", message: "Wallet access could not be verified. Retry the access check or open Wallet." };
+      return {
+        ...base,
+        showRetryTokens: true,
+        showWallet: true,
+        showAllowAds: adsterraQualified,
+        showPrivacy: adsterraQualified && adsterraConsent !== "granted",
+        title: "Could not verify token access",
+        message: adsterraQualified
+          ? "Wallet access could not be verified. This tool also supports ad-backed access. Retry Wallet verification, or choose the ad-supported route. A visible ad and your Privacy consent are required before ads can unlock the tool."
+          : "Wallet access could not be verified. Retry the access check or open Wallet.",
+      };
     }
 
     if (tokenAccessAvailable && toolAccessFailure === "insufficient_tokens") {
@@ -1008,7 +1018,7 @@ export function ToolShell({
               ) : null}
               {accessPrompt.showAllowAds ? (
                 <button type="button" onClick={enableAdsterraFallback} className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-4 py-2 text-sm font-semibold text-fg hover:bg-surface-2">
-                  Allow ads instead
+                  {adsterraFallbackEnabled ? "Continue with ads" : "Allow ads instead"}
                 </button>
               ) : null}
               {accessPrompt.showPrivacy ? (

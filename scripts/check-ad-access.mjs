@@ -118,6 +118,8 @@ assert.match(shell, /!accessPrompt\.loading/, "The dialog must stay hidden durin
 assert.match(shell, /if \(adsterraConsent !== "granted"\) \{\s*return \{ \.\.\.base, showSignup: true, showLogin: true, showPrivacy: true/, "Guests who reject optional advertising must be asked to sign up or change their Privacy choice.");
 assert.match(shell, /if \(adsterraLoadFailed \|\| !adsterraPlacementLoaded\)[\s\S]*showSignup: true/, "Guests must not unlock a tool when a browser blocks the ad placement.");
 assert.match(shell, /if \(tokenAccessAvailable && toolAccessFailure === "insufficient_tokens"\)[\s\S]*showWallet: true, showAllowAds: true/, "Signed-in users with insufficient tokens must be offered Wallet or explicit advertising fallback.");
+assert.match(shell, /if \(tokenAccessAvailable && toolAccessFailure === "verification_failed"\)[\s\S]*showAllowAds: adsterraQualified[\s\S]*showPrivacy: adsterraQualified && adsterraConsent !== "granted"/, "Wallet verification failures on public ad-eligible tools must expose the separately consented ad route as an explicit user choice.");
+assert.match(policyTests, /Download Time Calculator is in the public Adsterra-eligible calculator cohort[\s\S]*download-time-calculator[\s\S]*isAdsterraQualifiedTool/, "The concrete Download Time Calculator identity must remain publicly ad-eligible.");
 assert.match(shell, /if \(tokenOnlyGateEnabled\)[\s\S]*This tool does not support advertising[\s\S]*Access stays locked until its token price is approved/, "Ad-excluded active tools must remain locked until their token price is approved.");
 assert.match(shell, /\(!toolAccessGateRequired \|\| toolAccessCurrentlyUnlocked\) \? <AiAssistPanel toolId=\{tool\.id\} \/> : null/, "The optional AI panel must be locked with the parent tool.");
 
@@ -132,7 +134,7 @@ assert.match(shell, /Checking your enV access\. Try again in a moment\./, "Signe
 assert.match(shell, /Enable optional advertising in Privacy preferences, or sign in to use enV tokens/, "Guests without saved advertising consent receive an on-demand neutral message.");
 assert.match(shell, /Reconnect to verify access/, "Offline access failure is explained only after a blocked tool action.");
 assert.match(shell, /autoUseTokens=\{Boolean\(accessUser && tokenAccessAvailable && applicationOnline\)\}/, "Approved token prices are checked silently for signed-in online users.");
-assert.match(gate, /onAccessFailure/, "The hidden access controller must report access failures for the checklist underneath the tool.");
+assert.match(gate, /onAccessFailure/, "The hidden access controller must report access failures to the shared entry-time access dialog.");
 assert.match(gate, /accessUnlocked/, "The hidden access controller must prepare a new reservation after a paid run finishes.");
 assert.match(placementAccess, /ADSTERRA_ACCESS_LOAD_TIMEOUT_MS = 20_000/, "Adsterra access must use a bounded placement-load timeout.");
 assert.match(placementAccess, /removeEventListener/, "The placement-load waiter must remove its listener after success or timeout.");
