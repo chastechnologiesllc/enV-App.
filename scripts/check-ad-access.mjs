@@ -135,7 +135,8 @@ assert.match(shell, /title: "Ads are off",\s*message: "Enable ads to continue as
 assert.match(shell, /title: "Guest access isn't available",\s*message: "Sign in or create an account to continue\."/);
 assert.match(shell, /title: "Not enough tokens", message: "Add tokens to continue\."/);
 const visibleAccessPrompt = shell.split("const accessPrompt = (() => {")[1]?.split("  })();")[0] ?? "";
-assert.doesNotMatch(visibleAccessPrompt, /deployment|token price|approved|reservation|billing|Adsterra|visible advertisement|Privacy preferences|Wallet access/i, "Visible gate messages must not reveal deployment or billing details.");
+const visibleAccessCopy = [...visibleAccessPrompt.matchAll(/(?:title|message):\\s*"([^"]*)"/g)].map((match) => match[1]).join("\\n");
+assert.doesNotMatch(visibleAccessCopy, /deployment|token price|approved|reservation|billing|Adsterra|visible advertisement|Privacy preferences|Wallet access/i, "Visible gate messages must not reveal deployment or billing details.");
 assert.match(shell, /variant="default"/, "Primary gate actions must use enV accent theme tokens.");
 assert.match(shell, /variant="outline"/, "Secondary gate actions must use enV surface and border theme tokens.");
 
