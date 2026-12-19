@@ -979,11 +979,9 @@ export function ToolShell({
 
         {!minimal && !isFullscreen && tool.category !== "creators" ? <ToolCommunityPanel toolId={tool.id} discussionHref={"/community" + toolPath(tool)} initialFeed={initialCommunityFeed} /> : null}
 
-      </section>
-
       {showAccessGateDialog ? (
         <div
-          className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/65 p-4"
+          className="absolute inset-0 z-[10000] flex items-center justify-center overflow-y-auto rounded-[inherit] bg-black/65 p-4"
           data-env-access-state={toolAccessFailure ? "needs-attention" : "action-required"}
         >
           <section
@@ -1044,6 +1042,8 @@ export function ToolShell({
           </section>
         </div>
       ) : null}
+
+      </section>
 
       {!isFullscreen && adsterraAdsEnabled ? (
         <>

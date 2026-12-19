@@ -99,6 +99,12 @@ assert.match(shell, /onDropCapture=\{\(event\) => \{[\s\S]*blockToolAction\(even
 assert.match(shell, /showAccessGateDialog[\s\S]*aria-label="Tool access required"[\s\S]*accessFeedback \? "alert"/, "Access errors must appear only inside the blocking dialog over the mounted tool.");
 assert.doesNotMatch(shell, /aria-label="Access checklist"|Access checklist|Runs in the background/, "No permanent access checklist or status text may appear underneath the tool.");
 assert.doesNotMatch(shell, /pointer-events-none fixed inset-x-4 top-20/, "Access checks and failures must not use a floating overlay.");
+assert.match(shell, /className="absolute inset-0 z-\[10000\][^"]*rounded-\[inherit\]/, "The access overlay must be constrained to the tool card, not fixed to the viewport.");
+assert.doesNotMatch(shell, /className="fixed inset-0 z-\[10000\]/, "The tool access dialog must never dim or block the entire page.");
+const toolCardStart = shell.indexOf("ref={toolInterfaceRef}");
+const toolCardOverlay = shell.indexOf('className="absolute inset-0 z-[10000]');
+const toolCardEnd = shell.indexOf("</section>", toolCardOverlay);
+assert.ok(toolCardStart >= 0 && toolCardOverlay > toolCardStart && toolCardEnd > toolCardOverlay, "The blocking access dialog must be rendered inside the tool card section.");
 assert.doesNotMatch(shell, /No tokens were charged|Tokens deducted|Billing complete/i, "The tool page must not show billing or settlement status; users review it in the Token Dashboard.");
 assert.doesNotMatch(shell, /accessNoticeTimerRef|accessNoticeValueRef|window\.setTimeout/, "Access feedback must not use a timer or create a transient notification.");
 assert.match(shell, /online=\{applicationOnline\}/, "The access gate must receive verified enV origin reachability.");
