@@ -44,7 +44,7 @@ export function homepageSocialCard(): SocialCardMetadata {
   return {
     // Use the official enV brand artwork rather than the generic generated terminal-style card.
     image: SITE_ORIGIN + "/og.jpg",
-    imageAlt: "Official enV brand artwork representing its comprehensive cross-platform tools and software ecosystem.",
+    imageAlt: "Official enV brand artwork for its marketplace of workspaces and online tools.",
     imageWidth: SOCIAL_CARD_WIDTH,
     imageHeight: SOCIAL_CARD_HEIGHT,
   };

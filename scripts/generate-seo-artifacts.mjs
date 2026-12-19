@@ -10,7 +10,7 @@ import { isToolUnderProduction } from "../src/lib/production-notice.ts";
 import { isGenericWorkflowPlaceholder } from "../src/lib/generic-workflow-policy.mjs";
 import { tools as sourceCatalogTools } from "../src/data/catalog.ts";
 import { createSocialCardArtifacts } from "./social-card-images.mjs";
-import { canonicalSeoTools, createCanonicalSeoToolResolver, canonicalToolPath, isIndexableTool, toolSeoTitle, toolSeoDescription, toolGuideSeoTitle, toolGuideSeoDescription, toolSearchIntentTerms } from "../src/lib/seo-metadata.ts";
+import { canonicalSeoTools, createCanonicalSeoToolResolver, canonicalToolPath, isIndexableTool, toolSeoTitle, toolSeoDescription, toolGuideSeoTitle, toolGuideSeoDescription, toolSearchIntentTerms, OFFICIAL_BRAND_DESCRIPTION, OFFICIAL_BRAND_SLOGAN } from "../src/lib/seo-metadata.ts";
 import { toolTaskGuidanceSource, toolDocumentationSummary, toolStatusLabel } from "../src/lib/tool-documentation.ts";
 import { buildIndexNowKeyArtifact } from "./indexnow-utils.mjs";
 
@@ -136,7 +136,7 @@ export function buildSeoArtifacts({ indexNowKey = (process.env.VERCEL_ENV === "p
 
   const robots = [
     "# Search and citation crawlers are allowed to discover public enV pages.",
-    "# Google-Extended remains disallowed: Googlebot can access Search content without granting Gemini grounding or model-use permission.",
+    "# Google-Extended is allowed to use public pages for Gemini grounding and model use; Googlebot independently serves Search. APIs remain excluded.",
     "# GPTBot, ClaudeBot, Applebot-Extended, Amazonbot and MistralAI-Training remain disallowed for training-related access.",
     "# ExaSearchBot indexes public pages for Exa search; ExaSearchBot-Images discovers public images.",
     "# Private product routes use page-level noindex directives; APIs are not crawlable.",
@@ -149,7 +149,8 @@ export function buildSeoArtifacts({ indexNowKey = (process.env.VERCEL_ENV === "p
     "Disallow: /api/",
     "",
     "User-agent: Google-Extended",
-    "Disallow: /",
+    "Allow: /",
+    "Disallow: /api/",
     "",
     "User-agent: Bingbot",
     "Allow: /",
@@ -468,15 +469,15 @@ export function buildSeoArtifacts({ indexNowKey = (process.env.VERCEL_ENV === "p
   const llms = [
     "# enV",
     "",
-    "> enV is a comprehensive tools and software platform spanning professional workspaces, software development, design, business and commerce operations, creative and media production, productivity, communication, documents, data workflows and focused everyday utilities across Web, Android and iOS.",
+    "> " + OFFICIAL_BRAND_DESCRIPTION,
     "",
-    "## Brand identity and search names",
-    "- Official product name: enV; canonical website: " + SITE_ORIGIN + ".",
-    "- Search names such as enV tools, enV platform, enV online tools, enV social, enV social tools, envtools, and envtools.store refer to enV and this canonical website.",
-    "- Searches for enV social relate to enV's social media content tools and public community features; this is not a separate social network or an automatic publishing service.",
+    "## Official brand identity",
+    "- Official product name: enV.",
+    "- Official slogan: " + OFFICIAL_BRAND_SLOGAN,
+    "- Canonical website: " + SITE_ORIGIN + ".",
     "",
     "## Primary pages",
-    "- [Home](" + SITE_ORIGIN + "/): enV online tools platform overview and tool discovery.",
+    "- [Home](" + SITE_ORIGIN + "/): Official enV marketplace overview, workspaces, and online tool discovery.",
     "- [All tools](" + SITE_ORIGIN + "/tools): Search and browse available tools.",
     "- [Blogs and guides](" + SITE_ORIGIN + "/blog): Product articles and detailed tool documentation.",
     "- [About enV](" + SITE_ORIGIN + "/about): Platform and company information.",

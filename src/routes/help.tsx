@@ -38,7 +38,7 @@ const topics = [
       {
         question: "What is enV?",
         answer:
-          "enV is a toolkit browser designed to help you discover and use practical tools, utilities, and focused workspaces from one place. Depending on the tool, you may be able to calculate, convert, format, inspect, create, or prepare content without moving between several separate websites.",
+          "enV is a marketplace of workspaces and online tools for any kind of work — technical, creative, business, everyday, and more. From development and design to audio, video, files, and data, it brings thousands of focused tools together in one simple, searchable place—available on web, Android, and iOS—with many tools processing your work directly on your device.",
       },
       {
         question: "How do I find the right tool?",

@@ -80,18 +80,18 @@ assert.equal(play.applicationId, androidApplicationId);
 assert.ok(play.appName.length <= 30, "Google Play title limit is 30 characters.");
 assert.ok(play.shortDescription.length <= 80, "Google Play short description limit is 80 characters.");
 assert.ok(play.fullDescription.length <= 4000, "Google Play full description limit is 4,000 characters.");
-assert.match(play.shortDescription, /business, file, developer and scanning workflows/i, "Google Play short description must name substantial native work areas before everyday tasks.");
-assert.ok(play.fullDescription.indexOf("development, business, creative and productivity workflows") < play.fullDescription.indexOf("selected everyday tools"), "Google Play listing must lead with major tool areas before focused utilities.");
-assert.ok(play.fullDescription.includes("wider enV platform") && play.fullDescription.includes("system browser"), "Google Play listing must connect native features to the wider Web platform without implying all tools run natively.");
+assert.match(play.shortDescription, /Workspaces and online tools for every kind of work/i, "Google Play short description must use the official marketplace positioning.");
+assert.ok(play.fullDescription.startsWith("enV is a marketplace of workspaces and online tools for any kind of work"), "Google Play listing must begin with the official enV definition.");
+assert.ok(play.fullDescription.includes("web, Android, and iOS") && play.fullDescription.includes("system browser"), "Google Play listing must connect the platforms while accurately disclosing Web-only browser handoff.");
 assert.equal(appStore.appName, "enV");
 assert.equal(appStore.bundleIdentifier, iosBundleIdentifier);
 assert.ok(appStore.appName.length >= 2 && appStore.appName.length <= 30, "App Store name must be 2–30 characters.");
 assert.ok(appStore.subtitle.length <= 30, "App Store subtitle limit is 30 characters.");
 assert.ok(appStore.promotionalText.length <= 170, "App Store promotional text limit is 170 characters.");
 assert.ok(appStore.description.length <= 4000, "App Store description limit is 4,000 characters.");
-assert.match(appStore.subtitle, /Work, business & creation/, "App Store subtitle must position the app around broader workflows.");
-assert.ok(appStore.description.indexOf("development, business, creative and productivity workflows") < appStore.description.indexOf("selected everyday tools"), "App Store description must lead with major tool areas before focused utilities.");
-assert.ok(appStore.description.includes("wider enV platform") && appStore.description.includes("system browser"), "App Store listing must connect native features to the wider Web platform without implying all tools run natively.");
+assert.match(appStore.subtitle, /Tools & workspaces for work/, "App Store subtitle must match the official positioning.");
+assert.ok(appStore.description.startsWith("enV is a marketplace of workspaces and online tools for any kind of work"), "App Store description must begin with the official enV definition.");
+assert.ok(appStore.description.includes("web, Android, and iOS") && appStore.description.includes("system browser"), "App Store listing must connect the platforms while accurately disclosing Web-only browser handoff.");
 assert.ok(byteLength(appStore.keywords) <= 100, "App Store keywords limit is 100 UTF-8 bytes.");
 for (const [platform, listing] of [["Google Play", play], ["App Store", appStore]]) {
   for (const field of ["supportUrl", "privacyPolicyUrl"]) {
@@ -104,7 +104,7 @@ for (const [platform, listing] of [["Google Play", play], ["App Store", appStore
 }
 assert.ok(storeListing.crossSurface.networkDisclosure.includes("Do not claim"), "Store copy must not promise whole-app offline operation.");
 assert.ok(storeListing.crossSurface.nativeAppPolicy.includes("system browser"), "Store copy must distinguish native screens from Web-only browser handoff.");
-const platformIdentityPhrase = "professional workspaces";
+const platformIdentityPhrase = "marketplace of workspaces and online tools";
 for (const [label, source] of [
   ["Web Terms", webTerms],
   ["Android information", androidInformation],
@@ -115,10 +115,10 @@ for (const [label, source] of [
   assert.doesNotMatch(source, /enV provides practical tools, calculators, generators, converters/, label + " must not reduce enV's identity to small utilities.");
 }
 for (const [label, source] of [["Android home", androidHome], ["iOS home", iosInformation]]) {
-  assert.ok(source.includes("browser tools across professional, creative, business and everyday workflows"), label + " must describe the browser catalogue as serving broader workflows.");
+  assert.ok(source.includes("All the tools and workspaces in one place."), label + " must use the official enV slogan.");
 }
-assert.ok(androidInformation.includes("A platform for tools of every scale"), "Android About information must state the platform's full scope.");
-assert.ok(iosInformation.includes("A platform for tools of every scale"), "iOS About information must state the platform's full scope.");
+assert.ok(androidInformation.includes("All the tools and workspaces in one place."), "Android About information must use the official enV slogan.");
+assert.ok(iosInformation.includes("All the tools and workspaces in one place."), "iOS About information must use the official enV slogan.");
 
 
 const report = {

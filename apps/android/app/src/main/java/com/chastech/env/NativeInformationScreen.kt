@@ -1152,8 +1152,8 @@ private fun AboutInformation() {
         ) {
             ChasTechnologiesLogo(Modifier.fillMaxWidth().aspectRatio(3.2f))
         }
-        InformationSection("A platform for tools of every scale", listOf(
-            "enV's wider platform brings together professional workspaces, software development and design, business and commerce, creative and media production, productivity, communication, documents, files, data workflows and focused everyday tools.",
+        InformationSection("All the tools and workspaces in one place.", listOf(
+            "enV is a marketplace of workspaces and online tools for any kind of work — technical, creative, business, everyday, and more. From development and design to audio, video, files, and data, it brings thousands of focused tools together in one simple, searchable place—available on web, Android, and iOS—with many tools processing your work directly on your device.",
             "The Web, Android and iOS products expose the capabilities supported on each platform. The native apps run their implemented native workflows; Web-only tools open as separate pages in the system browser. Each tool explains its purpose and, where relevant, whether it needs a network connection, an enV service or an external provider.",
         ), titleSize = 20.sp)
         CompanyContactCard()
@@ -1178,7 +1178,7 @@ private fun CompanyContactCard() {
 @Composable
 private fun ContactInformation() {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        InformationSection("Contact the right team", listOf("Contact enV product support for help using the toolkit, bug reports, accessibility feedback, or suggestions. For business proposals, partnerships, and company matters, contact chAs Technologies LLC."))
+        InformationSection("Contact the right team", listOf("Contact enV product support for help using enV's workspaces and online tools, bug reports, accessibility feedback, or suggestions. For business proposals, partnerships, and company matters, contact chAs Technologies LLC."))
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (maxWidth >= 640.dp) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {

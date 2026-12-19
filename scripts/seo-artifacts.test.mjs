@@ -62,6 +62,8 @@ test("homepage shares the official, compact enV brand card with complete image m
   assert.match(metadata, /og:image:type/);
   assert.match(metadata, /twitter:image:alt/);
   assert.ok(!generator.includes("public/og/cards/home.png"), "the build must not regenerate the rejected homepage card");
+  assert.ok(generator.includes("ALL THE TOOLS AND WORKSPACES IN ONE PLACE."), "generated social cards must use the official enV slogan.");
+  assert.ok(!generator.includes("PRACTICAL TOOLS ACROSS WEB AND MOBILE"), "generated social cards must not retain the retired slogan.");
 });
 
 

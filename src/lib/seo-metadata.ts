@@ -7,7 +7,9 @@ import { ACCESSIBILITY_STUDIOS } from "@/lib/accessibility-studios";
 import { isGenericWorkflowPlaceholder } from "@/lib/generic-workflow-policy.mjs";
 
 export const SITE_ORIGIN = "https://envtools.store";
-export const DEFAULT_SITE_DESCRIPTION = "enV is a comprehensive tools and software platform for professional workspaces, development, design, business, commerce, creative production and everyday work.";
+export const OFFICIAL_BRAND_DESCRIPTION = "enV is a marketplace of workspaces and online tools for any kind of work — technical, creative, business, everyday, and more. From development and design to audio, video, files, and data, it brings thousands of focused tools together in one simple, searchable place—available on web, Android, and iOS—with many tools processing your work directly on your device.";
+export const OFFICIAL_BRAND_SLOGAN = "All the tools and workspaces in one place.";
+export const DEFAULT_SITE_DESCRIPTION = "enV is a marketplace of workspaces and tools for any kind of work — development, design, audio, video, files, data, and more—available on web, Android, and iOS.";
 export const DEFAULT_SOCIAL_IMAGE = SITE_ORIGIN + "/og.jpg";
 
 export function absoluteSiteUrl(path: string): string {
@@ -111,11 +113,11 @@ export function brandSchema() {
     "@type": "Brand",
     "@id": EN_V_ENTITY_IDS.brand,
     name: "enV",
-    description: "enV is a comprehensive cross-platform software and tools platform for professional workspaces, software development, design, business and commerce operations, creative and media production, productivity, communication and everyday utilities across Web, Android and iOS.",
-    disambiguatingDescription: "The enV comprehensive tools and software platform at envtools.store, developed and operated by chAs Technologies LLC.",
+    description: OFFICIAL_BRAND_DESCRIPTION,
+    disambiguatingDescription: "The enV marketplace of workspaces and online tools at envtools.store, developed and operated by chAs Technologies LLC.",
     url: SITE_ORIGIN,
     logo: absoluteSiteUrl("/env-brand-mark-transparent.webp"),
-    slogan: "Useful tools. One place.",
+    slogan: OFFICIAL_BRAND_SLOGAN,
     sameAs: [
       "https://x.com/envtoolz",
       "https://www.instagram.com/envtools.store/",
@@ -156,8 +158,7 @@ export function websiteSchema() {
         "@type": "WebSite",
         "@id": EN_V_ENTITY_IDS.website,
         name: "enV",
-        alternateName: ["enV tools", "enV platform", "enV online tools", "enV social", "enV social tools", "envtools", "envtools.store"],
-        description: "enV is a comprehensive cross-platform software and tools platform for professional workspaces, software development, design, business and commerce operations, creative and media production, productivity, communication and everyday utilities across Web, Android and iOS.",
+        description: OFFICIAL_BRAND_DESCRIPTION,
         url: SITE_ORIGIN,
         inLanguage: "en",
         publisher: { "@id": EN_V_ENTITY_IDS.organization },

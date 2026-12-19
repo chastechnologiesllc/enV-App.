@@ -120,7 +120,7 @@ assert.match(gate, /return null;/, "The access controller must have no visible U
 assert.doesNotMatch(gate, /<section|<button|<Link|<dialog/, "The access controller must not render a card, chooser, or popup.");
 assert.doesNotMatch(gate, /Create an enV account|Add enV tokens in Wallet|Continue with enV tokens|Allow ads and continue|Continue with Adsterra|Allow Adsterra/i, "The hidden access controller must not contain visible access messages or provider labels.");
 assert.ok(shell.indexOf("<ToolExecutionTelemetryContext.Provider value={executionTelemetry}>") < shell.indexOf('aria-label="Tool access required"'), "The tool must stay mounted underneath the access dialog.");
-assert.match(shell, /role="dialog"[\s\S]*aria-modal="true"[\s\S]*data-env-access-state=\{toolAccessFailure \? "needs-attention" : "action-required"\}/, "The unmet access dialog must be modal and expose its blocked state to browser audits.");
+assert.match(shell, /data-env-access-state=\{toolAccessFailure \? "needs-attention" : "action-required"\}[\s\S]*role="dialog"[\s\S]*aria-modal="true"/, "The unmet access overlay must expose its blocked state and contain a modal dialog for browser audits.");
 assert.match(shell, /!accessPrompt\.loading/, "The dialog must stay hidden during background loading checks.");
 
 assert.match(shell, /const enableAdsForAccess = useCallback/, "The gate must expose a direct Enable ads action.");

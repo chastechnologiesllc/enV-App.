@@ -64,7 +64,7 @@ DNS verification is often preferable because it is independent of application de
 
 ## 5. Crawler policy
 
-The generated robots policy allows documented search/index crawlers including Googlebot, Bingbot, DuckDuckBot, ExaSearchBot, OAI-SearchBot, PerplexityBot, Applebot, Amzn-SearchBot, and MistralAI-Index to access public pages while keeping /api/ routes out of crawl paths. Explicit user-directed retrieval agents are also allowed where their provider documents robots support; training-oriented crawlers remain disallowed.
+The generated robots policy allows documented search/index crawlers including Googlebot, Google-Extended, Bingbot, DuckDuckBot, ExaSearchBot, OAI-SearchBot, PerplexityBot, Applebot, Amzn-SearchBot, and MistralAI-Index to access public pages while keeping /api/ routes out of crawl paths. Explicit user-directed retrieval agents are also allowed where their provider documents robots support; training-oriented crawlers remain disallowed.
 
 The crawler tokens have different purposes:
 
@@ -78,8 +78,8 @@ The crawler tokens have different purposes:
 - Mistral uses `MistralAI-Index` for automated search indexing and `MistralAI-User` for user-directed page retrieval. Both are allowed; `MistralAI-Training` is explicitly disallowed and is separate from Mistral search indexing.
 - Amazon uses `Amzn-SearchBot` for Amazon/Alexa search discovery and `Amzn-User` for user-directed retrieval. Both are allowed; Amazon says `Amzn-SearchBot` is not used for generative-model training. `Amazonbot` may be used to train Amazon AI models, so it is explicitly disallowed. Amazon notes user-triggered `Amzn-User` requests may not always follow robots rules.
 - `ChatGPT-User`, `Claude-User`, `Perplexity-User`, `MistralAI-User` and `Amzn-User` represent user-directed retrieval, not automatic search indexing. Their inclusion in the live delivery smoke checks only verifies public-page HTTP delivery under the supplied User-Agent; it does not prove that these requests are robots-governed or authenticate the real provider.
-- Google-Extended is disallowed. It is not a Google Search crawler and does not affect Google Search indexing or rankings. Googlebot remains allowed, so this does not block ordinary Search crawling or eligibility for Search-based AI features. Blocking Google-Extended limits Google's non-Search generative AI use such as Gemini app grounding and model training; it does not exclude enV from Google Search AI Overviews or AI Mode when the separate Search generative AI control is set to Include.
-- The current `robots.txt` generator does **not** emit a shared `User-agent: __usage_ai-training` group. That broader preference was evaluated in an earlier branch iteration but is not an active or approved enV policy in this release. The explicit provider-specific controls remain in place: GPTBot, ClaudeBot, Applebot-Extended, Amazonbot, MistralAI-Training and Google-Extended are disallowed independently of the search/retrieval rules. Any future shared signal requires separate product-owner approval and implementation review; it must not replace the explicit vendor-specific rules or be treated as a request-blocking, authentication or compliance-enforcement mechanism.
+- Google-Extended is explicitly allowed for public enV pages, with `/api/` blocked. This permits the broader non-Search Gemini uses associated with Google-Extended, including Gemini app grounding and model-improvement/training use of accessible public content. It is not a Google Search crawler and does not change Googlebot Search indexing or rankings; Google Search AI Overviews and AI Mode remain governed by the separate Search generative AI setting in Search Console.
+- The current `robots.txt` generator does **not** emit a shared `User-agent: __usage_ai-training` group. That broader preference was evaluated in an earlier branch iteration but is not an active or approved enV policy in this release. The explicit provider-specific controls remain in place: GPTBot, ClaudeBot, Applebot-Extended, Amazonbot and MistralAI-Training remain disallowed independently of the search/retrieval rules. Google-Extended is now separately allowed for public pages. Any future shared signal requires separate product-owner approval and implementation review; it must not replace the explicit vendor-specific rules or be treated as a request-blocking, authentication or compliance-enforcement mechanism.
 - The token describes a use preference, not a crawl restriction. The IETF draft says consumers continue evaluating their own crawler product-token rules independently. It does not stop requests, authenticate visitors, guarantee compliance, or replace server-side access controls.
 
 ChatGPT-User is intentionally not listed as a search crawler: OpenAI documents it as a user-triggered fetcher, not the agent that determines ChatGPT Search inclusion. Allowing OAI-SearchBot is the relevant Search setting.
@@ -92,7 +92,7 @@ Private account, wallet, settings, and interaction-only routes receive page-leve
 
 Track outcomes by page group, not only by site-wide average:
 
-- Brand queries: enV, envtools, and relevant company/product name variants.
+- Brand queries: enV, using the exact official product name without invented keyword aliases.
 - Non-brand tool queries: each tool's name, category, and the use cases actually represented by its catalogue keywords and guide.
 - Discovery health: submitted versus indexed URLs, crawl errors, canonical duplicates, and the ratio of public tool routes with valid guides.
 - Search performance: impressions, clicks, click-through rate, query groups, and average position by route group.

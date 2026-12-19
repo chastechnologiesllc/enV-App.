@@ -881,7 +881,7 @@ private struct WebHomeFooter: View {
     private var brandBlock: some View {
         VStack(alignment: .leading, spacing: 12) {
             EnVLogo().frame(width: 84, height: 56)
-            enVCharacterSpacedText("Useful tools. One place. \(activeCount) browser tools across professional, creative, business and everyday workflows.")
+            enVCharacterSpacedText("All the tools and workspaces in one place. Workspaces and online tools for technical, creative, business and everyday work across Web, Android and iOS.")
                 .font(.envScaled(size: 14, weight: .regular))
                 .foregroundStyle(Color.envMuted)
                 .lineSpacing(4)
@@ -3141,8 +3141,8 @@ private struct NativeAboutInformationPage: View {
                 .background(Color.white, in: RoundedRectangle(cornerRadius: 16))
                 .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.envBorder, lineWidth: 1))
 
-            NativeInfoSectionView(title: "A platform for tools of every scale", paragraphs: [
-                "enV's wider platform brings together professional workspaces, software development and design, business and commerce, creative and media production, productivity, communication, documents, files, data workflows and focused everyday tools.",
+            NativeInfoSectionView(title: "All the tools and workspaces in one place.", paragraphs: [
+                "enV is a marketplace of workspaces and online tools for any kind of work — technical, creative, business, everyday, and more. From development and design to audio, video, files, and data, it brings thousands of focused tools together in one simple, searchable place—available on web, Android, and iOS—with many tools processing your work directly on your device.",
                 "The Web, Android and iOS products expose the capabilities supported on each platform. The native apps run their implemented native workflows; Web-only tools open as separate pages in the system browser. Each tool explains its processing requirements and whether an enV service or external provider is involved.",
             ], titleSize: 20)
 

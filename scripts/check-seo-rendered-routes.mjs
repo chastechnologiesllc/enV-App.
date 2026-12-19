@@ -10,7 +10,7 @@ import { isToolUnderProduction } from "../src/lib/production-notice.ts";
 
 const baseUrl = new URL(process.env.SEO_AUDIT_BASE_URL ?? "http://127.0.0.1:8080");
 const routes = [
-  { path: "/", kind: "indexable", schema: "WebSite", homepageDiscovery: true, expectedTitle: "enV | Professional Workspaces, Tools & Software", expectedDescription: "enV is a comprehensive tools and software platform for professional workspaces, development, design, business, commerce, creative production and everyday work." },
+  { path: "/", kind: "indexable", schema: "WebSite", homepageDiscovery: true, expectedTitle: "enV", expectedDescription: "enV is a marketplace of workspaces and tools for any kind of work — development, design, audio, video, files, data, and more—available on web, Android, and iOS." },
   { path: "/tools", kind: "indexable", schema: "CollectionPage", categoryDirectory: true },
   { path: "/community", kind: "indexable", schema: "CollectionPage" },
   { path: "/tools/developer/json-studio", kind: "indexable", schema: "SoftwareApplication" },
@@ -255,9 +255,11 @@ for (const route of renderedRoutes) {
     const websiteNode = graph.find((node) => node["@type"] === "WebSite");
     const organizationNode = graph.find((node) => node["@type"] === "Organization");
     const brandNode = graph.find((node) => node["@type"] === "Brand");
-    const expectedSiteAliases = ["enV tools", "enV platform", "enV online tools", "enV social", "enV social tools", "envtools", "envtools.store"];
     if (websiteNode?.name !== "enV") failures.push(route.path + ": WebSite structured data must identify the canonical site as enV.");
-    if (JSON.stringify(websiteNode?.alternateName) !== JSON.stringify(expectedSiteAliases)) failures.push(route.path + ": WebSite structured data is missing the approved enV search-name alternatives.");
+    if (websiteNode?.alternateName !== undefined) failures.push(route.path + ": WebSite structured data must not publish unrelated alternate product names.");
+    if (brandNode?.slogan !== "All the tools and workspaces in one place.") failures.push(route.path + ": Brand structured data must use the official enV slogan.");
+    if (brandNode?.description !== "enV is a marketplace of workspaces and online tools for any kind of work — technical, creative, business, everyday, and more. From development and design to audio, video, files, and data, it brings thousands of focused tools together in one simple, searchable place—available on web, Android, and iOS—with many tools processing your work directly on your device.") failures.push(route.path + ": Brand structured data must use the official enV definition.");
+    if (websiteNode?.description !== "enV is a marketplace of workspaces and online tools for any kind of work — technical, creative, business, everyday, and more. From development and design to audio, video, files, and data, it brings thousands of focused tools together in one simple, searchable place—available on web, Android, and iOS—with many tools processing your work directly on your device.") failures.push(route.path + ": WebSite structured data must use the official enV definition.");
     if (!organizationNode?.["@id"] || websiteNode?.publisher?.["@id"] !== organizationNode["@id"]) failures.push(route.path + ": WebSite publisher must reference the stable Organization entity.");
     if (!brandNode?.["@id"] || brandNode.name !== "enV" || websiteNode?.about?.["@id"] !== brandNode["@id"]) failures.push(route.path + ": WebSite must reference the separate canonical enV Brand entity.");
     if (organizationNode?.brand?.["@id"] !== brandNode?.["@id"]) failures.push(route.path + ": Organization must link to the same canonical Brand entity.");
@@ -275,7 +277,7 @@ for (const route of renderedRoutes) {
   const expectedStatus = route.expectedStatus ?? 200;
   if (response.status !== expectedStatus) failures.push(route.path + ": expected HTTP " + expectedStatus + ", received " + response.status);
   // Search-title quality is required for indexable pages. noindex interaction routes and 404 fixtures are validated by their status and robots policy below.
-  if (route.kind === "indexable" && (!title || title.length < 8)) failures.push(route.path + ": missing or unhelpful title");
+  if (route.kind === "indexable" && (!title || (!route.homepageDiscovery && title.length < 8))) failures.push(route.path + ": missing or unhelpful title");
   if (route.expectedTitle && title !== route.expectedTitle) {
     failures.push(route.path + ": rendered title does not match the canonical peer-aware title (expected " + JSON.stringify(route.expectedTitle) + ", received " + JSON.stringify(title) + ")");
   }

@@ -1,14 +1,14 @@
 # enV
 
-> enV is a comprehensive tools and software platform spanning professional workspaces, software development, design, business and commerce operations, creative and media production, productivity, communication, documents, data workflows and focused everyday utilities across Web, Android and iOS.
+> enV is a marketplace of workspaces and online tools for any kind of work — technical, creative, business, everyday, and more. From development and design to audio, video, files, and data, it brings thousands of focused tools together in one simple, searchable place—available on web, Android, and iOS—with many tools processing your work directly on your device.
 
-## Brand identity and search names
-- Official product name: enV; canonical website: https://envtools.store.
-- Search names such as enV tools, enV platform, enV online tools, enV social, enV social tools, envtools, and envtools.store refer to enV and this canonical website.
-- Searches for enV social relate to enV's social media content tools and public community features; this is not a separate social network or an automatic publishing service.
+## Official brand identity
+- Official product name: enV.
+- Official slogan: All the tools and workspaces in one place.
+- Canonical website: https://envtools.store.
 
 ## Primary pages
-- [Home](https://envtools.store/): enV online tools platform overview and tool discovery.
+- [Home](https://envtools.store/): Official enV marketplace overview, workspaces, and online tool discovery.
 - [All tools](https://envtools.store/tools): Search and browse available tools.
 - [Blogs and guides](https://envtools.store/blog): Product articles and detailed tool documentation.
 - [About enV](https://envtools.store/about): Platform and company information.

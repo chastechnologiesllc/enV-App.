@@ -7,7 +7,7 @@ import { getAllTools, getSearchableTools, getToolByPath, getToolsByCategory } fr
 import { developerModeForLegacySlug, developerStudioForLegacySlug } from "../src/lib/developer-studios-catalog.ts";
 import { businessStudioAnchorSlug } from "../src/lib/business-studios-catalog.ts";
 import { toolTaskGuidanceSource } from "../src/lib/tool-documentation.ts";
-import { isIndexableTool, toolSeoDescription, toolGuideSeoDescription, toolSeoTitle, toolGuideSeoTitle, toolSearchIntentTerms, categorySeoTitle, categoryRouteSeoTitle, articleSeoTitle, canonicalToolPath, canonicalToolName, categorySchema, technicalArticleSchema, toolSchema, organizationSchema, websiteSchema, boundedToolSeoTitle, createCanonicalSeoToolResolver, webmasterVerificationMeta, DEFAULT_SITE_DESCRIPTION } from "@/lib/seo-metadata";
+import { isIndexableTool, toolSeoDescription, toolGuideSeoDescription, toolSeoTitle, toolGuideSeoTitle, toolSearchIntentTerms, categorySeoTitle, categoryRouteSeoTitle, articleSeoTitle, canonicalToolPath, canonicalToolName, categorySchema, technicalArticleSchema, toolSchema, organizationSchema, websiteSchema, boundedToolSeoTitle, createCanonicalSeoToolResolver, webmasterVerificationMeta, DEFAULT_SITE_DESCRIPTION, OFFICIAL_BRAND_DESCRIPTION, OFFICIAL_BRAND_SLOGAN } from "@/lib/seo-metadata";
 
 const nativeInventory = JSON.parse(readFileSync(new URL("../apps/shared/native-engine-inventory.json", import.meta.url), "utf8"));
 const result = buildSeoArtifacts();
@@ -140,13 +140,13 @@ const seoHeadSource = seoMetadataSource.slice(seoMetadataSource.indexOf("export 
 assert.ok(rootRouteSource.includes("...webmasterVerificationMeta()"), "Search Console verification must be emitted once from the root document.");
 assert.ok(rootRouteSource.includes('name: "env-build-sha", content: __ENV_BUILD_SHA__'), "Every route must expose the source revision used to build it.");
 assert.doesNotMatch(seoHeadSource, /env-build-sha/, "The build revision marker must be emitted once by the root document.");
-assert.ok(homepageRouteSource.includes('title: "enV | Professional Workspaces, Tools & Software"'), "Homepage title must identify enV as a professional tools and software platform.");
-assert.ok(homepageRouteSource.includes("enV is a comprehensive tools and software platform for professional workspaces, development, design, business, commerce, creative production and everyday work."), "Homepage description must identify enV and its major professional capabilities before everyday work.");
+assert.ok(homepageRouteSource.includes('title: "enV"'), "Homepage title must be the app name only.");
+assert.ok(homepageRouteSource.includes("description: " + JSON.stringify(DEFAULT_SITE_DESCRIPTION)), "Homepage meta description must use the official enV description.");
 assert.ok(rootRouteSource.includes("DEFAULT_SITE_DESCRIPTION") && rootRouteSource.includes("content: DEFAULT_SITE_DESCRIPTION"), "The root document must use the same accurate enV platform description instead of stale generic fallback copy.");
-assert.equal(DEFAULT_SITE_DESCRIPTION, "enV is a comprehensive tools and software platform for professional workspaces, development, design, business, commerce, creative production and everyday work.", "The root metadata fallback must accurately describe the full enV platform.");
-assert.ok(aboutRouteSource.includes('title: "About enV | A Complete Tools & Software Platform"'), "About enV must reinforce the exact platform identity in its page title.");
-assert.ok(aboutRouteSource.includes("A complete platform for professional, creative, business and everyday tools."), "The About page must visibly define what enV is.");
-assert.ok(aboutRouteSource.includes("professional workspaces, software development and design environments, business and e-commerce workflows, creative and media production tools"), "The About page must describe real product areas rather than a generic brand tagline.");
+assert.equal(DEFAULT_SITE_DESCRIPTION, "enV is a marketplace of workspaces and tools for any kind of work — development, design, audio, video, files, data, and more—available on web, Android, and iOS.", "The root metadata fallback must use the official enV meta description.");
+assert.ok(aboutRouteSource.includes('title: "About enV | Workspaces and Online Tools"'), "About enV title must stay descriptive without expanding the app name.");
+assert.ok(aboutRouteSource.includes(OFFICIAL_BRAND_SLOGAN), "The About page must use the official enV slogan.");
+assert.ok(aboutRouteSource.includes(OFFICIAL_BRAND_DESCRIPTION), "The About page must use the approved enV definition.");
 const homepageLogoIndex = homepageRouteSource.indexOf('<Logo size="hero" />');
 const homepageSearchIndex = homepageRouteSource.indexOf("<SearchBox", homepageLogoIndex);
 assert.ok(homepageLogoIndex >= 0 && homepageSearchIndex > homepageLogoIndex, "Homepage must keep its brand logo immediately before the tool search area.");
@@ -165,14 +165,13 @@ const websiteGraph = websiteSchema()["@graph"];
 const websiteNode = websiteGraph.find((node) => node["@type"] === "WebSite");
 const organizationNode = websiteGraph.find((node) => node["@type"] === "Organization");
 const brandNode = websiteGraph.find((node) => node["@type"] === "Brand");
-const brandAliases = ["enV tools", "enV platform", "enV online tools", "enV social", "enV social tools", "envtools", "envtools.store"];
 assert.equal(websiteNode?.name, "enV", "The canonical site name must remain enV.");
-assert.deepEqual(websiteNode?.alternateName, brandAliases, "WebSite schema must map common enV search names to the canonical site.");
+assert.equal(websiteNode?.alternateName, undefined, "The WebSite entity must not publish unrelated app-name aliases.");
 assert.equal(brandNode?.logo, "https://envtools.store/env-brand-mark-transparent.webp", "The enV Brand entity must identify the official enV mark rather than the parent company's logo.");
-assert.equal(brandNode?.slogan, "Useful tools. One place.", "The Brand entity must expose the official enV slogan.");
-assert.match(String(brandNode?.disambiguatingDescription ?? ""), /comprehensive tools and software platform at envtools\.store/i, "The Brand entity must distinguish enV from similarly named products.");
-assert.match(String(brandNode?.description ?? ""), /professional workspaces.*software development.*business and commerce.*creative and media.*everyday utilities/i, "The enV Brand entity must list major product capabilities before focused utilities.");
-assert.match(String(websiteNode?.description ?? ""), /professional workspaces.*software development.*business and commerce.*creative and media.*everyday utilities/i, "The WebSite entity must describe enV as a comprehensive tools platform.");
+assert.equal(brandNode?.slogan, OFFICIAL_BRAND_SLOGAN, "The Brand entity must expose the official enV slogan.");
+assert.equal(brandNode?.description, OFFICIAL_BRAND_DESCRIPTION, "The Brand entity must use the official enV definition.");
+assert.equal(websiteNode?.description, OFFICIAL_BRAND_DESCRIPTION, "The WebSite entity must use the official enV definition.");
+assert.match(String(brandNode?.disambiguatingDescription ?? ""), /marketplace of workspaces and online tools at envtools\.store/i, "The Brand entity must identify the enV marketplace accurately.");
 assert.ok(websiteNode?.["@id"] && websiteNode.publisher?.["@id"] === organizationNode?.["@id"], "WebSite must reference the stable publisher Organization entity.");
 assert.ok(websiteNode?.about?.["@id"] === brandNode?.["@id"] && brandNode?.name === "enV", "WebSite must reference the separate canonical enV Brand entity.");
 assert.equal(organizationNode?.brand?.["@id"], brandNode?.["@id"], "Parent Organization must link to the enV Brand entity rather than duplicate it.");
@@ -320,7 +319,7 @@ assert.equal(organization.brand?.["@id"], brandEntity?.["@id"], "Organization mu
 assert.equal(brandEntity?.alternateName, undefined, "Search aliases belong on the WebSite entity, not the Brand entity.");
 assert.ok(organization.sameAs.includes("https://x.com/chAstechllc"));
 assert.ok(brandEntity?.sameAs.includes("https://x.com/envtoolz"));
-assert.deepEqual(websiteEntity?.alternateName, ["enV tools", "enV platform", "enV online tools", "enV social", "enV social tools", "envtools", "envtools.store"]);
+assert.equal(websiteEntity?.alternateName, undefined, "The canonical WebSite schema must not publish unapproved alternate names.");
 const serializedWebsite = JSON.stringify(website);
 assert.ok(serializedWebsite.includes('"name":"enV"'));
 assert.doesNotMatch(serializedWebsite, /enV Digital Toolkit|enV Browser Toolkit|enV by chAs Technologies LLC/);
@@ -627,9 +626,9 @@ assert.ok(result.robots.includes("User-agent: Claude-User\nAllow: /\nDisallow: /
 assert.ok(result.robots.includes("User-agent: Perplexity-User\nAllow: /\nDisallow: /api/"), "Perplexity-User must have an explicit user-retrieval rule.");
 assert.ok(result.robots.includes("User-agent: Amzn-User\nAllow: /\nDisallow: /api/"), "Amzn-User must have an explicit user-retrieval rule.");
 assert.ok(result.robots.includes("User-agent: MistralAI-User\nAllow: /\nDisallow: /api/"), "MistralAI-User must have an explicit user-retrieval rule.");
-assert.match(result.robots, /Google-Extended remains disallowed/);
+assert.match(result.robots, /Google-Extended is allowed to use public pages for Gemini grounding and model use/);
 assert.match(result.robots, /User-agent: Googlebot\nAllow: \/\nDisallow: \/api\//);
-assert.match(result.robots, /User-agent: Google-Extended\nDisallow: \/\n/);
+assert.match(result.robots, /User-agent: Google-Extended\nAllow: \/\nDisallow: \/api\//);
 assert.match(
   result.robots,
   /User-agent: \*\nAllow: \/\nDisallow: \/api\/\n\nUser-agent: Googlebot\nAllow: \/\nDisallow: \/api\//,
@@ -642,13 +641,13 @@ assert.doesNotMatch(result.robots, /User-agent: __usage_ai-training/, "Unapprove
 assert.match(result.robots, /Sitemap: https:\/\/envtools\.store\/sitemap\.xml/);
 
 assert.match(result.llms, /^# enV/m);
-assert.match(result.llms, /## Brand identity and search names/);
-assert.ok(result.llms.includes("> enV is a comprehensive tools and software platform spanning professional workspaces, software development, design, business and commerce operations, creative and media production, productivity, communication, documents, data workflows and focused everyday utilities across Web, Android and iOS."), "llms.txt must describe the major platform capabilities before the everyday utilities.");
+assert.match(result.llms, /## Official brand identity/);
+assert.ok(result.llms.includes("> " + OFFICIAL_BRAND_DESCRIPTION), "llms.txt must use the official enV marketplace definition.");
 const committedLlmsIntro = readFileSync(new URL("../public/llms.txt", import.meta.url), "utf8").match(/^> .+$/m)?.[0];
 const generatedLlmsIntro = result.llms.match(/^> .+$/m)?.[0];
 assert.equal(committedLlmsIntro, generatedLlmsIntro, "The committed llms.txt introduction must match the current generator and platform positioning.");
-assert.ok(result.llms.includes("- Search names such as enV tools, enV platform, enV online tools, enV social, enV social tools, envtools, and envtools.store refer to enV and this canonical website."), "llms.txt must map the requested enV brand search names to its canonical site.");
-assert.match(result.llms, /Searches for enV social relate to enV's social media content tools and public community features/);
+assert.ok(result.llms.includes("- Official slogan: " + OFFICIAL_BRAND_SLOGAN), "llms.txt must publish the official enV slogan.");
+assert.ok(!result.llms.includes("Search names such as"), "llms.txt must not publish unrelated product-name aliases.");
 assert.match(result.llms, /## Public tool categories/);
 assert.match(result.llms, /## Canonical public tool pages/);
 assert.match(result.llms, /## All public tool guides/);

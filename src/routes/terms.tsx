@@ -29,13 +29,13 @@ function Terms() {
 
       <section className="space-y-2">
         <h2 className="text-lg font-semibold text-fg">Using enV</h2>
-        <p>enV is a cross-platform tools ecosystem spanning professional workspaces, software development and design, business and commerce, creative and media production, productivity and communication, documents and data workflows, and focused everyday tools. Available capabilities depend on whether you use Web, Android, or iOS; native apps run their supported native workflows, while Web-only tools open separately in the system browser. You are responsible for the information you submit, the permissions you grant, and how you use any output. Do not use enV in a way that violates law, another person’s rights, or a third-party service’s terms.</p>
+        <p>enV is a marketplace of workspaces and online tools for any kind of work — technical, creative, business, everyday, and more. From development and design to audio, video, files, and data, it brings thousands of focused tools together in one simple, searchable place—available on web, Android, and iOS—with many tools processing your work directly on your device. Available capabilities depend on whether you use Web, Android, or iOS; native apps run their supported native workflows, while Web-only tools open separately in the system browser. You are responsible for the information you submit, the permissions you grant, and how you use any output. Do not use enV in a way that violates law, another person’s rights, or a third-party service’s terms.</p>
         <p>Some features work on your device; others may require a network connection or send the information needed for the task to enV’s configured service providers. Availability and capabilities may differ by platform and deployment.</p>
       </section>
 
       <section className="space-y-2">
         <h2 className="text-lg font-semibold text-fg">Accounts and contact exchange</h2>
-        <p>An account is not required for ordinary toolkit use. Where sign-in is enabled, you are responsible for protecting access to your account and for activity under it. Contact Exchange is optional: when you activate it, selected contact fields are shared with nearby participants. You are responsible for choosing what to share and for having permission to share it.</p>
+        <p>An account is not required for ordinary use of enV's tools. Where sign-in is enabled, you are responsible for protecting access to your account and for activity under it. Contact Exchange is optional: when you activate it, selected contact fields are shared with nearby participants. You are responsible for choosing what to share and for having permission to share it.</p>
       </section>
 
       <section className="space-y-2">
