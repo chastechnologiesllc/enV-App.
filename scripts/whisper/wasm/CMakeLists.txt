@@ -37,8 +37,8 @@ target_link_options(env-whisper-wasm PRIVATE
   "-sEXPORTED_RUNTIME_METHODS=['FS']"
   "-sALLOW_MEMORY_GROWTH=1"
   # Use a smaller eager heap on phones; memory can grow as needed.
-  "-sINITIAL_MEMORY=268435456"
-  "-sMAXIMUM_MEMORY=1073741824"
+  "-sINITIAL_MEMORY=134217728"
+  "-sMAXIMUM_MEMORY=402653184"
   "-sSTACK_SIZE=8388608"
   "-sASSERTIONS=0"
 )
