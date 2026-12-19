@@ -12,11 +12,11 @@ type Segment = { text: string; start: number; end: number };
 
 function friendlyTranscriptionError(cause: unknown, fallback: string): string {
   const message = cause instanceof Error ? cause.message : String(cause ?? "");
-  if (/out of memory|cannot allocate|allocation failed|memory access out of bounds|webassembly.*memory|memory.*wasm/i.test(message)) {
-    return "This phone ran out of working memory. Close other apps and browser tabs, then retry with a shorter video.";
+  if (cause instanceof RangeError || /out of memory|cannot allocate|allocation failed|memory access out of bounds|webassembly.*memory|memory.*wasm/i.test(message)) {
+    return "This phone ran out of working memory while processing the video. Close other apps and browser tabs, then try again.";
   }
   if (/quota|storage|not enough free storage|not enough available device storage|indexeddb.*quota/i.test(message)) {
-    return "Not enough free storage to install the offline speech model. Free about 50 MB and try again.";
+    return "Not enough free storage to install the offline speech model. Free about 75 MB and try again.";
   }
   if (/unsupported.*format|no decodable audio|no audio track/i.test(message)) {
     return "This video has no readable audio track or uses an unsupported format.";
@@ -174,7 +174,9 @@ export function LocalWhisperVideoToTextEngine() {
       video = document.createElement("video");
       video.preload = "metadata";
       video.playsInline = true;
-      video.muted = true;
+      // Some browsers pass silence to Web Audio when the media element is muted.
+      // The downstream GainNode remains at zero, so audio stays inaudible to speakers.
+      video.muted = false;
       video.src = mediaUrl = URL.createObjectURL(file);
       video.style.cssText = "position:fixed;left:-10000px;top:0;width:2px;height:2px;opacity:0;pointer-events:none";
       document.body.appendChild(video);
@@ -182,9 +184,9 @@ export function LocalWhisperVideoToTextEngine() {
       await contextResume;
       await context.audioWorklet.addModule(WHISPER_CAPTURE_WORKLET_URL);
       mediaSource = context.createMediaElementSource(video);
-      const reportedDeviceMemory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-      // Unknown memory reports are treated conservatively for mobile browsers.
-      const chunkSeconds = typeof reportedDeviceMemory === "number" && reportedDeviceMemory > 1 ? 15 : 10;
+      // Use bounded ten-second buffers, including browsers without deviceMemory.
+      // The worker processes one transferred segment at a time.
+      const chunkSeconds = 10;
       capture = new AudioWorkletNode(context, "env-whisper-capture", {
         numberOfInputs: 1,
         numberOfOutputs: 1,
@@ -273,7 +275,7 @@ export function LocalWhisperVideoToTextEngine() {
     {dialog ? <div className="absolute inset-0 z-30 flex items-start justify-center rounded-2xl bg-black/35 px-3 py-4 backdrop-blur-[2px] sm:px-4" role="presentation">
       <section role="dialog" aria-modal="true" aria-labelledby="whisper-install-title" className="w-full max-w-sm rounded-2xl border border-border bg-surface p-4 shadow-xl">
         <h2 id="whisper-install-title" className="text-base font-semibold">Prepare offline transcription</h2>
-        <p className="mt-2 text-sm text-muted">One-time download · 31 MiB multilingual model. Your video stays on this device.</p>
+        <p className="mt-2 text-sm text-muted">One-time download · 57 MiB multilingual model. Your video stays on this device.</p>
         {installing ? <div className="mt-4" role="status" aria-live="polite">
           <div className="mb-2 flex justify-between text-xs text-muted"><span>Installing offline model</span><span className="tabular-nums">{installProgress}%</span></div>
           <div className="h-2 overflow-hidden rounded-full bg-border"><div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${installProgress}%` }} /></div>
