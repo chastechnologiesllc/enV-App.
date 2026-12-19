@@ -82,7 +82,7 @@ assert.match(worker, /whisper-base-q5_1\.bin/);
 assert.doesNotMatch(worker, /whisper-tiny-q5_1\.bin/);
 assert.match(worker, /maxAudioBytes/);
 const wasmWrapper = read("scripts/whisper/wasm/whisper-wasm.cpp");
-assert.match(wasmWrapper, /count > 10 \\* WHISPER_SAMPLE_RATE/);
+assert.match(wasmWrapper, /count > 10 \* WHISPER_SAMPLE_RATE/);
 assert.match(worker, /import\(\/\* @vite-ignore \*\/ runtimeUrl\)/);
 assert.match(worker, /runtime\.FS\.writeFile/);
 assert.match(worker, /whisper\.releaseModel\(\)/);
