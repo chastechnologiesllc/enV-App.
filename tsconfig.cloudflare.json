@@ -3,6 +3,8 @@
   "compilerOptions": {
     "noEmit": true,
     "incremental": false,
+    // Nitro's generated API bundle is imported by the Worker but should not be strict-checked as source JS.
+    "checkJs": false,
     "types": [
       "vite/client",
       "node"

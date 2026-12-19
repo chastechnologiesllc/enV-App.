@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
+import { bindings } from "cf/config";
 import { defineConfig } from "vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
-import { apiWorker } from "./cloudflare-api/cloudflare.config.ts";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -29,6 +29,7 @@ const BUILD_COMMIT_SHA = (
     }
   })()
 ).trim() || "local";
+const hyperdriveId = process.env.ENV_HYPERDRIVE_ID?.trim();
 
 export default defineConfig({
   define: {
@@ -40,8 +41,18 @@ export default defineConfig({
       viteEnvironment: { name: "ssr" },
       auxiliaryWorkers: [{
         config: {
-          ...apiWorker,
+          name: "envtools-api-staging",
           entrypoint: "./cloudflare-api/worker.ts",
+          compatibilityDate: "2026-12-13",
+          workersDev: true,
+          observability: {
+            enabled: true,
+          },
+          env: {
+            ...(hyperdriveId
+              ? { HYPERDRIVE: bindings.hyperdrive({ id: hyperdriveId }) }
+              : {}),
+          },
         },
       }],
     }),
