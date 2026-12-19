@@ -717,7 +717,7 @@ export function ToolShell({
         return { ...base, showWallet: true, title: "Not enough enV tokens", message: "This tool is token-only. Add enV tokens to your Wallet to continue; advertising cannot unlock this tool." };
       }
       if (toolAccessFailure === "verification_failed") {
-        return { ...base, showRetryTokens: true, title: "Could not verify token access", message: "No tokens were charged. Retry the secure Wallet check to continue." };
+        return { ...base, showRetryTokens: true, title: "Could not verify token access", message: "Wallet access could not be verified. Retry the access check to continue." };
       }
       return { ...base, loading: true, title: "Checking your enV Wallet", message: "An approved token reservation is required before this tool can run." };
     }

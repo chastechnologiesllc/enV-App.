@@ -96,6 +96,7 @@ assert.match(shell, /onChangeCapture=\{\(event\) => \{[\s\S]*target\.type === "f
 assert.match(shell, /onDropCapture=\{\(event\) => \{[\s\S]*blockToolAction\(event\)/, "Dropped files must remain behind the access check.");
 assert.match(shell, /accessNotice[\s\S]*role="status"/, "Blocked-action feedback must be placed in the inline checklist, not a top-of-screen toast.");
 assert.doesNotMatch(shell, /pointer-events-none fixed inset-x-4 top-20/, "Access checks and failures must not use a floating overlay.");
+assert.doesNotMatch(shell, /No tokens were charged|Tokens deducted|Billing complete/i, "The tool page must not show billing or settlement status; users review it in the Token Dashboard.");
 assert.match(shell, /setTimeout\(\(\) => \{[\s\S]*setAccessNotice\(null\)[\s\S]*4_500/, "Access feedback must clear automatically instead of persisting as a gate panel.");
 assert.match(shell, /online=\{applicationOnline\}/, "The access gate must receive verified enV origin reachability.");
 assert.match(shell, /tokenAccessAvailable=\{tokenAccessAvailable\}/, "The access gate must receive the independent approved-price state.");
