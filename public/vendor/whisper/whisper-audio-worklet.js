@@ -1,11 +1,15 @@
 const ENV_WHISPER_SAMPLE_RATE = 16_000;
-const ENV_WHISPER_CHUNK_SECONDS = 30;
+const ENV_WHISPER_CHUNK_SECONDS = 15;
 
 class EnVWhisperCaptureProcessor extends AudioWorkletProcessor {
-  constructor() {
+  constructor(options) {
     super();
     this.ratio = sampleRate / ENV_WHISPER_SAMPLE_RATE;
-    this.capacity = ENV_WHISPER_SAMPLE_RATE * ENV_WHISPER_CHUNK_SECONDS;
+    const requestedSeconds = Number(options?.processorOptions?.chunkSeconds);
+    const chunkSeconds = Number.isInteger(requestedSeconds)
+      ? Math.min(15, Math.max(8, requestedSeconds))
+      : ENV_WHISPER_CHUNK_SECONDS;
+    this.capacity = ENV_WHISPER_SAMPLE_RATE * chunkSeconds;
     this.buffer = new Float32Array(this.capacity);
     this.offset = 0;
     this.sourceFrames = 0;
