@@ -1,5 +1,5 @@
 {
-  "version": "46315eb5db55",
+  "version": "5d18ad76ed5b",
   "counts": {
     "active": 9716,
     "planned": 260,
@@ -123,7 +123,7 @@
     {
       "id": "video-to-text",
       "name": "Video to Text",
-      "description": "Transcribe speech from a video locally on this device using Whisper Base multilingual; no media upload is required.",
+      "description": "Transcribe speech from a video locally on this device using the multilingual Whisper Base Q5_1 model; no media upload is required.",
       "category": "video",
       "slug": "video-to-text"
     },
