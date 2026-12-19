@@ -51,16 +51,19 @@ jobs:
           npm run check:ai
           node --experimental-strip-types --test 'src/lib/ai/**/*.test.ts'
 
+      - name: Build production preview
+        run: npm run build
+
       - name: Start browser-audit server
         run: |
-          npm run dev > /tmp/enV-game-dev.log 2>&1 &
+          npm run preview -- --host 127.0.0.1 --port 8080 --strictPort > /tmp/enV-game-preview.log 2>&1 &
           for attempt in {1..60}; do
             if curl --fail --silent http://127.0.0.1:8080/ >/dev/null; then
               exit 0
             fi
             sleep 1
           done
-          cat /tmp/enV-game-dev.log
+          cat /tmp/enV-game-preview.log
           exit 1
 
       - name: Typecheck and lint studio
@@ -109,17 +112,20 @@ jobs:
       - name: Verify cross-platform A book entry experience
         run: npm run check:a-book-entry
 
+      - name: Build production preview
+        run: npm run build
+
       - name: Start browser-audit server
         run: |
-          npm run dev > /tmp/enV-dev.log 2>&1 &
-          echo $! > /tmp/enV-dev.pid
+          npm run preview -- --host 127.0.0.1 --port 8080 --strictPort > /tmp/enV-preview.log 2>&1 &
+          echo $! > /tmp/enV-preview.pid
           for attempt in {1..60}; do
             if curl --fail --silent --show-error http://127.0.0.1:8080/ >/dev/null; then
               exit 0
             fi
             sleep 1
           done
-          cat /tmp/enV-dev.log
+          cat /tmp/enV-preview.log
           exit 1
 
       - name: Configure Studio browser
