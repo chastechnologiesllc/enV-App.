@@ -285,7 +285,9 @@ struct ToolDetailView: View {
 
     private var toolInterface: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if backend {
+            if tool.id == "video-to-text" {
+                NativeWhisperVideoToTextView()
+            } else if backend {
                 NativeBackendToolView(tool: tool)
             } else if local {
                 NativeFamilyToolView(
@@ -1061,7 +1063,7 @@ enum NativeCoverage {
     static func usesBackend(_ tool: Tool) -> Bool { NativeBackendEngine.supports(tool) }
     static func isLocallyExecutable(_ tool: Tool) -> Bool {
         if usesBackend(tool) || tool.isPlanned { return false }
-        if tool.id == "music-downloader" { return true }
+        if tool.id == "video-to-text" || tool.id == "music-downloader" { return true }
         switch tool.engine.type {
         case "business": return NativeBusinessEngine.supports(tool)
         case "audio": return NativeAudioEngine.supports(tool)
@@ -7556,7 +7558,7 @@ enum NativeBackendEngine {
     }
     fileprivate static func execute(_ tool:Tool,input:String,options:String,files:[NativeBackendFile]) async throws -> NativeBackendResult {
         let opt=(try? JSONSerialization.jsonObject(with:Data(options.utf8)) as? [String:Any]) ?? [:]
-        if ["audio-to-text","audio-to-subtitles","video-to-text","video-to-subtitles"].contains(tool.id) { guard let f=files.first else{throw NativeNativeError.message("Choose an audio or video file first.")}; return try await multipart("/api/backend/transcribe",fields:["mode":tool.id.hasPrefix("video-") ? "video":"audio","format":tool.id.hasSuffix("-subtitles") ? "srt":"txt","language":(opt["language"] as? String) ?? "auto"],files:[f]) }
+        if ["audio-to-text","audio-to-subtitles","video-to-subtitles"].contains(tool.id) { guard let f=files.first else{throw NativeNativeError.message("Choose an audio or video file first.")}; return try await multipart("/api/backend/transcribe",fields:["mode":tool.id.hasPrefix("video-") ? "video":"audio","format":tool.id.hasSuffix("-subtitles") ? "srt":"txt","language":(opt["language"] as? String) ?? "auto"],files:[f]) }
         if tool.id=="ocr-tool" { return try await multipart("/api/backend/ocr",fields:["language":(opt["language"] as? String) ?? "eng"],files:files) }
         if tool.id=="pdf-to-word" { guard let f=files.first else{throw NativeNativeError.message("Choose a PDF first.")}; return try await multipart("/api/backend/pdf",fields:["operation":"pdf-to-word","params":options,"outputName":"pdf-to-word.docx"],files:[f]) }
         if tool.id=="dns-lookup" || tool.id=="whois-lookup" { return try await json("/api/backend/network",body:["operation":tool.id=="dns-lookup" ? "dns":"whois","domain":input,"recordType":opt["recordType"] as? String ?? "A"]) }

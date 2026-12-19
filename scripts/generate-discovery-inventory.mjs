@@ -288,11 +288,29 @@ export function renderReconciliationReport(inv, validation) {
 }
 
 function stableStringify(value) {
-  // Keep the file reviewable: pretty header, one compact line per per-ID record.
+  // Compact per-ID snapshots keep the checked-in inventory manageable. Stable
+  // IDs, category, runtime/search/SEO surfaces, native execution, guide route
+  // and canonical identity remain; names and lifecycle metadata are sourced
+  // from the canonical runtime catalogue when a consumer needs their display.
   if (!Array.isArray(value?.records)) return JSON.stringify(value, null, 1) + "\n";
   const { records, ...rest } = value;
+  const snapshotRecords = records.map((record) => ({
+    id: record.id,
+    category: record.category,
+    s: {
+      r: record.surfaces.runtime,
+      q: record.surfaces.searchable,
+      c: record.surfaces.categoryRoutes,
+      e: record.surfaces.seoEligible,
+      p: record.surfaces.seoPublicToolPage,
+      g: record.surfaces.seoGuide,
+    },
+    n: record.nativeExecution,
+    g: record.routes?.guideRoute ?? null,
+    sc: record.seoCanonicalId,
+  }));
   const header = JSON.stringify({ ...rest, records: "__RECORDS__" }, null, 1);
-  return header.replace('"__RECORDS__"', "[\n" + records.map((record) => " " + JSON.stringify(record)).join(",\n") + "\n ]") + "\n";
+  return header.replace('"__RECORDS__"', "[\n" + snapshotRecords.map((record) => " " + JSON.stringify(record)).join(",\n") + "\n ]") + "\n";
 }
 
 function main() {

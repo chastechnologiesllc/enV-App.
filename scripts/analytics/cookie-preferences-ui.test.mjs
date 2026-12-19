@@ -18,14 +18,22 @@ const viewMode = readFileSync(new URL("../../src/lib/view-mode.ts", import.meta.
 const settingsPage = readFileSync(new URL("../../src/routes/settings.tsx", import.meta.url), "utf8");
 const header = readFileSync(new URL("../../src/components/layout/header.tsx", import.meta.url), "utf8");
 
-test("Privacy page hosts non-modal combined preferences without a global ad popup", () => {
-  assert.match(rootDocument, /<CookieConsent \/>/, "The preference controller is mounted once, but only renders on Privacy.");
-  assert.match(cookieConsent, /const showPreferencesOnThisPage = pathname === "\/privacy"/, "Home and tool pages must not auto-show an advertising prompt.");
-  assert.doesNotMatch(cookieConsent, /pathname === "\/" \|\||qualifiedTool/, "The consent panel must not be activated by Home or tool routes.");
+test("first visits show cookie preferences on any initial enV Web route without blocking navigation", () => {
+  assert.ok(rootDocument.includes("<CookieConsent />"), "The root document must mount the consent controller once for every route.");
+  assert.ok(cookieConsent.includes('const NOTICE_KEY = "env.cookie-preferences.seen.v3"'), "The revised prompt must be shown to existing browsers as well as new browsers.");
+  assert.ok(cookieConsent.includes('window.localStorage.getItem(NOTICE_KEY) !== "1"'), "The prompt must appear until the visitor saves or rejects an explicit choice.");
+  assert.ok(cookieConsent.includes('setVisible(window.localStorage.getItem(NOTICE_KEY) !== "1")'), "First-visit visibility must not depend on landing on the Home route.");
+  assert.ok(!cookieConsent.includes('pathname === "/"'), "Direct links to tools, Privacy, Blog, and other routes must also show first-visit preferences.");
+  assert.ok(cookieConsent.includes('if (pathname !== "/privacy") return;'), "The Privacy page must remain the explicit way to reopen preferences.");
+  assert.match(cookieConsent, /pointer-events-none fixed inset-x-0 bottom-3/, "The prompt must float without blocking the rest of the page.");
+  assert.ok(cookieConsent.includes('bg-surface p-4 text-fg shadow-2xl'), "The consent panel must use the existing opaque theme surface and foreground tokens.");
+  assert.doesNotMatch(cookieConsent, /\\bbg-card\\b|\\btext-card-foreground\\b/, "Undefined card utility tokens must not leave the consent panel transparent.");
+  assert.ok(appStyles.includes("--color-surface: #ffffff;"), "The light theme must provide an opaque white surface.");
+  assert.ok(appStyles.includes("--color-surface: #171b1e;"), "The dark theme must provide an opaque near-black surface.");
+  assert.match(cookieConsent, /role="dialog"/);
+  assert.match(cookieConsent, /aria-modal="false"/, "The prompt must remain non-modal.");
   assert.match(cookieConsent, /Cookie preferences/);
   assert.match(cookieConsent, /Essential storage/);
-  assert.match(cookieConsent, /role="region"/);
-  assert.doesNotMatch(cookieConsent, /<dialog|showModal|backdrop:/);
   assert.match(cookieConsent, /Always active/);
   assert.match(cookieConsent, /Optional analytics/);
   assert.match(cookieConsent, /Optional advertising/);
@@ -36,6 +44,13 @@ test("Privacy page hosts non-modal combined preferences without a global ad popu
   assert.match(cookieConsent, /Save choices/);
   assert.match(cookieConsent, /chooseAnalyticsConsent/);
   assert.match(cookieConsent, /setAdsterraConsent/);
+  assert.ok(cookieConsent.includes("nextAnalyticsAllowed: boolean | null"), "A disabled analytics service must be distinguishable from an explicit opt-out.");
+  assert.ok(cookieConsent.includes("nextAdvertisingAllowed: boolean | null"), "A disabled ad service must be distinguishable from an explicit opt-out.");
+  assert.ok(cookieConsent.includes("if (nextAdvertisingAllowed !== null)"), "Advertising consent must save independently of the advertising feature flag.");
+  assert.ok(cookieConsent.includes("if (nextAnalyticsAllowed !== null)"), "Analytics consent must be processed independently of advertising consent.");
+  assert.ok(cookieConsent.includes("savePreferences(analyticsEnabled ? true : null, true)"), "Accept all must record advertising permission even when placements are not enabled in this deployment.");
+  assert.ok(cookieConsent.includes("savePreferences(analyticsEnabled ? analyticsAllowed : null, advertisingEnabled ? advertisingAllowed : null)"), "Save choices must preserve categories that are unavailable in this deployment.");
+  assert.ok(cookieConsent.includes("failures.push("), "A failure in one optional category must not prevent the other category from being saved.");
   assert.match(cookieConsent, /env:open-cookie-preferences/);
 });
 

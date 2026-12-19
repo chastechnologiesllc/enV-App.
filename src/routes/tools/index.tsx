@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { ToolCard } from "@/components/tools/tool-card";
 import { SearchBox } from "@/components/tools/search-box";
@@ -10,18 +10,10 @@ import { searchToolResultsCached } from "@/lib/search-autocomplete";
 import { toolIcon } from "@/lib/icons";
 import { isIndexableTool, seoPageHead, categorySchema, canonicalSeoTools } from "@/lib/seo-metadata";
 import { toolsIndexSocialCard } from "@/lib/seo-social-cards";
-import { discoveryAvailability } from "@/lib/discovery-availability";
-import {
-  buildEligibility,
-  decodeDiscoveryState,
-  encodeDiscoveryState,
-  sortMatches,
-  type DiscoveryFilters,
-  type SortMode,
-} from "@/lib/discovery-filters";
+import { decodeDiscoveryState } from "@/lib/discovery-filters";
 
 export const Route = createFileRoute("/tools/")({
-  validateSearch: (search: Record<string, unknown>) => encodeDiscoveryState(decodeDiscoveryState(search)),
+  validateSearch: (search: Record<string, unknown>) => ({ q: decodeDiscoveryState(search).q }),
   head: () => {
     const discoveryCategories = orderCategoriesForDiscovery(CATEGORIES);
     const visibleTools = discoveryCategories.flatMap((category) =>
@@ -40,36 +32,20 @@ export const Route = createFileRoute("/tools/")({
 
 const INITIAL_TOOLS_PER_CATEGORY = 3;
 const MORE_TOOLS_PER_CLICK = 6;
-const SELECT_CLASS = "mt-1 w-full min-w-0 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground shadow-[var(--shadow-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50";
-
 function Tools() {
   const all = useMemo(() => getSearchableTools(), []);
   const navigate = useNavigate();
-  const search = Route.useSearch();
-  const state = decodeDiscoveryState(search);
-  const { q: query, filters, sort } = state;
+  const { q: query = "" } = Route.useSearch();
   const [visibleByCategory, setVisibleByCategory] = useState<Record<string, number>>({});
 
   useEffect(() => {
     setVisibleByCategory({});
   }, [query]);
-  const searchableCategoryIds = useMemo(() => new Set(all.map((tool) => tool.category)), [all]);
-  const availableCategories = useMemo(
-    () => orderCategoriesForDiscovery(CATEGORIES.filter((category) => searchableCategoryIds.has(category.id))),
-    [searchableCategoryIds],
-  );
-  const eligibility = useMemo(
-    () => buildEligibility(filters, discoveryAvailability),
-    [filters.category, filters.platform, filters.execution, filters.processing, filters.signIn, filters.status],
-  );
   const resultSet = useMemo(
-    () => searchToolResultsCached(all, query, all.length, { filter: eligibility, includeReasons: false }),
-    [all, query, eligibility],
+    () => searchToolResultsCached(all, query, all.length, { includeReasons: false }),
+    [all, query],
   );
-  const matchingResults = useMemo(
-    () => sortMatches(resultSet.matches, sort),
-    [resultSet.matches, sort],
-  );
+  const matchingResults = resultSet.matches;
   const sections = useMemo(
     () => orderCategoriesForDiscovery(CATEGORIES).map((category) => ({
       category,
@@ -78,34 +54,14 @@ function Tools() {
     [matchingResults],
   );
 
-  const updateDiscovery = (next: {
-    q?: string;
-    filters?: DiscoveryFilters;
-    sort?: SortMode;
-  }) => {
+  const updateQuery = (value: string) => {
     setVisibleByCategory({});
     void navigate({
       to: "/tools",
-      search: encodeDiscoveryState({
-        q: next.q ?? query,
-        filters: next.filters ?? filters,
-        sort: next.sort ?? sort,
-      }),
+      search: { q: value },
       replace: true,
     });
   };
-
-  const updateFilter = <K extends keyof DiscoveryFilters,>(key: K, value: DiscoveryFilters[K] | "") => {
-    const nextFilters = { ...filters };
-    if (value === "") delete nextFilters[key];
-    else nextFilters[key] = value as DiscoveryFilters[K];
-    if (key === "platform" && (value === "" || value === "web")) delete nextFilters.execution;
-    updateDiscovery({ filters: nextFilters });
-  };
-
-  const activeFilterCount = Object.values(filters).filter(Boolean).length;
-  const hasDiscoveryState = activeFilterCount > 0 || sort !== "best-match";
-  const executionAvailable = filters.platform === "android" || filters.platform === "ios";
 
   return (
     <AppShell>
@@ -115,99 +71,21 @@ function Tools() {
           <div className="ml-auto min-w-0 w-[52vw] shrink-0 max-w-[18rem]">
             <SearchBox
               value={query}
-              onEnter={(value) => updateDiscovery({ q: value })}
+              onEnter={updateQuery}
             />
           </div>
         </div>
-        <section aria-label="Filter and sort tools" className="mt-6 rounded-xl border border-border bg-surface p-4 shadow-[var(--shadow-border)]">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <SlidersHorizontal className="size-4" aria-hidden="true" />
-              <span>Filter and sort</span>
-              {hasDiscoveryState ? <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs text-accent">{activeFilterCount + (sort !== "best-match" ? 1 : 0)} active</span> : null}
-            </div>
-            {hasDiscoveryState ? (
-              <button
-                type="button"
-                onClick={() => updateDiscovery({ filters: {}, sort: "best-match" })}
-                className="rounded-md px-2 py-1 text-xs font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                Clear filters
-              </button>
-            ) : null}
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="block min-w-0 text-xs font-medium text-muted">
-              Category
-              <select className={SELECT_CLASS} value={filters.category ?? ""} onChange={(event) => updateFilter("category", event.target.value)}>
-                <option value="">All categories</option>
-                {availableCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-              </select>
-            </label>
-            <label className="block min-w-0 text-xs font-medium text-muted">
-              Available on
-              <select className={SELECT_CLASS} value={filters.platform ?? ""} onChange={(event) => updateFilter("platform", event.target.value as DiscoveryFilters["platform"] | "")}>
-                <option value="">Any platform</option>
-                <option value="web">Web</option>
-                <option value="android">Android</option>
-                <option value="ios">iOS</option>
-              </select>
-            </label>
-            <label className="block min-w-0 text-xs font-medium text-muted">
-              Execution path
-              <select className={SELECT_CLASS} value={filters.execution ?? ""} disabled={!executionAvailable} onChange={(event) => updateFilter("execution", event.target.value as DiscoveryFilters["execution"] | "")}>
-                <option value="">{executionAvailable ? "Native or browser handoff" : "Choose Android or iOS first"}</option>
-                <option value="native">Inside the native app</option>
-                <option value="handoff">Open in system browser</option>
-              </select>
-            </label>
-            <label className="block min-w-0 text-xs font-medium text-muted">
-              Processing (declared)
-              <select className={SELECT_CLASS} value={filters.processing ?? ""} onChange={(event) => updateFilter("processing", event.target.value as DiscoveryFilters["processing"] | "")}>
-                <option value="">Any declared processing</option>
-                <option value="declared-client-side">Client-side declared</option>
-                <option value="declared-backend">Backend declared</option>
-              </select>
-            </label>
-            <label className="block min-w-0 text-xs font-medium text-muted">
-              Sign-in (declared)
-              <select className={SELECT_CLASS} value={filters.signIn ?? ""} onChange={(event) => updateFilter("signIn", event.target.value as DiscoveryFilters["signIn"] | "")}>
-                <option value="">Any sign-in requirement</option>
-                <option value="required">Sign-in required</option>
-                <option value="not-required">Sign-in not required</option>
-              </select>
-            </label>
-            <label className="block min-w-0 text-xs font-medium text-muted">
-              Status
-              <select className={SELECT_CLASS} value={filters.status ?? ""} onChange={(event) => updateFilter("status", event.target.value as DiscoveryFilters["status"] | "")}>
-                <option value="">Any status</option>
-                <option value="active">Active</option>
-                <option value="beta">Beta</option>
-                <option value="planned">Planned / coming soon</option>
-              </select>
-            </label>
-            <label className="block min-w-0 text-xs font-medium text-muted sm:col-span-2 lg:col-span-1">
-              Sort results
-              <select className={SELECT_CLASS} value={sort} onChange={(event) => updateDiscovery({ sort: event.target.value as SortMode })}>
-                <option value="best-match">Best match</option>
-                <option value="name">Name (A–Z)</option>
-                <option value="newest">New-labelled tools first</option>
-              </select>
-            </label>
-          </div>
-        </section>
-
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-sm text-muted" aria-live="polite">
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-2 text-sm text-muted" aria-live="polite">
           <span>{resultSet.matchCount.toLocaleString()} matching tools</span>
           {query.trim() ? <span>Search: “{query}”</span> : null}
         </div>
 
         {sections.length === 0 ? (
           <div className="mt-8 rounded-xl bg-surface p-6 text-sm text-muted shadow-[var(--shadow-border)]">
-            <p>No tools match this search and filter combination.</p>
-            {hasDiscoveryState || query.trim() ? (
-              <button type="button" className="mt-3 font-semibold text-accent underline-offset-4 hover:underline" onClick={() => updateDiscovery({ q: "", filters: {}, sort: "best-match" })}>
-                Clear search and filters
+            <p>No tools match this search.</p>
+            {query.trim() ? (
+              <button type="button" className="mt-3 font-semibold text-accent underline-offset-4 hover:underline" onClick={() => updateQuery("")}>
+                Clear search
               </button>
             ) : null}
           </div>

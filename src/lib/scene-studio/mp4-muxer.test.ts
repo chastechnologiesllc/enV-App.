@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Mp4Muxer } from "./mp4-muxer.ts";
+import { ChunkSpill, Mp4Muxer } from "./mp4-muxer.ts";
 import type { ChunkInfo } from "./mp4-muxer.ts";
 import { decodeErrors, hasFfmpeg, hasOpusEncoder, makeAac, makeH264, makeOpus, probe } from "./test-media.ts";
 
@@ -132,4 +132,99 @@ test("plain-words errors for bad input", () => {
   done.finish();
   assert.throws(() => done.finish(), /already finished/);
   assert.throws(() => done.addVideoChunk({ data: sample(false), timestampUs: 40_000, durationUs: 1, isKey: false }), /already finished/);
+});
+
+// ---- a file stitched together as a Blob: needs no ffmpeg ----
+
+/** A sample of `extra` filler bytes: one NAL unit, length-prefixed, so it passes the AVCC check. */
+const bigSample = (isKey: boolean, extra: number): Uint8Array => {
+  const out = new Uint8Array(4 + 1 + extra);
+  new DataView(out.buffer).setUint32(0, 1 + extra);
+  out[4] = isKey ? 0x65 : 0x41;
+  for (let i = 0; i < extra; i++) out[5 + i] = (i * 31 + (isKey ? 7 : 3)) & 0xff;
+  return out;
+};
+const chunkAt = (i: number, fps = 30, extra = 700 + (i % 7) * 211) => ({ data: bigSample(i % 30 === 0, extra), timestampUs: Math.round((i * 1_000_000) / fps), durationUs: Math.round(1_000_000 / fps), isKey: i % 30 === 0 });
+const aacChunk = (i: number) => ({ data: Uint8Array.of(i & 0xff, 1, 2, 3, (i * 5) & 0xff), timestampUs: Math.round((i * 1024 * 1_000_000) / 48000), durationUs: 21_333, isKey: true });
+const blobBytes = async (b: Blob) => new Uint8Array(await b.arrayBuffer());
+const makeMux = (opts: { audio?: boolean; fastStart?: boolean; wide?: boolean } = {}) =>
+  new Mp4Muxer({
+    video: { codec: "avc", width: 320, height: 240, avcC },
+    ...(opts.audio ? { audio: { codec: "aac" as const, sampleRate: 48000, channels: 1, audioSpecificConfig: Uint8Array.of(0x11, 0x88) } } : {}),
+    ...(opts.fastStart !== undefined ? { fastStart: opts.fastStart } : {}),
+    ...(opts.wide !== undefined ? { wide: opts.wide } : {}),
+  });
+
+for (const fastStart of [true, false]) {
+  for (const wide of [false, true]) {
+    test(`finishToBlob gives the same bytes as finish (fastStart ${fastStart}, wide ${wide}), with and without audio`, async () => {
+      for (const audio of [false, true]) {
+        const plain = makeMux({ audio, fastStart, wide });
+        const viaBlob = makeMux({ audio, fastStart, wide });
+        const spill = new ChunkSpill(5_000); // tiny segments, so many segments are joined
+        for (let i = 0; i < 140; i++) {
+          plain.addVideoChunk(chunkAt(i));
+          viaBlob.addVideoChunk(spill.store(chunkAt(i)));
+        }
+        if (audio) {
+          for (let i = 0; i < 330; i++) {
+            plain.addAudioChunk(aacChunk(i));
+            viaBlob.addAudioChunk(aacChunk(i)); // audio kept as arrays: both kinds can be mixed in one file
+          }
+        }
+        const expected = plain.finish();
+        const blob = viaBlob.finishToBlob();
+        assert.equal(blob.type, "video/mp4");
+        assert.deepEqual(await blobBytes(blob), expected);
+      }
+    });
+  }
+}
+
+test("finishToBlob also works when no frame was stored (plain arrays only)", async () => {
+  const a = makeMux();
+  const b = makeMux();
+  for (let i = 0; i < 40; i++) {
+    a.addVideoChunk(chunkAt(i));
+    b.addVideoChunk(chunkAt(i));
+  }
+  assert.deepEqual(await blobBytes(b.finishToBlob()), a.finish());
+});
+
+test("stored frames are checked like any others, and finish() points to finishToBlob()", () => {
+  const spill = new ChunkSpill();
+  const m = makeMux();
+  assert.throws(() => m.addVideoChunk(spill.store({ data: Uint8Array.of(0, 0, 0, 1, 0x65, 0x88, 0x84, 0x00), timestampUs: 0, durationUs: 1, isKey: true })), /AVCC/);
+  assert.throws(() => m.addVideoChunk(spill.store({ data: new Uint8Array(0), timestampUs: 0, durationUs: 1, isKey: true })), /no data/);
+  assert.throws(() => m.addVideoChunk(spill.store({ data: sample(false), timestampUs: 0, durationUs: 1, isKey: false })), /key frame/);
+  m.addVideoChunk(spill.store({ data: sample(), timestampUs: 0, durationUs: 33_333, isKey: true }));
+  assert.throws(() => m.addVideoChunk(spill.store({ data: sample(false), timestampUs: 0, durationUs: 1, isKey: false })), /not later/);
+  assert.throws(() => m.finish(), /finishToBlob/);
+  assert.ok(m.finishToBlob().size > 0, "finish() refused without using the muxer up, so the Blob can still be made");
+  assert.throws(() => m.finishToBlob(), /already finished/);
+});
+
+test("ChunkSpill hands back exactly the bytes put in, across segment edges", async () => {
+  const spill = new ChunkSpill(10);
+  const all: number[] = [];
+  const pieces = [3, 9, 1, 22, 5, 5, 40, 2];
+  for (const [k, n] of pieces.entries()) {
+    const data = Uint8Array.from({ length: n }, (_, i) => (k * 17 + i * 3) & 0xff);
+    assert.equal(spill.add(data), all.length);
+    all.push(...data);
+    if (k === 3) assert.deepEqual(await blobBytes(spill.slice(2, 30)), Uint8Array.from(all.slice(2, 30)), "slicing in the middle of adding");
+  }
+  assert.equal(spill.length, all.length);
+  assert.deepEqual(await blobBytes(spill.slice(0, all.length)), Uint8Array.from(all));
+  assert.deepEqual(await blobBytes(spill.slice(11, 47)), Uint8Array.from(all.slice(11, 47)));
+});
+
+test("a Blob file from the muxer plays: ffprobe and ffmpeg read every frame with no errors", { skip }, async () => {
+  const clip = makeH264(2, 30, 320, 240);
+  const spill = new ChunkSpill(2_000);
+  const m = new Mp4Muxer({ video: { codec: "avc", width: 320, height: 240, avcC: clip.avcC } });
+  for (const c of videoChunks(clip)) m.addVideoChunk(spill.store(c));
+  const bytes = await blobBytes(m.finishToBlob());
+  assert.equal(probe(bytes).streams.find((s) => s.codec_type === "video")!.nb_frames, "60");
+  assert.equal(decodeErrors(bytes), "");
 });

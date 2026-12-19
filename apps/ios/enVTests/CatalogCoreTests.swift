@@ -90,7 +90,7 @@ final class CatalogCoreTests: XCTestCase {
         let fixture = try XCTUnwrap(JSONSerialization.jsonObject(with: fixtureData) as? [String: Any])
         let expectedPoolSize = try XCTUnwrap(fixture["poolSize"] as? Int)
         let actualPoolSize = nativeCatalog.webSearch("", limit: Int.max, includeRelatedReferences: true).count
-        XCTAssertEqual(actualPoolSize, expectedPoolSize - 2, "iOS excludes Web-only Scene Studio and Smartphone Prototype Lab from native search.")
+        XCTAssertEqual(actualPoolSize, expectedPoolSize - 1, "iOS excludes the Web-only Scene Studio reference from native search results.");
 
         let cases = try XCTUnwrap(fixture["cases"] as? [[String: Any]])
         for testCase in cases {

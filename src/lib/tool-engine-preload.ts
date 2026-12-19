@@ -11,9 +11,7 @@ import { isEventTemplateTool } from "@/lib/events/event-templates";
 export async function preloadToolEngine(tool: ToolMeta): Promise<void> {
   let pending: Promise<unknown> | null = null;
 
-  if (tool.id === "smartphone-prototype-lab") {
-    pending = import("@/components/engines/smartphone-prototype-lab-engine");
-  } else if (tool.id === "scene-studio") {
+  if (tool.id === "scene-studio") {
     pending = import("@/components/engines/scene-studio-engine");
   } else if (tool.id === "camera-studio") {
     pending = import("@/components/engines/camera-studio-engine");
@@ -175,7 +173,7 @@ const ALL_TOOL_ENGINE_MODULES: Array<() => Promise<unknown>> = [
   () => import("@/components/engines/ai-music-data-sandbox"),
   () => import("@/components/engines/zip-archive-engine"),
   () => import("@/components/engines/camera-studio-engine"),
-  () => import("@/components/engines/smartphone-prototype-lab-engine"),
+
   () => import("@/components/world-lab/world-lab"),
   () => import("@/components/game-studio/game-studio"),
 ];

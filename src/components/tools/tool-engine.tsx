@@ -51,6 +51,7 @@ const MockupsCategoryEngine = lazy(() => import("@/components/engines/mockups-ca
 const SocialEngine = lazy(() => import("@/components/engines/social-engine").then((m) => ({ default: m.SocialEngine })));
 const CelebrationEngine = lazy(() => import("@/components/engines/celebration-engine").then((m) => ({ default: m.CelebrationEngine })));
 const TranscriptionEngine = lazy(() => import("@/components/engines/transcription-engine").then((m) => ({ default: m.TranscriptionEngine })));
+const LocalWhisperVideoToTextEngine = lazy(() => import("@/components/engines/local-whisper-video-to-text-engine").then((m) => ({ default: m.LocalWhisperVideoToTextEngine })));
 const ImageToolsEngine = lazy(() => import("@/components/engines/image-tools-engine").then((m) => ({ default: m.ImageToolsEngine })));
 const DocumentToolsEngine = lazy(() => import("@/components/engines/document-tools-engine").then((m) => ({ default: m.DocumentToolsEngine })));
 const BackendToolEngine = lazy(() => import("@/components/engines/backend-tool-engine").then((m) => ({ default: m.BackendToolEngine })));
@@ -60,7 +61,6 @@ const MusicDownloaderEngine = lazy(() => import("@/components/engines/music-down
 const AiMusicDataSandbox = lazy(() => import("@/components/engines/ai-music-data-sandbox").then((m) => ({ default: m.AiMusicDataSandbox })));
 const ZipArchiveEngine = lazy(() => import("@/components/engines/zip-archive-engine").then((m) => ({ default: m.ZipArchiveEngine })));
 const CameraStudioEngine = lazy(() => import("@/components/engines/camera-studio-engine").then((m) => ({ default: m.CameraStudioEngine })));
-const SmartphonePrototypeLabEngine = lazy(() => import("@/components/engines/smartphone-prototype-lab-engine").then((m) => ({ default: m.SmartphonePrototypeLabEngine })));
 const SceneStudioEngine = lazy(() => import("@/components/engines/scene-studio-engine").then((m) => ({ default: m.SceneStudioEngine })));
 import { isEventTemplateTool } from "@/lib/events/event-templates";
 import { developerActionForLegacySlug, developerModeForLegacySlug, developerStudioForLegacySlug } from "@/lib/developer-studios-catalog";
@@ -78,7 +78,6 @@ function ToolEngineView({ tool, initialMode, initialAction, initialOp }: ToolEng
 
   // Mockups are backed by the shared mockup engine, including catalog entries that
   // were previously marked planned. The catalog remains the compatibility index.
-  if (tool.id === "smartphone-prototype-lab") return <SmartphonePrototypeLabEngine />;
   if (tool.id === "camera-studio") return <CameraStudioEngine />;
   if (tool.id === "scene-studio") return <SceneStudioEngine />;
   // Flashcard Generator uses the implemented document/flashcards operation.
@@ -100,9 +99,10 @@ function ToolEngineView({ tool, initialMode, initialAction, initialOp }: ToolEng
   // The E-commerce family is implemented by its shared local workflow engine.
   if (tool.category === "ecommerce") return <EcommerceEngine toolId={tool.id} />;
   if (tool.status === "planned") return <ComingSoonPanel tool={tool} />;
-  // Transcription has a file-oriented contract even though it is served by a
-  // backend processor. Keep it ahead of the generic custom-backend fallback,
-  // which is intended for JSON/text tools and cannot accept media files.
+  // Video to Text is a separate on-device Whisper workflow; other transcription
+  // tools continue to use their existing processor until independently migrated.
+  if (tool.id === "video-to-text") return <LocalWhisperVideoToTextEngine />;
+  // The remaining transcription tools use the existing file-oriented processor.
   if (tool.engine.type === "custom" && tool.engine.id === "transcription") {
     const format = tool.id.endsWith("-subtitles") ? "srt" : "txt";
     return <TranscriptionEngine mode={tool.category === "audio" ? "audio" : "video"} format={format} />;

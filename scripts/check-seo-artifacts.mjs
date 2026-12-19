@@ -129,14 +129,12 @@ assert.ok(sharedSearchBoxSource.includes("externallyControlled") && sharedSearch
 assert.ok(sharedSearchBoxSource.includes("suggestions.map((tool, index)") && sharedSearchBoxSource.includes('role="combobox"') && sharedSearchBoxSource.includes('role="listbox"') && sharedSearchBoxSource.includes('role="option"'), "The shared autocomplete dropdown must preserve accessible combobox and listbox interaction.");
 assert.ok(sharedSearchBoxSource.includes("Search all tools for"), "The shared autocomplete dropdown must offer an explicit full-search action.");
 assert.ok(!sharedSearchBoxSource.includes("searchToolResults(") && !sharedSearchBoxSource.includes("searchTools("), "The shared search dropdown must not execute full-catalogue ranking on every keystroke.");
-assert.ok(allToolsDirectorySource.includes("searchToolResultsCached(all, query, all.length, { filter: eligibility, includeReasons: false })"), "The All tools directory must use cached ranking without materializing match traces while applying discovery filters.");
-assert.ok(allToolsDirectorySource.includes("value={query}") && allToolsDirectorySource.includes("onEnter=") && !allToolsDirectorySource.includes("onValueChange={setDraft}"), "The All tools search input must keep draft keystrokes local to SearchBox and submit explicitly.");
-assert.ok(allToolsDirectorySource.includes("map(({ tool })") && !allToolsDirectorySource.includes("{ tool, explanation }"), "The All tools directory must render clean result cards without match-debug text.");
-assert.ok(
-  allToolsDirectorySource.includes("searchToolResultsCached(all, query, all.length, { filter: eligibility, includeReasons: false })")
-    && allToolsDirectorySource.includes("sortMatches(resultSet.matches, sort)"),
-  "The All tools directory must use cached discovery ranking while retaining eligibility filters and result sorting."
-);
+assert.ok(allToolsDirectorySource.includes("searchToolResultsCached(all, query, all.length, { includeReasons: false })"), "The All tools directory must use cached ranking without materializing per-match traces.");
+assert.ok(allToolsDirectorySource.includes("value={query}") && allToolsDirectorySource.includes("onEnter={updateQuery}") && !allToolsDirectorySource.includes("onValueChange={setDraft}"), "The All tools search input must keep draft keystrokes local to SearchBox and submit explicitly.");
+assert.ok(allToolsDirectorySource.includes("visibleMatches.map(({ tool })") && allToolsDirectorySource.includes("<ToolCard tool={tool}"), "The All tools directory must render clean result cards from ranked matches.");
+assert.ok(allToolsDirectorySource.includes("getSearchableTools()"), "The All tools directory must preserve the complete searchable catalogue, including entries carrying production notices.");
+assert.doesNotMatch(allToolsDirectorySource, /Filter and sort|SlidersHorizontal|SELECT_CLASS|filter: eligibility|sortMatches\(/, "The All tools directory must not retain the removed filter/sort UI or its state.");
+assert.ok(sharedSearchBoxSource.includes("suggestTools(searchable, q, 8)"), "All tools autocomplete must use the normal catalogue so gated World Lab suggestions can display the shared production dialog.");
 const renderedAuditWorkflowSource = readFileSync(new URL("../.github/workflows/accessibility-phase8.yml", import.meta.url), "utf8");
 const seoHeadSource = seoMetadataSource.slice(seoMetadataSource.indexOf("export function seoPageHead"), seoMetadataSource.indexOf("export function organizationSchema"));
 assert.ok(rootRouteSource.includes("...webmasterVerificationMeta()"), "Search Console verification must be emitted once from the root document.");

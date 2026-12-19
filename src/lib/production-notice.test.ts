@@ -36,3 +36,7 @@ test("completed PDF operations are individually available without releasing unfi
     assert.equal(isToolUnderProduction({ id, category: "pdf" }), true, `${id} should remain gated`);
   }
 });
+
+test("World Lab stays under production inside the released Developer category", () => {
+  assert.equal(isToolUnderProduction({ id: "the-world-lab", category: "developer" }), true);
+});

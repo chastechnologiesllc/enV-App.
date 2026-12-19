@@ -1,12 +1,10 @@
 import { createFileRoute, Navigate, notFound } from "@tanstack/react-router";
 import { AppShell } from "@/components/layout/app-shell";
-import { WorldLabEntry } from "@/components/world-lab/world-lab-entry";
 import { ToolViewAnalytics } from "@/components/tools/tool-view-analytics";
 import { ToolShell } from "@/components/tools/tool-shell";
 import { ToolEngine } from "@/components/tools/tool-engine";
 import { preloadToolEngine } from "@/lib/tool-engine-preload";
 import { prepareOfflineToolPackage } from "@/lib/offline/tool-package-client";
-import { preloadWorldLabWorkspace } from "@/components/world-lab/world-lab-entry";
 import { getToolByPath, getToolById, getSearchableTools, getToolsByCategory } from "@/lib/registry";
 import { businessStudioAnchorSlug, businessStudioDefaultMode, businessStudioModeAllowed } from "@/lib/business-studios-catalog";
 import { developerActionForLegacySlug, developerModeForLegacySlug, developerStudioForLegacySlug } from "@/lib/developer-studios-catalog";
@@ -27,10 +25,6 @@ export const Route = createFileRoute("/tools/$category/$slug")({
     const { category, slug } = params;
     // Keep known legacy entry points routable; all unknown tool URLs are true 404s.
     if (category === "developer" && slug === "artboard-studio") return { communityFeed: null };
-    if (category === "developer" && slug === "the-world-lab") {
-      await preloadWorldLabWorkspace().catch(() => undefined);
-      return { communityFeed: null };
-    }
     if ((category === "business" || category === "calculators") && slug === "break-even-calculator") return { communityFeed: null };
     const anchorSlug = category === "business" ? businessStudioAnchorSlug(slug) : undefined;
     const matchedTool = getToolByPath(category, slug) ?? (anchorSlug ? getToolByPath("business", anchorSlug) : undefined);
@@ -140,11 +134,6 @@ function Tool() {
   const { mode, action, op } = Route.useSearch();
   const { communityFeed } = Route.useLoaderData();
   if (category === "developer" && slug === "artboard-studio") return <Navigate to="/tools/$category/$slug" params={{ category: "developer", slug: "the-world-lab" }} search={{ mode: undefined, action: undefined, op: undefined }} replace />;
-  if (category === "developer" && slug === "the-world-lab") {
-    const worldLabTool = getToolById("the-world-lab");
-    if (!worldLabTool) return <AppShell showChrome={false}><p className="sr-only">World Lab is unavailable.</p></AppShell>;
-    return <AppShell showChrome={false}><ToolViewAnalytics toolId="the-world-lab" /><ToolShell tool={worldLabTool} minimal><WorldLabEntry /></ToolShell></AppShell>;
-  }
   if ((category === "business" || category === "calculators") && slug === "break-even-calculator") {
     return <Navigate to="/tools/$category/$slug" params={{ category: "business", slug: "finance-studio" }} search={{ mode: "break-even", action: undefined, op: undefined }} replace />;
   }

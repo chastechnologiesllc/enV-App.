@@ -296,10 +296,12 @@ private fun CatalogFailureScreen(darkMode: Boolean, onRetry: () -> Unit) {
 
 private val productionExemptCategories = setOf("accessibility", "ai", "audio", "business", "calculators", "career", "celebrations", "communication", "converters", "creators", "datetime", "design", "developer", "ecommerce", "education", "events", "files", "fitness", "gaming", "image", "interactive", "marketing", "network", "personal", "productivity", "qr", "random", "relationships", "security", "seo", "social", "streaming", "testdata", "text", "video", "webdesign")
 private val productionExemptToolIds = setOf("a-book", "zip-any-file", "camera-studio", "pdf-merger", "pdf-metadata-viewer", "pdf-page-extractor", "pdf-splitter", "pdf-rotator")
+private val productionRestrictedToolIds = setOf("the-world-lab")
 
 private fun ToolRecord.isUnderProduction(): Boolean =
-    !productionExemptToolIds.contains(id.lowercase(Locale.ROOT)) &&
-        !productionExemptCategories.contains(category.lowercase(Locale.ROOT))
+    productionRestrictedToolIds.contains(id.lowercase(Locale.ROOT)) ||
+        (!productionExemptToolIds.contains(id.lowercase(Locale.ROOT)) &&
+            !productionExemptCategories.contains(category.lowercase(Locale.ROOT)))
 
 private enum class AppTab { Home, Tools, Search, Saved, Account, Assistant }
 
@@ -1101,7 +1103,7 @@ private fun AccountScreen(catalog: Catalog, themeMode: String, onUseSystemTheme:
     }
 }
 
-private fun nativeSupported(tool: ToolRecord): Boolean = !NativeCopy.isWebRuntimeOnly(tool.id) && when { tool.category == "communication" -> true; tool.id == "camera-studio" -> true; tool.id == "music-downloader" -> true; NativeBackendEngine.supports(tool) -> false; tool.status == "planned" -> false; NativeAudioEngine.supports(tool) -> true; else -> when (tool.engine.type) {
+private fun nativeSupported(tool: ToolRecord): Boolean = !NativeCopy.isWebRuntimeOnly(tool.id) && when { tool.id == "video-to-text" -> true; tool.category == "communication" -> true; tool.id == "camera-studio" -> true; tool.id == "music-downloader" -> true; NativeBackendEngine.supports(tool) -> false; tool.status == "planned" -> false; NativeAudioEngine.supports(tool) -> true; else -> when (tool.engine.type) {
     "business" -> NativeBusinessEngine.supports(tool)
     "custom" -> tool.category == "files" || tool.category == "celebrations" || NativeProductivityEngine.supports(tool.id) || NativeAccessibilityEngine.supports(tool.id, tool.category) || NativeEventEngine.supports(tool.id) || NativeEcommerceEngine.supports(tool)
     "ai" -> NativeAiEngine.supports(tool)
@@ -1478,6 +1480,7 @@ private fun NativeToolForm(
     onRelatedTool: (String) -> Unit,
     startInWorkspace: Boolean = false,
 ) {
+    if (tool.id == "video-to-text") { NativeWhisperVideoToTextForm(); return }
     if (tool.id == "a-book") { NativeABookScreen(); return }
     if (tool.id == "zip-any-file") { NativeZipArchiveScreen(); return }
     if (tool.category == "files" && tool.engine.type == "custom") { NativeFileWorkspaceScreen(tool.id); return }

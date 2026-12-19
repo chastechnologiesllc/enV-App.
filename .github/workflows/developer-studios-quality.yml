@@ -97,6 +97,8 @@ jobs:
           cache-dependency-path: package-lock.json
       - name: Install exact locked dependencies
         run: npm ci
+      - name: Regenerate canonical catalogue before Developer checks
+        run: node --experimental-strip-types scripts/gen-catalog.mjs
       - name: Verify cross-platform recipe operation parity
         run: npm run check:developer:recipe-parity
       - name: Verify shared cross-platform golden fixtures

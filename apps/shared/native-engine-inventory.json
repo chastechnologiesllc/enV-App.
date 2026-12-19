@@ -7,7 +7,6 @@
     "zip-any-file",
     "camera-studio",
     "scene-studio",
-    "smartphone-prototype-lab",
     "file-to-txt",
     "file-organizer",
     "batch-file-renamer",
@@ -16089,8 +16088,8 @@
     "zip-any-file"
   ],
   "summary": {
-    "totalTools": 10014,
-    "activeTools": 9754,
+    "totalTools": 10013,
+    "activeTools": 9753,
     "plannedTools": 260,
     "engineFamilies": 27,
     "androidImplemented": 7909,

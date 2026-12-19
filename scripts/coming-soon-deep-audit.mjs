@@ -63,10 +63,18 @@ for (const [id, [status, type, op]] of Object.entries(expected)) {
   assert.equal(type === "custom" ? t.engine?.id : t.engine?.op, op, id);
 }
 
+const localWhisperTool = tools.find((tool) => tool.id === "video-to-text");
+assert.ok(localWhisperTool, "missing video-to-text");
+assert.equal(localWhisperTool.status, "active", "video-to-text must remain available");
+assert.equal(localWhisperTool.clientSide, true, "video-to-text must run locally");
+assert.equal(localWhisperTool.requiresBackend, false, "video-to-text must not require the enV backend");
+assert.equal(localWhisperTool.engine?.type, "custom", "video-to-text must use the dedicated local dispatcher");
+assert.equal(localWhisperTool.engine?.id, "transcription", "video-to-text dispatcher metadata mismatch");
+
 const protectedIds = [
   "video-url-downloader", "youtube-video-downloader", "tiktok-video-downloader",
   "facebook-video-downloader", "instagram-video-downloader", "x-video-downloader",
-  "video-to-text", "video-to-subtitles", "video-cropper", "youtube-audio-extractor",
+  "video-to-subtitles", "video-cropper", "youtube-audio-extractor",
   "audio-to-text", "audio-to-subtitles", "pdf-to-word", "ocr-tool", "whois-lookup",
   "dns-lookup", "website-screenshot",
 ];

@@ -33,6 +33,14 @@ const iosExempt = quotedValues(ios, /!\[([^\]]+)\]\.contains\(category\.lowercas
 const webToolExempt = quotedValues(webPolicy, /PRODUCTION_EXEMPT_TOOL_IDS\s*=\s*new Set\(\[([\s\S]*?)\]\)/, "Web tool");
 const androidToolExempt = quotedValues(android, /productionExemptToolIds\s*=\s*setOf\(([^)]*)\)/, "Android tool");
 const iosToolExempt = quotedValues(ios, /!\[([^\]]+)\]\.contains\(id\.lowercased\(\)\)/, "iOS tool");
+const expectedRestrictedToolIds = ["the-world-lab"];
+const webRestrictedToolIds = quotedValues(webPolicy, /PRODUCTION_RESTRICTED_TOOL_IDS\s*=\s*new Set\(\[([^\]]*)\]\)/, "Web restricted tool");
+const androidRestrictedToolIds = quotedValues(android, /productionRestrictedToolIds\s*=\s*setOf\(([^)]*)\)/, "Android restricted tool");
+const iosRestrictedToolIds = quotedValues(ios, /productionRestrictedToolIds:\s*Set<String>\s*=\s*\[([^\]]*)\]/, "iOS restricted tool");
+assert.deepEqual(webRestrictedToolIds, expectedRestrictedToolIds, "Web explicitly restricts unreleased workspaces");
+assert.deepEqual(androidRestrictedToolIds, expectedRestrictedToolIds, "Android explicitly restricts unreleased workspaces");
+assert.deepEqual(iosRestrictedToolIds, expectedRestrictedToolIds, "iOS explicitly restricts unreleased workspaces");
+
 assert.deepEqual(webExempt, expectedWebExempt, "Web production policy must expose the implemented Web-ready categories");
 assert.deepEqual(androidExempt, expectedNativeExempt, "Android production policy exposes the implemented native categories");
 assert.deepEqual(iosExempt, expectedNativeExempt, "iOS production policy exposes the implemented native categories");
@@ -59,6 +67,12 @@ assert.ok(webSearch.includes("suggestions.map((tool, index)") && webSearch.inclu
 assert.ok(webHome.includes("isToolUnderProduction(tool)") && webHome.includes("UnderProductionDialog"), "Web most-used shortcuts label and intercept restricted tools");
 assert.ok(webToolShell.includes("isToolUnderProduction(r)") && webToolShell.includes("UnderProductionDialog"), "Web related-tool links label and intercept restricted tools");
 assert.ok(webRoute.includes("if (isToolUnderProduction(tool))"), "Web direct tool URLs cannot enter restricted engines");
+assert.ok(!webRoute.includes("preloadWorldLabWorkspace") && !webRoute.includes("<WorldLabEntry"), "World Lab must pass through the shared production route gate");
+const webToolsIndex = fs.readFileSync(new URL("../src/routes/tools/index.tsx", import.meta.url), "utf8");
+const developerStudios = fs.readFileSync(new URL("../src/lib/developer-studios-catalog.ts", import.meta.url), "utf8");
+assert.doesNotMatch(webToolsIndex, /Filter and sort|SlidersHorizontal|SELECT_CLASS/, "All Tools must not render the removed filter/sort panel");
+assert.ok(developerStudios.includes('id: "the-world-lab"'), "World Lab remains registered and receives the shared production gate");
+assert.ok(webToolsIndex.includes("getSearchableTools()"), "All Tools keeps the normal catalogue, including World Lab's production notice card");
 assert.ok(android.includes("candidate?.isUnderProduction() == true") && android.includes("AlertDialog("), "Android entry points show a native modal before opening restricted tools");
 assert.ok(android.includes('Text("Under production"') && android.includes('if (tool.isUnderProduction()) Text("Under production"'), "Android card and search surfaces are labeled");
 assert.ok(ios.includes("var isUnderProduction: Bool") && iosCards.includes("if tool.isUnderProduction") && iosDestinations.includes("ToolDestinationView(tool: $0)"), "iOS cards and destinations apply production policy");

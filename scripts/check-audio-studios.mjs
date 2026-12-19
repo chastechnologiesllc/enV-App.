@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
 import { tools } from "../src/data/catalog.ts";
+import { getToolByPath } from "../src/lib/registry.ts";
 
 const shared = JSON.parse(fs.readFileSync(new URL("../apps/shared/catalog.json", import.meta.url), "utf8"));
 const categoryTools = tools.filter((tool) => tool.category === "audio");
@@ -35,11 +36,15 @@ const expectedAdditions = [
   "audio-eq-simple", "audio-recorder", "audio-tone-generator", "audio-metronome", "audio-joiner-local",
 ];
 for (const id of expectedAdditions) {
-  const tool = byId.get(id);
-  assert.ok(tool, `required additive slug missing: ${id}`);
+  // Some stable Audio Studio URLs are route aliases into a shared workspace rather
+  // than separate catalogue identities. Assert the canonical path resolves instead
+  // of requiring duplicate records in the searchable catalogue.
+  const tool = getToolByPath("audio", id) ?? byId.get(id);
+  assert.ok(tool, `required additive audio route missing: ${id}`);
   assert.equal(tool.category, "audio", `${id} must remain in the audio category`);
   assert.notEqual(tool.status, "planned", `${id} must not be silently exposed as an unimplemented planned stub`);
 }
+assert.equal(getToolByPath("audio", "audio-analyze-studio")?.id, "song-metadata-analyzer", "The legacy Audio Analyze Studio route must resolve to the canonical Music Data Sandbox.");
 
 const forbidden = categoryTools.filter((tool) =>
   /(?:spotify|apple|amazon|tidal).*(?:drm.?download|download.?track|stream.?rip)|(?:drm.?download|download.?track|stream.?rip).*(?:spotify|apple|amazon|tidal)/i.test(`${tool.id} ${tool.name} ${tool.description}`),

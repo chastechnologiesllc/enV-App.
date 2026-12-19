@@ -38,7 +38,7 @@ const LOCAL_CUSTOM_CATEGORIES = new Set([
 ]);
 
 const LOCAL_NAMED_CUSTOM_TOOLS = new Set([
-  "a-book", "zip-any-file", "song-metadata-analyzer", "scene-studio",
+  "a-book", "zip-any-file", "song-metadata-analyzer", "scene-studio", "video-to-text",
   "qr-payload-inspector", "image-comparison-tool", "image-screenshot-tool",
   "image-print-layout-helper",
 ]);
@@ -61,7 +61,7 @@ const SERVER_TOOL_IDS = new Set([
   "video-merger", "video-audio-replacer", "video-to-mp4", "video-to-mp3", "video-to-gif",
   "video-to-webm", "video-to-mov", "video-to-avi", "video-resize", "video-crop",
   "video-rotate", "video-mute", "video-fps", "video-bitrate", "video-resolution-presets",
-  "video-audio-volume", "video-cropper", "video-to-text", "video-to-subtitles",
+  "video-audio-volume", "video-cropper", "video-to-subtitles",
   "youtube-audio-extractor", "url-media-inspector", "video-url-downloader",
   "youtube-video-downloader", "tiktok-video-downloader", "facebook-video-downloader",
   "instagram-video-downloader", "x-video-downloader", "whois-lookup", "dns-lookup",

@@ -1,0 +1,822 @@
+[
+  {
+    "id": "music-studio",
+    "name": "Music Studio",
+    "slug": "music-studio",
+    "description": "A private local-first workspace to separate stems, mix, practice, record a duet and export karaoke audio.",
+    "category": "audio",
+    "keywords": [
+      "Music",
+      "separation",
+      "karaoke",
+      "duet"
+    ],
+    "tags": [
+      "audio-studio",
+      "music-studio"
+    ],
+    "icon": "Music",
+    "popularity": 100,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "music-studio"
+    }
+  },
+  {
+    "id": "music-separator",
+    "name": "Music Separator",
+    "slug": "music-separator",
+    "description": "Separate a rights-cleared local track into drums, bass, other and vocals in the browser.",
+    "category": "audio",
+    "keywords": [
+      "music",
+      "stems",
+      "vocals",
+      "instrumental"
+    ],
+    "tags": [
+      "audio-studio",
+      "music-studio"
+    ],
+    "icon": "Music",
+    "popularity": 82,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "music-studio"
+    }
+  },
+  {
+    "id": "music-duet",
+    "name": "Music Duet",
+    "slug": "music-duet",
+    "description": "Record local microphone takes and mix them with a stem or instrumental track.",
+    "category": "audio",
+    "keywords": [
+      "duet",
+      "record",
+      "vocals"
+    ],
+    "tags": [
+      "audio-studio",
+      "music-studio"
+    ],
+    "icon": "Music",
+    "popularity": 82,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "music-studio"
+    }
+  },
+  {
+    "id": "music-karaoke",
+    "name": "Music Karaoke",
+    "slug": "music-karaoke",
+    "description": "Make an instrumental practice mix and keep pasted lyrics visible while playing.",
+    "category": "audio",
+    "keywords": [
+      "karaoke",
+      "lyrics",
+      "instrumental"
+    ],
+    "tags": [
+      "audio-studio",
+      "music-studio"
+    ],
+    "icon": "Music",
+    "popularity": 82,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "music-studio"
+    }
+  },
+  {
+    "id": "music-stem-mixer",
+    "name": "Music Stem Mixer",
+    "slug": "music-stem-mixer",
+    "description": "Mute, solo, set the level of stems, A/B the original and export a custom mix.",
+    "category": "audio",
+    "keywords": [
+      "mixer",
+      "stems",
+      "volume"
+    ],
+    "tags": [
+      "audio-studio",
+      "music-studio"
+    ],
+    "icon": "Music",
+    "popularity": 82,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "music-studio"
+    }
+  },
+  {
+    "id": "music-practice",
+    "name": "Music Practice",
+    "slug": "music-practice",
+    "description": "Loop passages, adjust playback rate and pitch, add count-in and metronome clicks.",
+    "category": "audio",
+    "keywords": [
+      "practice",
+      "loop",
+      "tempo",
+      "pitch"
+    ],
+    "tags": [
+      "audio-studio",
+      "music-studio"
+    ],
+    "icon": "Music",
+    "popularity": 82,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "music-studio"
+    }
+  },
+  {
+    "id": "music-live-video-studio",
+    "name": "Live Video Singing Studio",
+    "slug": "music-live-video-studio",
+    "description": "Record a camera performance over a local backing track, select a cue, process the microphone track with studio presets, and export one merged video. Mobile capture and mixing use native media APIs.",
+    "category": "audio",
+    "keywords": [
+      "live video",
+      "singing",
+      "performance",
+      "camera",
+      "vocal effects",
+      "karaoke",
+      "duet"
+    ],
+    "tags": [
+      "audio-studio",
+      "music-studio",
+      "video-studio"
+    ],
+    "icon": "Video",
+    "popularity": 95,
+    "featured": true,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "music-separator",
+      "music-stem-mixer",
+      "music-duet",
+      "music-karaoke",
+      "audio-recorder",
+      "video-compress",
+      "video-trim"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "music-live-video-studio"
+    }
+  },
+  {
+    "id": "audio-convert-studio",
+    "name": "Audio Convert Studio",
+    "slug": "audio-convert-studio",
+    "description": "Convert to WAV locally and open configured server-only conversion routes when needed.",
+    "category": "audio",
+    "keywords": [
+      "convert",
+      "wav",
+      "sample rate",
+      "channels"
+    ],
+    "tags": [
+      "audio-studio"
+    ],
+    "icon": "AudioLines",
+    "popularity": 100,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "studio-convert"
+    }
+  },
+  {
+    "id": "audio-edit-studio",
+    "name": "Audio Edit Studio",
+    "slug": "audio-edit-studio",
+    "description": "Trim, fade, normalize, reverse, gate noise and edit audio locally.",
+    "category": "audio",
+    "keywords": [
+      "edit",
+      "trim",
+      "fade",
+      "noise"
+    ],
+    "tags": [
+      "audio-studio"
+    ],
+    "icon": "AudioLines",
+    "popularity": 100,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "studio-edit"
+    }
+  },
+  {
+    "id": "audio-analyze-studio",
+    "name": "Audio Analyze Studio",
+    "slug": "audio-analyze-studio",
+    "description": "Inspect audio, measure peaks and RMS, create waveforms and approximate spectrogram/loudness views.",
+    "category": "audio",
+    "keywords": [
+      "analyze",
+      "waveform",
+      "lufs",
+      "spectrogram"
+    ],
+    "tags": [
+      "audio-studio"
+    ],
+    "icon": "AudioLines",
+    "popularity": 100,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "studio-analyze"
+    }
+  },
+  {
+    "id": "audio-calc-studio",
+    "name": "Audio Calc Studio",
+    "slug": "audio-calc-studio",
+    "description": "Estimate bitrate, size and duration with transparent math.",
+    "category": "audio",
+    "keywords": [
+      "calculator",
+      "bitrate",
+      "file size"
+    ],
+    "tags": [
+      "audio-studio"
+    ],
+    "icon": "AudioLines",
+    "popularity": 82,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "studio-calc"
+    }
+  },
+  {
+    "id": "audio-transcribe-studio",
+    "name": "Audio Transcribe Studio",
+    "slug": "audio-transcribe-studio",
+    "description": "Use audio transcription/subtitles when the configured speech-to-text endpoint is available.",
+    "category": "audio",
+    "keywords": [
+      "transcribe",
+      "subtitles",
+      "speech to text"
+    ],
+    "tags": [
+      "audio-studio"
+    ],
+    "icon": "AudioLines",
+    "popularity": 82,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "studio-transcribe"
+    }
+  },
+  {
+    "id": "audio-import-studio",
+    "name": "Audio Import Studio",
+    "slug": "audio-import-studio",
+    "description": "Import local audio and use the browser recorder or tone generator.",
+    "category": "audio",
+    "keywords": [
+      "import",
+      "recorder",
+      "microphone"
+    ],
+    "tags": [
+      "audio-studio"
+    ],
+    "icon": "AudioLines",
+    "popularity": 82,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "studio-import"
+    }
+  },
+  {
+    "id": "audio-platform-guide-studio",
+    "name": "Audio Platform Guide Studio",
+    "slug": "audio-platform-guide-studio",
+    "description": "Browse platform audio format and loudness guidance, with no acceptance guarantee.",
+    "category": "audio",
+    "keywords": [
+      "platform",
+      "podcast",
+      "spotify",
+      "discord"
+    ],
+    "tags": [
+      "audio-studio"
+    ],
+    "icon": "AudioLines",
+    "popularity": 82,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "studio-platform"
+    }
+  },
+  {
+    "id": "audio-lufs-meter",
+    "name": "Audio Loudness Estimate",
+    "slug": "audio-lufs-meter",
+    "description": "Estimate RMS-based loudness and sample peak, clearly labeled as not standards-compliant LUFS.",
+    "category": "audio",
+    "keywords": [
+      "lufs",
+      "loudness",
+      "rms"
+    ],
+    "tags": [
+      "audio-studio"
+    ],
+    "icon": "AudioLines",
+    "popularity": 82,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "audio-lufs-meter"
+    }
+  },
+  {
+    "id": "audio-spectrogram",
+    "name": "Audio Spectrogram",
+    "slug": "audio-spectrogram",
+    "description": "Render a log-frequency spectrogram PNG from decoded audio in the browser.",
+    "category": "audio",
+    "keywords": [
+      "spectrogram",
+      "fft",
+      "frequency"
+    ],
+    "tags": [
+      "audio-studio"
+    ],
+    "icon": "AudioLines",
+    "popularity": 82,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "audio-spectrogram"
+    }
+  },
+  {
+    "id": "audio-trim-silence",
+    "name": "Audio Silence Trimmer",
+    "slug": "audio-trim-silence",
+    "description": "Remove leading and trailing silence locally using a configurable threshold.",
+    "category": "audio",
+    "keywords": [
+      "silence",
+      "trim",
+      "remove"
+    ],
+    "tags": [
+      "audio-studio"
+    ],
+    "icon": "AudioLines",
+    "popularity": 82,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "audio-trim-silence"
+    }
+  },
+  {
+    "id": "audio-pitch-shift",
+    "name": "Audio Pitch Shift",
+    "slug": "audio-pitch-shift",
+    "description": "Change pitch by semitones with a simple local resampling approach; duration changes too.",
+    "category": "audio",
+    "keywords": [
+      "pitch",
+      "semitones"
+    ],
+    "tags": [
+      "audio-studio"
+    ],
+    "icon": "AudioLines",
+    "popularity": 82,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "audio-pitch-shift"
+    }
+  },
+  {
+    "id": "audio-tempo-change",
+    "name": "Audio Tempo Change",
+    "slug": "audio-tempo-change",
+    "description": "Change playback rate locally; this simple path changes pitch along with tempo.",
+    "category": "audio",
+    "keywords": [
+      "tempo",
+      "speed"
+    ],
+    "tags": [
+      "audio-studio"
+    ],
+    "icon": "AudioLines",
+    "popularity": 82,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "audio-tempo-change"
+    }
+  },
+  {
+    "id": "audio-compressor",
+    "name": "Audio Compressor",
+    "slug": "audio-compressor",
+    "description": "Apply a simple fixed dynamics compressor to local audio and export a WAV.",
+    "category": "audio",
+    "keywords": [
+      "compressor",
+      "dynamics"
+    ],
+    "tags": [
+      "audio-studio"
+    ],
+    "icon": "AudioLines",
+    "popularity": 82,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "audio-compressor"
+    }
+  },
+  {
+    "id": "audio-eq-simple",
+    "name": "Simple Audio EQ",
+    "slug": "audio-eq-simple",
+    "description": "Adjust a local three-band low, mid and high equalizer before exporting WAV.",
+    "category": "audio",
+    "keywords": [
+      "eq",
+      "equalizer",
+      "filter"
+    ],
+    "tags": [
+      "audio-studio"
+    ],
+    "icon": "AudioLines",
+    "popularity": 82,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "audio-eq-simple"
+    }
+  },
+  {
+    "id": "audio-recorder",
+    "name": "Audio Recorder",
+    "slug": "audio-recorder",
+    "description": "Record microphone audio locally, watch peak level and export a WAV when supported.",
+    "category": "audio",
+    "keywords": [
+      "record",
+      "microphone",
+      "wav"
+    ],
+    "tags": [
+      "audio-studio"
+    ],
+    "icon": "AudioLines",
+    "popularity": 82,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "audio-recorder"
+    }
+  },
+  {
+    "id": "audio-tone-generator",
+    "name": "Audio Tone Generator",
+    "slug": "audio-tone-generator",
+    "description": "Generate sine, square, sawtooth or white-noise approximation WAV files.",
+    "category": "audio",
+    "keywords": [
+      "tone",
+      "test",
+      "frequency"
+    ],
+    "tags": [
+      "audio-studio"
+    ],
+    "icon": "AudioLines",
+    "popularity": 82,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "audio-tone-generator"
+    }
+  },
+  {
+    "id": "audio-metronome",
+    "name": "Audio Metronome",
+    "slug": "audio-metronome",
+    "description": "Create an adjustable BPM metronome click track and export it as WAV.",
+    "category": "audio",
+    "keywords": [
+      "bpm",
+      "click",
+      "practice"
+    ],
+    "tags": [
+      "audio-studio"
+    ],
+    "icon": "AudioLines",
+    "popularity": 82,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "audio-metronome"
+    }
+  },
+  {
+    "id": "audio-joiner-local",
+    "name": "Local Audio Joiner",
+    "slug": "audio-joiner-local",
+    "description": "Concatenate multiple local audio files in their selected order and export WAV.",
+    "category": "audio",
+    "keywords": [
+      "join",
+      "merge",
+      "wav"
+    ],
+    "tags": [
+      "audio-studio"
+    ],
+    "icon": "AudioLines",
+    "popularity": 82,
+    "featured": false,
+    "clientSide": true,
+    "requiresBackend": false,
+    "requiresAuth": false,
+    "status": "active",
+    "related": [
+      "music-studio",
+      "audio-convert-studio",
+      "audio-edit-studio",
+      "audio-analyze-studio"
+    ],
+    "engine": {
+      "type": "audio",
+      "op": "joiner"
+    }
+  }
+]
