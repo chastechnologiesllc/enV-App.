@@ -96,6 +96,15 @@ assert.match(flushHandler, /for \(const sample of this\.pendingSamples\)/, "EOF 
 assert.match(flushHandler, /this\.buffer\.fill\(0, 0, tailLength\)/, "EOF must clear the original capture buffer after transferring its tail.");
 assert.match(worklet, /registerProcessor\("env-whisper-capture"/);
 const wasmCMake = read("scripts/whisper/wasm/CMakeLists.txt");
+assert.match(wasmCMake, /-sALLOW_MEMORY_GROWTH=1/);
+assert.match(wasmCMake, /-sINITIAL_MEMORY=268435456/);
+assert.doesNotMatch(wasmCMake, /-sINITIAL_MEMORY=402653184/);
+assert.match(webEngine, /friendlyTranscriptionError/);
+assert.match(webEngine, /Not enough memory\. Close some apps and try again\./);
+assert.match(webEngine, /videoPreviewUrl/);
+assert.match(webEngine, /<video[^>]+src=\{videoPreviewUrl\}/);
+assert.doesNotMatch(webEngine, /Upload your video|Speech is transcribed on this device|Only the first-time setup uses the network/);
+
 assert.match(wasmCMake, /-msimd128/);
 assert.match(wasmCMake, /-sSINGLE_FILE=1/);
 assert.match(wasmCMake, /-sEXPORT_ES6=1/);
