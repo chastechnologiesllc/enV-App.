@@ -33,7 +33,9 @@ internal object NativeWhisperModel {
 
     suspend fun isInstalled(context: Context): Boolean = withContext(Dispatchers.IO) {
         val file = installedFile(context)
-        file.isFile && file.length() == MODEL_BYTES && sha256(file) == SHA256
+        val valid = file.isFile && file.length() == MODEL_BYTES && sha256(file) == SHA256
+        if (valid) File(file.parentFile, "ggml-tiny-q5_1.bin").delete()
+        valid
     }
 
     suspend fun install(context: Context, progress: (Int) -> Unit) = withContext(Dispatchers.IO) {
