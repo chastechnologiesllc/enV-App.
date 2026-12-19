@@ -39,7 +39,7 @@ Java_com_chastech_env_NativeWhisperBindings_transcribe(JNIEnv * env, jobject, jl
     auto * ctx = reinterpret_cast<whisper_context *>(handle);
     if (!ctx || !pcm) return env->NewStringUTF("[]");
     const jsize count = env->GetArrayLength(pcm);
-    if (count <= 0 || count > 30 * WHISPER_SAMPLE_RATE) return env->NewStringUTF("[]");
+    if (count <= 0 || count > 15 * WHISPER_SAMPLE_RATE) return env->NewStringUTF("[]");
     jboolean is_copy = JNI_FALSE;
     jfloat * samples = env->GetFloatArrayElements(pcm, &is_copy);
     if (!samples) {
