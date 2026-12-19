@@ -864,11 +864,11 @@ export function ToolShell({
         data-env-tool-id={tool.id}
         data-env-ad-eligible={adsterraAdsEnabled ? "true" : undefined}
         className={minimal
-          ? "env-tool-interface env-world-lab-access-shell"
+          ? "env-tool-interface env-world-lab-access-shell relative isolate"
           : isFullscreen
-            ? "env-tool-interface env-tool-fullscreen"
-            : tool.category === "creators" ? "env-device-tool-interface"
-          : ["song-metadata-analyzer", "audio-analyze-studio"].includes(tool.id) ? "env-tool-interface relative mt-6" : "env-tool-interface relative mt-6 rounded-2xl bg-surface p-4 shadow-[var(--shadow-border)] sm:p-6"}
+            ? "env-tool-interface env-tool-fullscreen relative isolate"
+            : tool.category === "creators" ? "env-device-tool-interface relative isolate"
+          : ["song-metadata-analyzer", "audio-analyze-studio"].includes(tool.id) ? "env-tool-interface relative isolate mt-6" : "env-tool-interface relative isolate mt-6 rounded-2xl bg-surface p-4 shadow-[var(--shadow-border)] sm:p-6"}
         role={isFullscreen ? "dialog" : undefined}
         aria-modal={isFullscreen || undefined}
         aria-label={isFullscreen ? `${tool.name} working interface` : undefined}

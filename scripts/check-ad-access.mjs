@@ -99,6 +99,7 @@ assert.match(shell, /onDropCapture=\{\(event\) => \{[\s\S]*blockToolAction\(even
 assert.match(shell, /showAccessGateDialog[\s\S]*aria-label="Tool access required"[\s\S]*accessFeedback \? "alert"/, "Access errors must appear only inside the blocking dialog over the mounted tool.");
 assert.doesNotMatch(shell, /aria-label="Access checklist"|Access checklist|Runs in the background/, "No permanent access checklist or status text may appear underneath the tool.");
 assert.doesNotMatch(shell, /pointer-events-none fixed inset-x-4 top-20/, "Access checks and failures must not use a floating overlay.");
+assert.match(shell, /className=\{minimal[\s\S]*?relative isolate[\s\S]*?env-tool-interface/, "Every tool-card layout must establish its own positioning and stacking context for the access overlay.");
 assert.match(shell, /className="absolute inset-0 z-\[10000\][^"]*rounded-\[inherit\]/, "The access overlay must be constrained to the tool card, not fixed to the viewport.");
 assert.doesNotMatch(shell, /className="fixed inset-0 z-\[10000\]/, "The tool access dialog must never dim or block the entire page.");
 const toolCardStart = shell.indexOf("ref={toolInterfaceRef}");
