@@ -35,8 +35,15 @@ private enum NativeWhisperBaseModel {
     static func install(progress: @escaping @Sendable (Double) -> Void) async throws {
         let destination = try fileURL()
         if isInstalled() { progress(1); return }
-        let volume = try destination.deletingLastPathComponent().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        if let free = volume.volumeAvailableCapacityForImportantUsage, free < expectedBytes + 16 * 1024 * 1024 {
+        let requiredBytes = expectedBytes + 16 * 1024 * 1024
+        var volume = try destination.deletingLastPathComponent().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        if let free = volume.volumeAvailableCapacityForImportantUsage, free < requiredBytes {
+            // Reclaim the older Tiny cache only when it prevents installing Base.
+            let previousTiny = destination.deletingLastPathComponent().appendingPathComponent("ggml-tiny-q5_1.bin")
+            try? FileManager.default.removeItem(at: previousTiny)
+            volume = try destination.deletingLastPathComponent().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        }
+        if let free = volume.volumeAvailableCapacityForImportantUsage, free < requiredBytes {
             throw NativeWhisperError.message("Not enough free storage. Free about 75 MB and try again.")
         }
 
