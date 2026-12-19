@@ -26,6 +26,9 @@ private enum NativeWhisperBaseModel {
               let attributes = try? FileManager.default.attributesOfItem(atPath: file.path),
               (attributes[.size] as? NSNumber)?.int64Value == expectedBytes,
               (try? checksum(file)) == sha256 else { return false }
+        // Only remove the old Tiny cache after the restored Base file is verified.
+        let previousTiny = file.deletingLastPathComponent().appendingPathComponent("ggml-tiny-q5_1.bin")
+        try? FileManager.default.removeItem(at: previousTiny)
         return true
     }
 
