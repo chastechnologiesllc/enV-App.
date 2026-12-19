@@ -1,4 +1,4 @@
-import { Download, FileText, Languages, RotateCcw, ShieldCheck, Video } from "lucide-react";
+import { Download, FileText, Languages, RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useToolExecutionTelemetry } from "@/components/tools/tool-execution-context";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,23 @@ import { installWhisperBase, isWhisperBaseInstalled, loadWhisperBaseBytes } from
 import { WHISPER_CAPTURE_WORKLET_URL } from "./whisper-audio-capture.worklet";
 
 type Segment = { text: string; start: number; end: number };
+
+function friendlyTranscriptionError(cause: unknown, fallback: string): string {
+  const message = cause instanceof Error ? cause.message : String(cause ?? "");
+  if (/WebAssembly|\bwasm\b|out of memory|cannot allocate/i.test(message)) {
+    return "Not enough memory. Close some apps and try again.";
+  }
+  if (/quota|storage|not enough available device storage/i.test(message)) {
+    return "Not enough storage. Free some space and try again.";
+  }
+  if (/network|fetch|download|connection/i.test(message)) {
+    return "Download failed. Check your connection.";
+  }
+  if (/video|decode|media/i.test(message)) {
+    return "This video could not be opened.";
+  }
+  return fallback;
+}
 type WorkerResponse =
   | { type: "ready" }
   | { type: "result"; id: number; segments: Segment[] }
@@ -62,17 +79,28 @@ function stamp(seconds: number) {
 
 export function LocalWhisperVideoToTextEngine() {
   const [file, setFile] = useState<File | null>(null);
+  const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
   const [language, setLanguage] = useState("auto");
   const [translate, setTranslate] = useState(false);
   const [installed, setInstalled] = useState(false);
   const [dialog, setDialog] = useState(false);
   const [installing, setInstalling] = useState(false);
-    const [transcribing, setTranscribing] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [output, setOutput] = useState("");
   const [resultBlob, setResultBlob] = useState<Blob | null>(null);
   const telemetry = useToolExecutionTelemetry();
+
+  useEffect(() => {
+    if (!file) {
+      setVideoPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setVideoPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
 
   useEffect(() => {
     let active = true;
@@ -92,7 +120,7 @@ export function LocalWhisperVideoToTextEngine() {
       setInstalled(true);
       setDialog(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The on-device dependencies could not be installed.");
+      setError(friendlyTranscriptionError(cause, "Could not install dependencies. Please try again."));
       setDialog(false);
     } finally {
       setInstalling(false);
@@ -205,7 +233,7 @@ export function LocalWhisperVideoToTextEngine() {
       setProgress(100);
     } catch (cause) {
       failed = true;
-      setError(cause instanceof Error ? cause.message : "Local transcription failed.");
+      setError(friendlyTranscriptionError(cause, "Transcription failed. Please try again."));
     } finally {
       try { capture?.disconnect(); mediaSource?.disconnect(); mutedOutput?.disconnect(); } catch { /* Audio graph may already be closed. */ }
       if (video) { video.pause(); video.removeAttribute("src"); video.load(); video.remove(); }
@@ -234,9 +262,8 @@ export function LocalWhisperVideoToTextEngine() {
     </div> : null}
 
     <section className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5">
-      <div className="mb-4 flex items-start gap-3"><div className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><Video className="size-5" aria-hidden="true" /></div><div><h2 className="text-base font-semibold">Upload your video</h2><p className="mt-1 text-sm text-muted">Speech is transcribed on this device. Video and audio remain local.</p></div></div>
-      <FileDropzone accept="video/*,.mp4,.webm,.mov,.m4v,.ogv" disabled={transcribing} label="Drop your video here or browse" hint="MP4, WebM, MOV, M4V or OGV · processed locally in 30-second audio chunks" onFiles={files => { setFile(files[0] ?? null); setOutput(""); setResultBlob(null); setError(null); }} />
-      {file ? <div className="mt-3 rounded-xl border border-border bg-surface-2 px-3 py-3 text-sm"><span className="font-medium">{file.name}</span><span className="ml-2 text-xs text-muted">{(file.size / 1024 / 1024).toFixed(1)} MB</span></div> : null}
+      <FileDropzone accept="video/*,.mp4,.webm,.mov,.m4v,.ogv" disabled={transcribing} label="Drop video here or browse" hint="MP4, WebM, MOV, M4V or OGV" onFiles={files => { setFile(files[0] ?? null); setOutput(""); setResultBlob(null); setError(null); }} />
+      {videoPreviewUrl ? <div className="mt-3 overflow-hidden rounded-xl border border-border bg-black"><video key={videoPreviewUrl} src={videoPreviewUrl} controls playsInline preload="metadata" className="aspect-video w-full object-contain" aria-label="Video preview" /></div> : null}
     </section>
     <section className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5">
       <div className="mb-4 flex items-center gap-2"><Languages className="size-4 text-accent" aria-hidden="true" /><h2 className="text-sm font-semibold">Transcription options</h2></div>
@@ -246,7 +273,6 @@ export function LocalWhisperVideoToTextEngine() {
       </div>
     </section>
     {transcribing ? <div className="rounded-xl border border-border bg-surface-2 p-3"><div className="flex items-center justify-between text-xs text-muted"><span>Transcribing locally</span><span className="tabular-nums">{progress}%</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-border"><div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${progress}%` }} /></div></div> : null}
-    <div className="flex items-start gap-2 rounded-xl border border-border bg-surface-2 px-3 py-3 text-xs text-muted"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" /><p>Only the first-time setup uses the network. Transcription runs offline on this device; video and audio are never sent to enV.</p></div>
     <ErrorBanner message={error} />
     <div className="flex flex-wrap gap-2"><Button onClick={() => void transcribe()} disabled={transcribing || !file || !installed}>{transcribing ? "Transcribing…" : "Transcribe video"}</Button>{resultBlob ? <Button variant="outline" onClick={() => downloadBlob(resultBlob, `${file?.name.replace(/\.[^.]+$/, "") || "transcript"}.txt`)}><Download aria-hidden="true" />Download TXT</Button> : null}<Button variant="ghost" onClick={reset} disabled={transcribing}><RotateCcw aria-hidden="true" />Reset</Button>{!installed ? <Button variant="outline" onClick={() => setDialog(true)}>Install dependencies</Button> : null}</div>
     {output ? <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"><div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3"><div className="flex items-center gap-2"><FileText className="size-4 text-accent" aria-hidden="true" /><h2 className="text-sm font-semibold">Transcript</h2></div><span className="text-xs text-muted">TXT · timestamped</span></div><pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap p-4 text-sm leading-6">{output}</pre></section> : null}
