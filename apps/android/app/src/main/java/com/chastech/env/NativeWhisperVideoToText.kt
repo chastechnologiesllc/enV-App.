@@ -24,10 +24,10 @@ import kotlin.math.min
 internal data class NativeWhisperSegment(val text: String, val start: Double, val end: Double)
 
 internal object NativeWhisperModel {
-    private const val MODEL_BYTES = 59_707_625L
-    private const val SHA256 = "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"
-    private const val MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/c521a4b02f422512d734391fdf08bb08c0862f68/ggml-base-q5_1.bin"
-    private const val FILE_NAME = "ggml-base-q5_1.bin"
+    private const val MODEL_BYTES = 32_152_673L
+    private const val SHA256 = "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7"
+    private const val MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/c521a4b02f422512d734391fdf08bb08c0862f68/ggml-tiny-q5_1.bin"
+    private const val FILE_NAME = "ggml-tiny-q5_1.bin"
 
     fun installedFile(context: Context): File = File(File(context.noBackupFilesDir, "models/whisper"), FILE_NAME)
 
@@ -39,11 +39,18 @@ internal object NativeWhisperModel {
     suspend fun install(context: Context, progress: (Int) -> Unit) = withContext(Dispatchers.IO) {
         val modelDir = installedFile(context).parentFile ?: error("Local model directory unavailable.")
         if (!modelDir.exists() && !modelDir.mkdirs()) error("Unable to create local model storage.")
+        val destination = installedFile(context)
+        if (destination.isFile && destination.length() == MODEL_BYTES && sha256(destination) == SHA256) {
+            File(modelDir, "ggml-base-q5_1.bin").delete()
+            progress(100); return@withContext
+        }
+        // Free the obsolete Base model before checking space for the smaller
+        // Tiny model, so upgrades also work on phones with very little storage.
+        File(modelDir, "ggml-base-q5_1.bin").delete()
         val stat = StatFs(context.noBackupFilesDir.absolutePath)
         val available = stat.availableBytes
-        require(available >= MODEL_BYTES * 2) { "Not enough free device storage. Whisper Base needs about 120 MB free for a safe install." }
-        if (installedFile(context).let { it.isFile && it.length() == MODEL_BYTES && sha256(it) == SHA256 }) {
-            progress(100); return@withContext
+        require(available >= MODEL_BYTES + 16L * 1024L * 1024L) {
+            "Not enough free storage. Free about 50 MB and try installing again."
         }
         val partial = File(modelDir, "$FILE_NAME.part")
         var lastReportedProgress = -1
@@ -123,7 +130,8 @@ internal object NativeWhisperBindings {
 
 internal object NativeWhisperVideoEngine {
     private const val TARGET_RATE = 16_000
-    private const val CHUNK_SAMPLES = TARGET_RATE * 30
+    private const val CHUNK_SECONDS = 15
+    private const val CHUNK_SAMPLES = TARGET_RATE * CHUNK_SECONDS
 
     suspend fun transcribe(
         context: Context,
@@ -133,13 +141,22 @@ internal object NativeWhisperVideoEngine {
         onProgress: (Float) -> Unit,
     ): String = withContext(Dispatchers.IO) {
         val model = NativeWhisperModel.installedFile(context)
-        require(model.isFile && model.length() == 59_707_625L) { "Install the Whisper model on this device first." }
+        require(model.isFile && model.length() == 32_152_673L) { "Install the offline speech model on this device first." }
         val memory = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val memoryInfo = ActivityManager.MemoryInfo()
         memory.getMemoryInfo(memoryInfo)
-        require(memoryInfo.totalMem >= 3_000_000_000L && memoryInfo.availMem >= 768_000_000L && !memoryInfo.lowMemory) {
-            "This device does not have enough available memory for Whisper Base. Close unused apps and try again on a device with at least 3 GB of RAM."
+        require(
+            memoryInfo.totalMem >= 768L * 1024L * 1024L &&
+                memoryInfo.availMem >= 160L * 1024L * 1024L &&
+                !memoryInfo.lowMemory
+        ) {
+            "Your phone is low on available memory. Close other apps and try again."
         }
+        // Keep inference single-threaded on 1–2 GB phones to cap working memory.
+        val inferenceThreads = if (
+            memoryInfo.totalMem <= 2_147_483_648L ||
+            memoryInfo.availMem < 512L * 1024L * 1024L
+        ) 1 else min(2, Runtime.getRuntime().availableProcessors().coerceAtLeast(1))
         require(NativeWhisperModel.isInstalled(context)) { "The local Whisper model failed its integrity check. Install it again." }
         val nativeContext = NativeWhisperBindings.initialize(model.absolutePath)
         check(nativeContext != 0L) { "Whisper could not load the local model." }
@@ -147,7 +164,7 @@ internal object NativeWhisperVideoEngine {
         try {
             decode(uri, context, onProgress) { samples, offset ->
                 try {
-                    val json = NativeWhisperBindings.transcribe(nativeContext, samples, language, translate, min(2, Runtime.getRuntime().availableProcessors().coerceAtLeast(1)))
+                    val json = NativeWhisperBindings.transcribe(nativeContext, samples, language, translate, inferenceThreads)
                     val items = JSONArray(json)
                     for (index in 0 until items.length()) {
                         val item = items.getJSONObject(index)
