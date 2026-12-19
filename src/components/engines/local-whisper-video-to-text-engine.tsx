@@ -31,6 +31,7 @@ function friendlyTranscriptionError(cause: unknown, fallback: string): string {
 }
 type WorkerResponse =
   | { type: "ready" }
+  | { type: "released" }
   | { type: "result"; id: number; segments: Segment[] }
   | { type: "error"; id?: number; message: string };
 
@@ -260,7 +261,12 @@ export function LocalWhisperVideoToTextEngine() {
       if (video) { video.pause(); video.removeAttribute("src"); video.load(); video.remove(); }
       if (context && context.state !== "closed") await context.close().catch(() => undefined);
       if (mediaUrl) URL.revokeObjectURL(mediaUrl);
-      worker?.terminate();
+      if (worker) {
+        // Release Whisper's native context before terminating its worker so
+        // WebAssembly weights and inference buffers are freed deterministically.
+        try { await workerRequest(worker, { type: "release" }, [], "released"); } catch { /* Worker may already have failed. */ }
+        worker.terminate();
+      }
       setTranscribing(false);
       telemetry?.finish(failed ? "failure" : "success", failed ? "LOCAL_TRANSCRIPTION_FAILED" : undefined);
     }
