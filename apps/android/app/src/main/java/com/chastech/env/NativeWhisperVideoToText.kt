@@ -24,10 +24,10 @@ import kotlin.math.min
 internal data class NativeWhisperSegment(val text: String, val start: Double, val end: Double)
 
 internal object NativeWhisperModel {
-    private const val MODEL_BYTES = 32_152_673L
-    private const val SHA256 = "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7"
-    private const val MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/c521a4b02f422512d734391fdf08bb08c0862f68/ggml-tiny-q5_1.bin"
-    private const val FILE_NAME = "ggml-tiny-q5_1.bin"
+    private const val MODEL_BYTES = 59_707_625L
+    private const val SHA256 = "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"
+    private const val MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/c521a4b02f422512d734391fdf08bb08c0862f68/ggml-base-q5_1.bin"
+    private const val FILE_NAME = "ggml-base-q5_1.bin"
 
     fun installedFile(context: Context): File = File(File(context.noBackupFilesDir, "models/whisper"), FILE_NAME)
 
@@ -41,16 +41,14 @@ internal object NativeWhisperModel {
         if (!modelDir.exists() && !modelDir.mkdirs()) error("Unable to create local model storage.")
         val destination = installedFile(context)
         if (destination.isFile && destination.length() == MODEL_BYTES && sha256(destination) == SHA256) {
-            File(modelDir, "ggml-base-q5_1.bin").delete()
+            File(modelDir, "ggml-tiny-q5_1.bin").delete()
             progress(100); return@withContext
         }
-        // Free the obsolete Base model before checking space for the smaller
-        // Tiny model, so upgrades also work on phones with very little storage.
-        File(modelDir, "ggml-base-q5_1.bin").delete()
+        // Retain Tiny until the Base model is checksum-verified and installed.
         val stat = StatFs(context.noBackupFilesDir.absolutePath)
         val available = stat.availableBytes
         require(available >= MODEL_BYTES + 16L * 1024L * 1024L) {
-            "Not enough free storage. Free about 50 MB and try installing again."
+            "Not enough free storage. Free about 75 MB and try installing again."
         }
         val partial = File(modelDir, "$FILE_NAME.part")
         var lastReportedProgress = -1
@@ -94,6 +92,7 @@ internal object NativeWhisperModel {
             val destination = installedFile(context)
             if (destination.exists()) destination.delete()
             check(partial.renameTo(destination)) { "Verified model could not be moved into local storage." }
+            File(modelDir, "ggml-tiny-q5_1.bin").delete()
             progress(100)
         } catch (error: Throwable) {
             partial.delete()
@@ -141,7 +140,7 @@ internal object NativeWhisperVideoEngine {
         onProgress: (Float) -> Unit,
     ): String = withContext(Dispatchers.IO) {
         val model = NativeWhisperModel.installedFile(context)
-        require(model.isFile && model.length() == 32_152_673L) { "Install the offline speech model on this device first." }
+        require(model.isFile && model.length() == 59_707_625L) { "Install the offline speech model on this device first." }
         val memory = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val memoryInfo = ActivityManager.MemoryInfo()
         memory.getMemoryInfo(memoryInfo)
