@@ -56,7 +56,7 @@ async function removeStoredModel(id = WHISPER_BASE_MODEL.id): Promise<void> {
   } finally { db.close(); }
 }
 
-legacy Base deletion helperasync function digestBlob(blob: Blob): Promise<string> {
+async function digestBlob(blob: Blob): Promise<string> {
   const bytes = await blob.arrayBuffer();
   try {
     const digest = await crypto.subtle.digest("SHA-256", bytes);
