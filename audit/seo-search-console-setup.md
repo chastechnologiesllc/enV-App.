@@ -64,7 +64,7 @@ DNS verification is often preferable because it is independent of application de
 
 ## 5. Crawler policy
 
-The generated robots policy allows documented search/index crawlers including Googlebot, Google-Extended, Bingbot, DuckDuckBot, ExaSearchBot, OAI-SearchBot, PerplexityBot, Applebot, Amzn-SearchBot, and MistralAI-Index to access public pages while keeping /api/ routes out of crawl paths. Explicit user-directed retrieval agents are also allowed where their provider documents robots support; training-oriented crawlers remain disallowed.
+The generated robots policy allows documented search/index crawlers including Googlebot, Bingbot, DuckDuckBot, ExaSearchBot, OAI-SearchBot, PerplexityBot, Applebot, Amzn-SearchBot, and MistralAI-Index to access public pages while keeping /api/ routes out of crawl paths. Google-Extended is a separate Google product-use token and is explicitly allowed for public-page grounding and model use outside Search, with /api/ still excluded. Explicit user-directed retrieval agents are also allowed where their provider documents robots support; the separate training-oriented crawler agents GPTBot, ClaudeBot, Applebot-Extended, Amazonbot, and MistralAI-Training remain disallowed.
 
 The crawler tokens have different purposes:
 
