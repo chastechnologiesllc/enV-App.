@@ -71,7 +71,7 @@ async function getStoredModel(): Promise<StoredModel | null> {
   if (!stored || stored.bytes !== WHISPER_BASE_MODEL.bytes || stored.blob.size !== WHISPER_BASE_MODEL.bytes ||
       stored.sha256 !== WHISPER_BASE_MODEL.sha256) return null;
   // The complete model is checksum-verified before its first cache write. Avoid
-  // allocating another 31 MiB ArrayBuffer every time the tool screen is opened.
+  // allocating another 57 MiB ArrayBuffer every time the tool screen is opened.
   return stored;
 }
 
