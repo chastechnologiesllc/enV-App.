@@ -46,10 +46,14 @@ internal object NativeWhisperModel {
             File(modelDir, "ggml-tiny-q5_1.bin").delete()
             progress(100); return@withContext
         }
-        // Retain Tiny until the Base model is checksum-verified and installed.
-        val stat = StatFs(context.noBackupFilesDir.absolutePath)
-        val available = stat.availableBytes
-        require(available >= MODEL_BYTES + 16L * 1024L * 1024L) {
+        val requiredBytes = MODEL_BYTES + 16L * 1024L * 1024L
+        var available = StatFs(context.noBackupFilesDir.absolutePath).availableBytes
+        if (available < requiredBytes) {
+            // Reclaim the older Tiny cache only when it prevents installing Base.
+            File(modelDir, "ggml-tiny-q5_1.bin").delete()
+            available = StatFs(context.noBackupFilesDir.absolutePath).availableBytes
+        }
+        require(available >= requiredBytes) {
             "Not enough free storage. Free about 75 MB and try installing again."
         }
         val partial = File(modelDir, "$FILE_NAME.part")
