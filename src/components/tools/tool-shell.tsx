@@ -950,6 +950,8 @@ export function ToolShell({
           {toolContent}
         </ToolExecutionTelemetryContext.Provider>
 
+        {!minimal && !isFullscreen && tool.category !== "creators" ? <ToolCommunityPanel toolId={tool.id} discussionHref={"/community" + toolPath(tool)} initialFeed={initialCommunityFeed} /> : null}
+
       </section>
 
       {showAccessChecklist ? (
@@ -1034,8 +1036,6 @@ export function ToolShell({
       ) : accessFeedback ? (
         <p className="mt-3 text-xs text-muted" role="status">{accessFeedback}</p>
       ) : null}
-
-      {!minimal && !isFullscreen && tool.category !== "creators" ? <ToolCommunityPanel toolId={tool.id} discussionHref={"/community" + toolPath(tool)} initialFeed={initialCommunityFeed} /> : null}
 
       {!isFullscreen && adsterraAdsEnabled ? (
         <>
