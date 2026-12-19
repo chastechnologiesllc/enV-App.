@@ -58,13 +58,15 @@ export const ACCESSIBILITY_HUB_CLUSTERS = [
 
 export const ACCESSIBILITY_STUDIO_CONTENT: Record<string, AccessibilityStudioDiscoveryCopy> = {
   "contrast-checker": {
-    seoTitle: "Color Contrast Studio: WCAG 2.2 + APCA | enV",
+    seoTitle: "Color Contrast Studio: WCAG 2.2 + APCA Checker | enV",
     seoDescription: "Compare WCAG 2.2 contrast with APCA, test UI color pairs and simulate color-vision differences; export reusable CSS and Tailwind color tokens.",
     answer: "Color Contrast Studio compares WCAG 2.2 contrast results with APCA, suggests one-click color adjustments, previews pairs across multiple interface surfaces, and exports CSS or Tailwind tokens. Use WCAG results when checking WCAG requirements; APCA is an additional perceptual signal, not a WCAG success criterion. Re-test actual text, icons, states, and backgrounds in their rendered context.",
     capabilities: [
-      "Compare WCAG 2.2 contrast and APCA results side by side; keep the two measurement systems distinct.",
-      "Adjust color pairs, preview multiple interface surfaces, and simulate common color-vision differences.",
-      "Export CSS custom properties and Tailwind color tokens for review in a real design system.",
+      "Enter foreground, background, and canvas colors in HEX, RGB/RGBA, or HSL/HSLA formats; the canvas setting lets the checker composite alpha transparency before comparing the displayed pair.",
+      "Compare the rendered pair against selected WCAG 2.2 text or non-text targets, and keep the additional APCA-W3 perceptual score separate from formal WCAG pass/fail.",
+      "Apply suggested foreground or background adjustments, then review the updated pair across sample buttons, links, cards, and fields in the local multi-surface preview.",
+      "Use the color-vision preview to explore protanopia, deuteranopia, tritanopia, and achromatopsia approximations, then check whether essential information is also conveyed without color.",
+      "Export CSS custom properties, Tailwind tokens, or JSON token data generated from the values you entered for further review in the actual design system.",
     ],
     criteria: [
       { id: "1.4.3", name: "Contrast (Minimum)", level: "AA" },
@@ -82,13 +84,15 @@ export const ACCESSIBILITY_STUDIO_CONTENT: Record<string, AccessibilityStudioDis
     ],
   },
   "alt-text-checker": {
-    seoTitle: "Alt Text Studio: Alt Attribute Checker | enV",
+    seoTitle: "Alt Text Studio: Alt Attribute Checker & Coach | enV",
     seoDescription: "Audit image alt attributes, draft purpose-led descriptions, preview screen-reader announcements, and triage image lists with JSON or CSV reports.",
     answer: "Alt Text Studio audits image alt attributes, groups issues by severity, helps draft purpose-led descriptions, previews screen-reader-style announcements, and supports bulk triage with JSON or CSV export. It can flag missing or suspicious alternatives, but it cannot decide an image's purpose without surrounding content; a person must decide whether each image is informative, functional, decorative, or complex.",
     capabilities: [
-      "Review missing, empty, or potentially unhelpful alternative-text attributes and group findings by severity.",
-      "Use writing-coach drafts and announcement-style previews to review how a description may be conveyed.",
-      "Triage multiple image references and export JSON or CSV findings for follow-up.",
+      "Review supplied HTML image tags for missing, empty, or potentially unhelpful alt attributes, and inspect local findings with source context and severity grouping.",
+      "Use the writing coach to draft short, medium, and detailed alternatives based on the image's stated purpose, then choose wording that matches the actual image.",
+      "Preview announcement-style text for pasted image tags and compare how empty, missing, or populated alternatives are represented in the illustrative screen-reader view.",
+      "Paste up to fifty image tags into the bulk triage workflow to review repeated markup patterns without pretending to inspect image pixels or context.",
+      "Export available JSON or CSV findings after a check, then verify every description with the real image, adjacent copy, and intended interaction.",
     ],
     criteria: [{ id: "1.1.1", name: "Non-text Content", level: "A" }],
     faqs: [
@@ -103,17 +107,20 @@ export const ACCESSIBILITY_STUDIO_CONTENT: Record<string, AccessibilityStudioDis
     ],
   },
   "focus-state-checker": {
-    seoTitle: "Focus State Studio: :focus-visible CSS | enV",
+    seoTitle: "Focus State Studio: :focus-visible CSS Generator | enV",
     seoDescription: "Generate :focus-visible CSS and test keyboard focus against dark and forced-colors previews, with guidance for WCAG 2.2 focus requirements.",
-    answer: "Focus State Studio generates :focus-visible CSS and lets you test keyboard focus states in a live playground, including dark and forced-colors previews. Check that every interactive element has a visible indicator and that overlays or sticky regions do not hide it. Generated CSS is a starting point: measure contrast, area, and visibility in the complete interface.",
+    answer: "Focus State Studio generates :focus-visible CSS and lets you test keyboard focus states in a live playground, including dark surfaces and a forced-colors approximation. Check that every interactive element has a visible indicator and that overlays or sticky regions do not hide it. Generated CSS is a starting point: measure contrast, area, and visibility in the complete interface.",
     capabilities: [
-      "Generate modern :focus-visible styles and copy CSS for keyboard focus indicators.",
-      "Exercise focus states in a live keyboard playground and inspect light and dark surfaces.",
-      "Preview forced-colors behavior and review focus visibility and obstruction risks.",
+      "Generate CSS focus indicators using configurable light/dark ring colors, widths, and offsets, with focus-visible behavior and fallback styles for keyboard navigation.",
+      "Use the in-page playground to move between a sample button, link, and email field with Tab and Shift+Tab, checking that focus remains visually clear.",
+      "Compare ring visibility against light and dark surfaces, and switch on a forced-colors approximation to inspect a separate visual treatment for high-contrast contexts.",
+      "Paste relevant markup or CSS into the static checker to review likely focus-related patterns and generate local JSON or CSV evidence where supported.",
+      "Copy or download generated styles and verify clipping, overlapping sticky content, real operating-system forced-colors behavior, and keyboard journeys in your own interface.",
     ],
     criteria: [
       { id: "2.4.7", name: "Focus Visible", level: "AA" },
       { id: "2.4.11", name: "Focus Not Obscured (Minimum)", level: "AA" },
+      { id: "2.4.12", name: "Focus Not Obscured (Enhanced)", level: "AAA" },
       { id: "2.4.13", name: "Focus Appearance", level: "AAA" },
     ],
     faqs: [
@@ -132,9 +139,11 @@ export const ACCESSIBILITY_STUDIO_CONTENT: Record<string, AccessibilityStudioDis
     seoDescription: "Check readability estimates, simplify wording, and review text size, line height, spacing, and zoom-related readability risks in one Studio.",
     answer: "Text & Readability Studio reports multiple readability estimates, drafts simpler wording, and checks type scale, line height, text spacing, and zoom-related risks. The scores are heuristics rather than a grade of whether people understand the content. Review technical accuracy and test with the intended audience; also verify that user-applied text-spacing overrides do not hide or clip content.",
     capabilities: [
-      "Compare multiple readability estimates and use plain-language drafts as editing suggestions.",
-      "Review font size, line height, spacing, and zoom-related presentation risks.",
-      "Preview text at different sizes and line heights while preserving the meaning of the original copy.",
+      "Calculate English-language Flesch Reading Ease and approximate Flesch-Kincaid grade estimates alongside basic word, sentence, and syllable counts for the submitted copy.",
+      "Use the local plain-language helper to suggest selected phrase substitutions, then inspect each edit for meaning, accuracy, tone, and specialist terminology.",
+      "Check supplied font-size and line-height values and preview sample text with adjustable size and leading to spot possible presentation problems.",
+      "Use the result as an editing signal alongside headings, labels, text-spacing and zoom tests; the numeric score does not measure comprehension or conformance.",
+      "Review the content with intended readers and test the rendered page at resize and zoom levels, including user-applied text-spacing overrides.",
     ],
     criteria: [
       { id: "1.4.4", name: "Resize Text", level: "AA" },
@@ -153,13 +162,15 @@ export const ACCESSIBILITY_STUDIO_CONTENT: Record<string, AccessibilityStudioDis
     ],
   },
   "aria-checker": {
-    seoTitle: "ARIA Studio: Name, Role & State Checker | enV",
+    seoTitle: "ARIA Studio: Accessible Name and Role Checker | enV",
     seoDescription: "Inspect accessible names and states, review common ARIA patterns, approximate the accessibility tree, and export source evidence for review.",
     answer: "ARIA Studio inspects accessible names and states, provides common dialog, tab, and disclosure pattern examples, approximates an accessibility tree, and exports source evidence. Prefer native HTML controls where they already provide the required semantics. The Studio's tree is an approximation for review, not a replacement for inspecting the browser's actual accessibility tree and assistive-technology behavior.",
     capabilities: [
-      "Inspect names, roles, states, and selected ARIA relationships in supplied markup.",
-      "Review practical dialog, tabs, disclosure, and other common pattern snippets.",
-      "Use the local accessibility-tree approximation and export evidence for further testing.",
+      "Inspect supplied HTML for accessible names, roles, states, and selected ARIA relationships, and review source findings from the static markup audit.",
+      "Run the separate axe-core scan locally against an isolated copy of the snippet, then compare its rule findings with the Studio's own static checks.",
+      "Generate starter markup examples for common button, dialog, disclosure, tabs, checkbox, and link patterns without assuming the snippets implement full widget behavior.",
+      "Preview a DOM-based approximation of likely controls, names, roles, and authored states to help spot questions for browser accessibility-tree inspection.",
+      "Export available JSON or CSV reports, then verify keyboard handling, dynamic state changes, computed names, and assistive-technology announcements in the real component.",
     ],
     criteria: [
       { id: "1.3.1", name: "Info and Relationships", level: "A" },
@@ -178,13 +189,15 @@ export const ACCESSIBILITY_STUDIO_CONTENT: Record<string, AccessibilityStudioDis
     ],
   },
   "motion-checker": {
-    seoTitle: "Motion & Reduced Motion Studio | enV",
+    seoTitle: "Motion & Reduced Motion Studio: CSS Motion Checker | enV",
     seoDescription: "Review motion CSS, prefers-reduced-motion alternatives, interaction animations, and flash risks with local examples and portable findings.",
     answer: "Motion & Reduced Motion Studio reviews motion CSS and reduced-motion alternatives, including prefers-reduced-motion handling, interaction-triggered animation, and potential flashing risks. Use the findings to identify non-essential movement that may need a pause or reduction. A snippet review cannot assess every moving element or the effect of a complete page, so test the finished experience and user preference settings.",
     capabilities: [
-      "Review CSS animation and transition patterns for reduced-motion alternatives.",
-      "Inspect interaction-triggered animation and potential flashing or rapid-contrast risks.",
-      "Preview reduced-motion behavior and export stable findings for a development review.",
+      "Paste relevant HTML or CSS to identify likely motion-related patterns in the supplied snippet, including transitions, animations, and review areas linked to WCAG criteria.",
+      "Use the Coach/fix workflow to review non-essential movement and consider a prefers-reduced-motion alternative without removing information or essential interaction feedback.",
+      "Try the local motion sample with Reduce non-essential motion enabled or disabled to compare how a reduced-motion presentation changes the example.",
+      "Run the separate axe-core scan and export static JSON or CSV findings where available; treat each report as evidence from the submitted snippet only.",
+      "Recheck dynamically created animation, video, canvas, flashing effects, and the full user journey in the final browser and operating-system settings.",
     ],
     criteria: [
       { id: "2.2.2", name: "Pause, Stop, Hide", level: "A" },
@@ -203,13 +216,16 @@ export const ACCESSIBILITY_STUDIO_CONTENT: Record<string, AccessibilityStudioDis
     ],
   },
   "keyboard-navigation-checker": {
-    seoTitle: "Keyboard Navigation Studio: Keyboard Checker | enV",
+    seoTitle: "Keyboard Navigation Studio: Keyboard Access Checker | enV",
     seoDescription: "Review keyboard-operability risks, practise focus order, identify possible keyboard traps, and export copyable evidence for follow-up testing.",
     answer: "Keyboard Navigation Studio surfaces likely keyboard-operability issues in supplied markup, provides focus-order practice and trap checks, and preserves source evidence in JSON or CSV exports. Its checks cannot observe every focus transition in a live application. Test the entire workflow with a keyboard alone, including menus, dialogs, dynamic updates, Escape, Enter, Space, and return focus.",
     capabilities: [
-      "Review likely keyboard-operation risks and common custom-control interaction patterns.",
-      "Practise logical focus order and check for possible keyboard traps in supplied examples.",
-      "Export findings with source evidence to support manual keyboard testing and remediation.",
+      "Review supplied markup for possible keyboard-operation and focus-order issues, including patterns such as custom clickable elements and positive tabindex values.",
+      "Use the Coach/fix guidance to compare custom controls with native HTML and identify interaction behaviors that require manual implementation.",
+      "Exercise the sample focus playground and follow the keyboard walkthrough to practise Tab, Shift+Tab, Enter, Space, Escape, and pattern-specific arrow-key behavior.",
+      "Export the available JSON or CSV static audit report to preserve source evidence and link findings to follow-up testing tasks.",
+      "Test actual menus, dialogs, tabs, dynamic updates, traps, and focus return in the complete application with a keyboard alone.",
+      "Include Escape and focus-return checks for dialogs and menu patterns, while documenting the live interaction that a static snippet cannot execute.",
     ],
     criteria: [
       { id: "2.1.1", name: "Keyboard", level: "A" },
@@ -232,9 +248,11 @@ export const ACCESSIBILITY_STUDIO_CONTENT: Record<string, AccessibilityStudioDis
     seoDescription: "Review form labels and error descriptions, test aria-invalid and aria-describedby relationships, and practise accessible validation flows.",
     answer: "Form Accessibility Studio reviews control labels and error descriptions, demonstrates accessible validation, and checks relationships such as aria-invalid and aria-describedby. A passing snippet does not establish that error messages are clear, timely, persistent, or understandable to users. Test invalid and valid submission paths with a keyboard and assistive technology, including focus movement and status announcements.",
     capabilities: [
-      "Review visible labels, programmatic label relationships, and field-specific error descriptions.",
-      "Practise validation flows using aria-invalid and aria-describedby where appropriate.",
-      "Export findings in JSON or CSV to support form remediation and retesting.",
+      "Inspect supplied form markup for visible labels, programmatic name relationships, instructions, and field-specific error descriptions that support identification and correction.",
+      "Use the checklist generator to review labels, instructions, grouping, keyboard access, error handling, and the need to communicate more than color.",
+      "Try the local email form with an empty or malformed value, then correct it to see a simple invalid and success state.",
+      "Run the separate axe-core scan locally and export available JSON or CSV findings from a completed static check for remediation tracking.",
+      "Use the results to guide tests of real server-side errors, multi-step forms, focus movement, and assistive-technology status announcements.",
     ],
     criteria: [
       { id: "1.3.1", name: "Info and Relationships", level: "A" },

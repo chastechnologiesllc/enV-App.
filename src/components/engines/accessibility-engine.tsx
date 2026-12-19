@@ -300,9 +300,25 @@ function buildOutput(kind: Kind, action: Action, values: { fg: string; bg: strin
   }
   if (kind === "text-readability") {
     const r = readability(text);
+    const fontPx = parsePx(size);
+    const unitlessLineHeight = /^\s*\d+(?:\.\d+)?\s*$/.test(lineHeight);
+    const pixelLineHeight = /^\s*\d+(?:\.\d+)?px\s*$/i.test(lineHeight);
+    const lineHeightPx = pixelLineHeight ? parsePx(lineHeight) : null;
+    const lineHeightRatio = unitlessLineHeight
+      ? Number.parseFloat(lineHeight)
+      : pixelLineHeight && fontPx !== null && fontPx > 0 && lineHeightPx !== null
+        ? lineHeightPx / fontPx
+        : Number.NaN;
+    const presentation = [
+      "PRESENTATION INPUTS",
+      `Font size: ${size || "(empty)"}${fontPx === null ? " (use px or rem)" : ` · ${fontPx.toFixed(2)}px equivalent`}`,
+      `Line height: ${lineHeight || "(empty)"}`,
+      `Line-height ratio: ${Number.isFinite(lineHeightRatio) ? lineHeightRatio.toFixed(2) + "× font size" : "not evaluated (use a unitless multiplier or px value with a valid font size)"}`,
+      "These supplied values are not WCAG pass/fail thresholds. Test 200% text resize and apply WCAG 2.2 SC 1.4.12 text-spacing overrides in the real page without loss of content or functionality.",
+    ].join("\n");
     if (action === "generator") return text.trim() ? `PLAIN-LANGUAGE DRAFT · Heuristic, not an automatic rewrite\n\nOriginal:\n${text}\n\nSuggested wording:\n${plainLanguageDraft(text)}\n\nReview carefully: automated substitutions can change nuance or technical meaning. Test with intended readers.` : `READABILITY STARTER\n\nPaste English text above to create a reviewable plain-language draft. The local helper only simplifies a small set of common wordy phrases; it does not certify a reading level.\n\nPrefer short sentences, concrete words, descriptive headings, and one main idea per paragraph. Test with intended readers.`;
-    if (!r) return "Paste text to calculate a Flesch Reading Ease estimate and approximate grade level.";
-    return `TEXT READABILITY\n\nWords: ${r.words}\nSentences: ${r.sentences}\nSyllables: ${r.syllables}\nFlesch Reading Ease: ${r.ease.toFixed(1)}\nApprox. Flesch-Kincaid grade: ${r.grade.toFixed(1)}\n\nHigher Reading Ease generally indicates easier text. This is an English-language estimate and should not replace user testing.`;
+    if (!r) return `TEXT PRESENTATION REVIEW\n\n${presentation}\n\nPaste text to calculate a Flesch Reading Ease estimate and approximate grade level.`;
+    return `TEXT READABILITY\n\nWords: ${r.words}\nSentences: ${r.sentences}\nSyllables: ${r.syllables}\nFlesch Reading Ease: ${r.ease.toFixed(1)}\nApprox. Flesch-Kincaid grade: ${r.grade.toFixed(1)}\n\n${presentation}\n\nHigher Reading Ease generally indicates easier text. This is an English-language estimate and should not replace user testing.`;
   }
   if (["alt-text", "aria", "form", "keyboard-navigation", "focus-state", "motion"].includes(kind)) {
     if (action === "generator") {

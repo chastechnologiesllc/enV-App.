@@ -102,7 +102,7 @@ export const Route = createFileRoute("/tools/$category/$slug")({
       const canonicalStudioTool = studio ? getToolById(studio.id) : undefined;
       if (canonicalStudioTool && (canonicalStudioTool.id !== tool.id || category !== "accessibility" || slug !== studio?.slug)) {
         return seoPageHead({
-          title: toolSeoTitle(canonicalStudioTool, CANONICAL_SEO_TOOL_PAGES),
+          title: ACCESSIBILITY_STUDIO_CONTENT[canonicalStudioTool.id]?.seoTitle ?? toolSeoTitle(canonicalStudioTool, CANONICAL_SEO_TOOL_PAGES),
           description: ACCESSIBILITY_STUDIO_CONTENT[canonicalStudioTool.id]?.seoDescription ?? toolSeoDescription(canonicalStudioTool, CANONICAL_SEO_TOOL_PAGES),
           path: canonicalToolPath(canonicalStudioTool),
           robots: "noindex,follow",
@@ -144,7 +144,9 @@ export const Route = createFileRoute("/tools/$category/$slug")({
       };
     }
     return seoPageHead({
-      title: toolSeoTitle(tool, CANONICAL_SEO_TOOL_PAGES),
+      title: tool.category === "accessibility"
+        ? ACCESSIBILITY_STUDIO_CONTENT[tool.id]?.seoTitle ?? toolSeoTitle(tool, CANONICAL_SEO_TOOL_PAGES)
+        : toolSeoTitle(tool, CANONICAL_SEO_TOOL_PAGES),
       description: tool.category === "accessibility"
         ? ACCESSIBILITY_STUDIO_CONTENT[tool.id]?.seoDescription ?? toolSeoDescription(tool, CANONICAL_SEO_TOOL_PAGES)
         : toolSeoDescription(tool, CANONICAL_SEO_TOOL_PAGES),

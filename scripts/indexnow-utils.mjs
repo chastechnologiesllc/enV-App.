@@ -89,6 +89,10 @@ export function selectChangedUrls(files, groups, currentUrls) {
     path === "src/lib/seo-metadata.ts" ||
     path === "src/lib/generated-tool-copy.mjs" ||
     path === "src/lib/registry.ts" ||
+    path === "src/lib/accessibility-discovery.ts" ||
+    path === "src/lib/accessibility-studio-guides.ts" ||
+    path === "src/lib/accessibility-studios.ts" ||
+    path === "src/components/tools/accessibility-discovery.tsx" ||
     path === "scripts/generate-seo-artifacts.mjs" ||
     path === "src/routes/__root.tsx" ||
     path === "src/routes/index.tsx" ||

@@ -5,6 +5,7 @@ import { toolDocumentationSummary } from "@/lib/tool-documentation";
 import { developerStudioForLegacySlug } from "@/lib/developer-studios-catalog";
 import { ACCESSIBILITY_STUDIOS } from "@/lib/accessibility-studios";
 import { ACCESSIBILITY_HUB_CONTENT, ACCESSIBILITY_STUDIO_CONTENT } from "@/lib/accessibility-discovery";
+import { accessibilityStudioGuideForId } from "@/lib/accessibility-studio-guides";
 import { isGenericWorkflowPlaceholder } from "@/lib/generic-workflow-policy.mjs";
 
 export const SITE_ORIGIN = "https://envtools.store";
@@ -440,14 +441,18 @@ export function toolSchema(tool: ToolMeta) {
   const path = canonicalToolPath(tool);
   return withBreadcrumbs({
     "@type": "SoftwareApplication",
+    "@id": absoluteSiteUrl(path) + "#softwareapplication",
     name: tool.name,
     description: tool.category === "accessibility"
       ? ACCESSIBILITY_STUDIO_CONTENT[tool.id]?.seoDescription ?? tool.description
       : tool.description,
-    applicationCategory: category?.name ?? tool.category,
-    applicationSubCategory: category?.name ?? tool.category,
+    applicationCategory: tool.category === "accessibility" ? "DeveloperApplication" : category?.name ?? tool.category,
+    applicationSubCategory: tool.category === "accessibility" ? "Accessibility" : category?.name ?? tool.category,
+    ...(tool.category === "accessibility" && ACCESSIBILITY_STUDIO_CONTENT[tool.id]
+      ? { featureList: ACCESSIBILITY_STUDIO_CONTENT[tool.id].capabilities }
+      : {}),
     keywords: toolSearchIntentTerms(tool).join(", "),
-    operatingSystem: "Any modern web browser",
+    operatingSystem: tool.category === "accessibility" ? "Web browser" : "Any modern web browser",
     url: absoluteSiteUrl(path),
     isPartOf: { "@type": "WebSite", name: "enV", url: SITE_ORIGIN },
     provider: organizationSchema(),
@@ -503,14 +508,54 @@ function appendFaqPageSchema(
   };
 }
 
+function appendAccessibilityPageEntities(
+  schema: { "@context"?: string; "@graph"?: unknown[] },
+  name: string,
+  description: string,
+  path: string,
+  mainEntity?: { "@id": string },
+) {
+  const pageUrl = absoluteSiteUrl(path);
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      ...(Array.isArray(schema["@graph"]) ? schema["@graph"] : []),
+      organizationSchema(),
+      {
+        "@type": "WebPage",
+        "@id": pageUrl + "#webpage",
+        url: pageUrl,
+        name,
+        description: cleanMetaDescription(description, 300),
+        inLanguage: "en",
+        isPartOf: { "@id": EN_V_ENTITY_IDS.website },
+        publisher: { "@id": EN_V_ENTITY_IDS.organization },
+        ...(mainEntity ? { mainEntity } : {}),
+      },
+    ],
+  };
+}
+
 export function accessibilityStudioSchema(tool: ToolMeta) {
   const copy = ACCESSIBILITY_STUDIO_CONTENT[tool.id];
-  return appendFaqPageSchema(toolSchema(tool), copy?.faqs ?? []);
+  const guide = accessibilityStudioGuideForId(tool.id);
+  const faqs = [...(copy?.faqs ?? []), ...(guide?.faqs ?? [])];
+  const schema = appendFaqPageSchema(toolSchema(tool), faqs);
+  const path = canonicalToolPath(tool);
+  return appendAccessibilityPageEntities(
+    schema,
+    tool.name,
+    copy?.seoDescription ?? tool.description,
+    path,
+    { "@id": absoluteSiteUrl(path) + "#softwareapplication" },
+  );
 }
 
 export function accessibilityHubSchema(description: string, tools: readonly ToolMeta[]) {
-  const base = categorySchema("Accessibility Testing & WCAG 2.2 Studios", description, "/tools/accessibility", tools);
-  return appendFaqPageSchema(base, ACCESSIBILITY_HUB_CONTENT.faqs);
+  const path = "/tools/accessibility";
+  const base = categorySchema("Accessibility Testing & WCAG 2.2 Studios", description, path, tools);
+  const schema = appendFaqPageSchema(base, ACCESSIBILITY_HUB_CONTENT.faqs);
+  return appendAccessibilityPageEntities(schema, "Accessibility Testing & WCAG 2.2 Studios", description, path);
 }
 
 export function articleSchema(title: string, description: string, path: string, articleSection?: string) {

@@ -5,6 +5,7 @@ import {
   accessibilityStudioDiscoveryForId,
 } from "@/lib/accessibility-discovery";
 import { toolPath } from "@/lib/registry";
+import { accessibilityStudioGuideForId } from "@/lib/accessibility-studio-guides";
 
 const WCAG_CRITERION_ANCHORS: Record<string, string> = {
   "1.1.1": "non-text-content",
@@ -21,6 +22,7 @@ const WCAG_CRITERION_ANCHORS: Record<string, string> = {
   "2.4.3": "focus-order",
   "2.4.7": "focus-visible",
   "2.4.11": "focus-not-obscured-minimum",
+  "2.4.12": "focus-not-obscured-enhanced",
   "2.4.13": "focus-appearance",
   "3.1.5": "reading-level",
   "3.3.1": "error-identification",
@@ -114,7 +116,9 @@ export function AccessibilityCategoryDiscovery({ tools }: { tools: ToolMeta[] })
 
 export function AccessibilityStudioDiscovery({ tool }: { tool: ToolMeta }) {
   const copy = accessibilityStudioDiscoveryForId(tool.id);
-  if (!copy) return null;
+  const guide = accessibilityStudioGuideForId(tool.id);
+  if (!copy || !guide) return null;
+  const faqs = [...copy.faqs, ...guide.faqs];
 
   return (
     <section className="mt-9 space-y-7 border-t border-border pt-7" aria-labelledby="accessibility-studio-guidance">
@@ -123,6 +127,20 @@ export function AccessibilityStudioDiscovery({ tool }: { tool: ToolMeta }) {
         <h2 id="accessibility-studio-guidance" className="mt-1 text-xl font-semibold">What this Studio checks and where it helps</h2>
         <p className="mt-3 max-w-4xl text-sm leading-7 text-fg">{copy.answer}</p>
       </div>
+
+      <section aria-labelledby="accessibility-studio-intro">
+        <h3 id="accessibility-studio-intro" className="text-base font-semibold">When to use this Studio</h3>
+        <p className="mt-2 max-w-4xl text-sm leading-7 text-muted">{guide.intro}</p>
+      </section>
+
+      <section aria-labelledby="accessibility-studio-how-to">
+        <h3 id="accessibility-studio-how-to" className="text-base font-semibold">How to use this Studio</h3>
+        <ol className="mt-3 list-decimal space-y-3 pl-5 text-sm leading-7 text-muted">
+          {guide.howTo.map((step, index) => (
+            <li key={index}>{step}</li>
+          ))}
+        </ol>
+      </section>
 
       <section aria-labelledby="accessibility-studio-capabilities">
         <h3 id="accessibility-studio-capabilities" className="text-base font-semibold">Studio capabilities</h3>
@@ -156,10 +174,51 @@ export function AccessibilityStudioDiscovery({ tool }: { tool: ToolMeta }) {
         </ul>
       </section>
 
+      <section aria-labelledby="accessibility-studio-use-cases">
+        <h3 id="accessibility-studio-use-cases" className="text-base font-semibold">Practical use cases</h3>
+        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+          {guide.useCases.map((useCase) => (
+            <li key={useCase} className="rounded-xl border border-border bg-surface p-3 text-sm leading-6 text-muted">{useCase}</li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="accessibility-studio-examples">
+        <h3 id="accessibility-studio-examples" className="text-base font-semibold">Example inputs and expected output</h3>
+        <div className="mt-3 grid gap-3">
+          {guide.examples.map((example) => (
+            <article key={example.title} className="rounded-xl border border-border bg-surface p-4">
+              <h4 className="font-semibold text-fg">{example.title}</h4>
+              <dl className="mt-3 grid gap-3 text-sm">
+                <div>
+                  <dt className="font-medium text-fg">Input / action</dt>
+                  <dd className="mt-1 overflow-x-auto rounded-lg bg-surface-2 p-3 font-mono text-xs leading-6 text-muted whitespace-pre-wrap">{example.input}</dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-fg">Expected result</dt>
+                  <dd className="mt-1 leading-6 text-muted">{example.expectedOutput}</dd>
+                </div>
+              </dl>
+              <p className="mt-3 text-xs leading-5 text-muted">{example.note}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="accessibility-studio-limitations">
+        <h3 id="accessibility-studio-limitations" className="text-base font-semibold">Limitations and review boundaries</h3>
+        <p className="mt-2 max-w-4xl text-sm leading-7 text-muted">{guide.limitations}</p>
+      </section>
+
+      <section aria-labelledby="accessibility-studio-privacy">
+        <h3 id="accessibility-studio-privacy" className="text-base font-semibold">How this Studio handles your input</h3>
+        <p className="mt-2 max-w-4xl text-sm leading-7 text-muted">{guide.privacy}</p>
+      </section>
+
       <section aria-labelledby="accessibility-studio-faq">
         <h3 id="accessibility-studio-faq" className="text-base font-semibold">Common questions</h3>
         <dl className="mt-3 divide-y divide-border rounded-xl border border-border bg-surface px-4">
-          {copy.faqs.map((faq) => (
+          {faqs.map((faq) => (
             <div key={faq.question} className="py-4">
               <dt className="font-semibold text-fg">{faq.question}</dt>
               <dd className="mt-2 text-sm leading-6 text-muted">{faq.answer}</dd>

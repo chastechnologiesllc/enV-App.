@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { getAllTools, getRelatedTools, getSearchableTools, getToolById, getToolByPath, getToolsByCategory } from "./registry.ts";
 import { searchTools } from "./search.ts";
 import { accessibilityKindFromToolId, accessibilityModeFromToolId, accessibilityStudioForKind } from "./accessibility-studios.ts";
+import { accessibilityPeerStudioIds } from "./accessibility-discovery.ts";
 
 test("accessibility discovery presents eight distinct Studios rather than action templates", () => {
   const tools = getToolsByCategory("accessibility");
@@ -38,7 +39,12 @@ test("task-language search finds the relevant Studio and related links stay in t
   assert.equal(searchTools(corpus, "focus ring", 8)[0]?.id, "focus-state-checker");
   assert.equal(searchTools(corpus, "screen reader image description", 8)[0]?.id, "alt-text-checker");
   const studio = getToolsByCategory("accessibility").find((tool) => tool.id === "aria-checker")!;
-  assert.equal(getRelatedTools(studio, 20).length, 7);
+  assert.deepEqual(getRelatedTools(studio, 20).map((tool) => tool.id), accessibilityPeerStudioIds(studio.id));
+  assert.equal(getRelatedTools(studio, 20).length, 3);
   assert.ok(getRelatedTools(studio, 20).every((tool) => tool.id !== studio.id && tool.category === "accessibility"));
+  for (const item of getToolsByCategory("accessibility")) {
+    assert.deepEqual(item.related, accessibilityPeerStudioIds(item.id));
+    assert.equal(getRelatedTools(item, 20).length, 3);
+  }
   assert.ok(getAllTools().some((tool) => tool.id === "focus-state-generator"));
 });

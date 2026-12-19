@@ -7,6 +7,9 @@ import {
   ACCESSIBILITY_STUDIO_PEERS,
   accessibilityPeerStudioIds,
 } from "./accessibility-discovery.ts";
+import { ACCESSIBILITY_STUDIO_GUIDES, accessibilityStudioGuideForId } from "./accessibility-studio-guides.ts";
+import { getToolsByCategory } from "./registry.ts";
+import { accessibilityHubSchema, accessibilityStudioSchema } from "./seo-metadata.ts";
 
 const expectedStudioIds = [
   "contrast-checker",
@@ -31,13 +34,15 @@ test("Accessibility discovery content covers the eight canonical Studios exactly
 test("each canonical Studio has distinct, concise search metadata and a self-contained answer", () => {
   const titles = new Set<string>();
   for (const [id, copy] of Object.entries(ACCESSIBILITY_STUDIO_CONTENT)) {
-    assert.ok(copy.seoTitle.length > 20 && copy.seoTitle.length <= 65, id + " title should fit a useful search snippet");
+    assert.ok(copy.seoTitle.length >= 50 && copy.seoTitle.length <= 60, id + " SEO title must be 50–60 characters as specified by the research brief");
     assert.ok(!titles.has(copy.seoTitle), id + " must not share a canonical page title");
     titles.add(copy.seoTitle);
     assert.ok(copy.seoDescription.length <= 160, id + " meta description should be bounded");
     const words = copy.answer.trim().split(/\s+/).length;
-    assert.ok(words >= 35 && words <= 75, id + " direct answer should remain concise and independently useful");
+    assert.ok(words >= 40 && words <= 70, id + " direct answer should remain concise and independently useful");
     assert.ok(copy.capabilities.length >= 3);
+    const featureWords = copy.capabilities.reduce((sum, feature) => sum + feature.trim().split(/\s+/).filter(Boolean).length, 0);
+    assert.ok(featureWords >= 100 && featureWords <= 200, id + " verified feature details must total 100–200 words");
     assert.ok(copy.criteria.length > 0);
     assert.ok(copy.faqs.length >= 2);
   }
@@ -64,4 +69,56 @@ test("each Studio links to at most three relevant peer Studios", () => {
     assert.ok(peers.every((peer) => validIds.has(peer)), id + " peer targets must be canonical Studios");
   }
   assert.equal(Object.keys(ACCESSIBILITY_STUDIO_PEERS).length, 8);
+});
+
+test("each Studio has a complete, verified research content brief", () => {
+  const wordCount = (value: string) => value.trim().split(/\s+/).filter(Boolean).length;
+  for (const id of expectedStudioIds) {
+    const guide = accessibilityStudioGuideForId(id);
+    const discovery = ACCESSIBILITY_STUDIO_CONTENT[id];
+    assert.ok(guide, id + " must have its own content guide");
+    assert.ok(wordCount(guide.intro) >= 50 && wordCount(guide.intro) <= 100, id + " intro must be 50–100 words");
+    assert.ok(guide.howTo.length >= 4 && guide.howTo.length <= 6, id + " must have 4–6 accurate usage steps");
+    const howToWords = guide.howTo.reduce((sum, step) => sum + wordCount(step), 0);
+    assert.ok(howToWords >= 100 && howToWords <= 200, id + " usage steps must total 100–200 words");
+    assert.ok(guide.useCases.length >= 3, id + " must cover role-specific use cases");
+    const useCaseWords = guide.useCases.reduce((sum, item) => sum + wordCount(item), 0);
+    assert.ok(useCaseWords >= 100 && useCaseWords <= 150, id + " use cases must total 100–150 words");
+    assert.ok(guide.examples.length >= 2, id + " must provide concrete input/output examples");
+    assert.ok(wordCount(guide.limitations) >= 60 && wordCount(guide.limitations) <= 120, id + " limitations must be explicit and useful");
+    assert.ok(wordCount(guide.privacy) >= 40 && wordCount(guide.privacy) <= 80, id + " privacy scope must be specific");
+    const faqs = [...discovery.faqs, ...guide.faqs];
+    assert.ok(faqs.length >= 4 && faqs.length <= 8, id + " must render 4–8 FAQs");
+    const faqWords = faqs.reduce((sum, faq) => sum + wordCount(faq.question) + wordCount(faq.answer), 0);
+    assert.ok(faqWords >= 200 && faqWords <= 400, id + " FAQ content must total 200–400 words");
+  }
+  assert.equal(Object.keys(ACCESSIBILITY_STUDIO_GUIDES).length, 8);
+});
+
+test("Accessibility structured data matches visible Studio and hub content", () => {
+  const tools = getToolsByCategory("accessibility");
+  assert.equal(tools.length, 8);
+  for (const tool of tools) {
+    const graph = accessibilityStudioSchema(tool)["@graph"] as Array<Record<string, any>>;
+    const application = graph.find((node) => node["@type"] === "SoftwareApplication");
+    const page = graph.find((node) => node["@type"] === "WebPage");
+    const organization = graph.find((node) => node["@type"] === "Organization");
+    const faq = graph.find((node) => node["@type"] === "FAQPage");
+    const visibleFaqs = [...ACCESSIBILITY_STUDIO_CONTENT[tool.id].faqs, ...ACCESSIBILITY_STUDIO_GUIDES[tool.id].faqs];
+    assert.ok(application, tool.id + " must retain its SoftwareApplication schema");
+    assert.equal(application.applicationCategory, "DeveloperApplication");
+    assert.equal(application.operatingSystem, "Web browser");
+    assert.ok(Array.isArray(application.featureList) && application.featureList.length >= 3);
+    assert.ok(page && page.mainEntity?.["@id"] === application["@id"], tool.id + " WebPage must reference its SoftwareApplication");
+    assert.ok(organization?.["@id"], tool.id + " schema must include the canonical Organization");
+    assert.ok(faq && Array.isArray(faq.mainEntity), tool.id + " must publish FAQPage structured data");
+    assert.equal(faq.mainEntity.length, visibleFaqs.length, tool.id + " FAQ schema must match the visible FAQ set");
+    assert.deepEqual(faq.mainEntity.map((item: any) => item.name), visibleFaqs.map((item) => item.question));
+  }
+  const hubGraph = accessibilityHubSchema(ACCESSIBILITY_HUB_CONTENT.description, tools)["@graph"] as Array<Record<string, any>>;
+  const hubFaq = hubGraph.find((node) => node["@type"] === "FAQPage");
+  const hubPage = hubGraph.find((node) => node["@type"] === "WebPage");
+  assert.equal(hubFaq?.mainEntity?.length, ACCESSIBILITY_HUB_CONTENT.faqs.length);
+  assert.equal(hubPage?.url, "https://envtools.store/tools/accessibility");
+  assert.ok(hubGraph.some((node) => node["@type"] === "BreadcrumbList"));
 });
