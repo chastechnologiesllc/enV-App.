@@ -315,7 +315,7 @@ try {
         toolResults.push({
           toolId: tool.id,
           status: "passed",
-          checks: ["routeRendering", "accessGateRendering", "runtimeErrorCheck"],
+          checks: ["routeRendering", "runtimeErrorCheck"],
           notes: `The exact calculator route rendered its access gate without browser runtime errors; interaction checks remain deferred until a verified billing route unlocks the engine.`,
         });
         tested++;
