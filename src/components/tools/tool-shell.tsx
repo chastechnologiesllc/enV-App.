@@ -76,9 +76,9 @@ export function ToolShell({
   const accessNoticeValueRef = useRef<string | null>(null);
   const tokenAccessRequestInFlightRef = useRef(false);
   const lastTokenAccessAttemptAtRef = useRef(0);
-  const [applicationOnline, setApplicationOnline] = useState(() =>
-    typeof navigator === "undefined" ? true : navigator.onLine
-  );
+  // Keep the first render identical between SSR and the browser. The effect
+  // below reconciles the real connectivity state immediately after hydration.
+  const [applicationOnline, setApplicationOnline] = useState(true);
   useEffect(() => {
     let active = true;
     const syncOnline = () => {
@@ -972,11 +972,12 @@ export function ToolShell({
               aria-live="polite"
             >
               <div className="flex items-start gap-3">
-                {accessPrompt.loading ? (
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-2 text-fg" aria-hidden="true">
-                    <span className="size-5 animate-spin rounded-full border-2 border-current border-r-transparent" />
-                  </span>
-                ) : null}
+                <span
+                  className={`grid size-10 shrink-0 place-items-center rounded-xl bg-surface-2 text-fg${accessPrompt.loading ? "" : " invisible"}`}
+                  aria-hidden="true"
+                >
+                  <span className="size-5 animate-spin rounded-full border-2 border-current border-r-transparent" />
+                </span>
                 <div className="min-w-0 flex-1">
                   <h2 className="text-base font-semibold tracking-tight">{accessPrompt.title}</h2>
                   <p className="mt-1 text-sm leading-6 text-muted">{accessPrompt.message}</p>
