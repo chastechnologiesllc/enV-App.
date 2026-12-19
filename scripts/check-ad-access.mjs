@@ -120,7 +120,7 @@ assert.match(shell, /if \(tokenAccessAvailable && toolAccessFailure === "insuffi
 assert.match(shell, /if \(tokenOnlyGateEnabled\)[\s\S]*This tool does not support advertising[\s\S]*Access stays locked until its token price is approved/, "Ad-excluded active tools must remain locked until their token price is approved.");
 assert.match(shell, /\(!toolAccessGateRequired \|\| toolAccessCurrentlyUnlocked\) \? <AiAssistPanel toolId=\{tool\.id\} \/> : null/, "The optional AI panel must be locked with the parent tool.");
 
-assert.match(shell, /Buy enV tokens/, "Signed-in users must be able to open Wallet when token access is required.");
+assert.match(shell, /Open Wallet/, "Signed-in users must be able to open Wallet from the under-tool access checklist.");
 assert.match(shell, /Allow ads instead/, "Signed-in users may explicitly opt into ads after an insufficient token balance on eligible tools.");
 assert.match(shell, /Manage advertising preferences/, "Visitors can reopen Privacy preferences to grant advertising consent.");
 assert.match(shell, /Advertising was blocked or unavailable/, "A blocked ad placement must keep the guest tool locked and show the signup path.");
