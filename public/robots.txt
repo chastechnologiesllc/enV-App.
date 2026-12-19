@@ -99,3 +99,4 @@ Allow: /
 Disallow: /api/
 
 Sitemap: https://envtools.store/sitemap.xml
+Sitemap: https://envtools.store/sitemap-accessibility.xml

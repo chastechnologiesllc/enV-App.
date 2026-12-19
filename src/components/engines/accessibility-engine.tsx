@@ -22,7 +22,7 @@ import {
   resolveRenderedPair,
 } from "@/lib/engines/accessibility-color";
 
-import { type Action, type ColorStudioMode, type Kind, colorStudioModeFromToolId, parseToolId } from "./accessibility-engine-utils";
+import { type Action, type ColorStudioMode, type Kind, parseToolId } from "./accessibility-engine-utils";
 import { auditAccessibilityMarkup, formatAccessibilityAuditCsv, formatAccessibilityAuditJson, scanMarkupWithAxe } from "@/lib/engines/accessibility-audit";
 import { accessibilityKindFromToolId, accessibilityStudioForKind } from "@/lib/accessibility-studios";
 import { apcaContrast } from "@/lib/engines/accessibility-apca";
@@ -844,14 +844,22 @@ function AccessibleFormPlayground() {
   return <form className="space-y-3 rounded-xl border border-border p-4" onSubmit={(event) => { event.preventDefault(); setSubmitted(true); }} aria-labelledby="form-playground-title" noValidate><h2 id="form-playground-title" className="text-base font-semibold">Accessible form walkthrough</h2><p className="text-sm text-muted">Try an empty or malformed email, then correct it. The error is associated with the field.</p><label htmlFor="form-playground-email" className="block text-sm font-medium">Email address</label><input id="form-playground-email" name="email" autoComplete="email" inputMode="email" className="min-h-11 w-full rounded-md border border-border bg-surface px-3" value={email} onChange={(event) => setEmail(event.target.value)} aria-invalid={showError} aria-describedby={showError ? "form-playground-error" : "form-playground-hint"} /><p id={showError ? "form-playground-error" : "form-playground-hint"} className={`text-sm ${showError ? "text-danger" : "text-muted"}`} role={showError ? "alert" : undefined}>{showError ? "Enter an email address in the format name@example.com." : "We will use this address to send your receipt."}</p><button type="submit" className="min-h-11 rounded-md bg-accent px-4 font-medium text-white">Continue</button>{submitted && valid ? <p role="status" className="text-sm font-medium">Email looks valid. This local demo did not send anything.</p> : null}</form>;
 }
 
-export function AccessibilityEngine({ toolId }: { toolId: string }) {
+export function AccessibilityEngine({ toolId, initialMode }: { toolId: string; initialMode?: string }) {
   const parsed = parseToolId(toolId);
   const kind = accessibilityKindFromToolId(toolId) as Kind;
   const studio = accessibilityStudioForKind(kind);
+  const supportedActions: Action[] = ["checker", "generator", "helper", "preview", "simulator"];
+  const requestedAction = supportedActions.includes(initialMode as Action) ? initialMode as Action : parsed.action;
+  const colorModes: Record<Action, ColorStudioMode> = {
+    checker: "check", generator: "export", helper: "fix", preview: "preview", simulator: "vision",
+  };
+  const colorMode = ["check", "fix", "preview", "vision", "export"].includes(initialMode ?? "")
+    ? initialMode as ColorStudioMode
+    : colorModes[requestedAction];
   if (studio?.id === "contrast-checker") {
-    return <AccessibleColorChecker key={toolId} initialMode={colorStudioModeFromToolId(toolId)} />;
+    return <AccessibleColorChecker key={toolId + "-" + colorMode} initialMode={colorMode} />;
   }
-  return <AccessibilityStudioForm key={toolId} toolId={toolId} kind={kind} initialAction={parsed.action} studioName={studio?.name ?? `${titleCase(kind)} Studio`} />;
+  return <AccessibilityStudioForm key={toolId + "-" + requestedAction} toolId={toolId} kind={kind} initialAction={requestedAction} studioName={studio?.name ?? `${titleCase(kind)} Studio`} />;
 }
 
 function AccessibilityStudioForm({ toolId, kind, initialAction, studioName }: { toolId: string; kind: Kind; initialAction: Action; studioName: string }) {

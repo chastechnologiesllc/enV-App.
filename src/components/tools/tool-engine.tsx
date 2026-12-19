@@ -110,7 +110,7 @@ function ToolEngineView({ tool, initialMode, initialAction, initialOp }: ToolEng
   if (tool.requiresBackend && tool.engine.type === "custom") return <BackendToolEngine toolId={tool.id} category={tool.category} />;
   // Accessibility Studios must override legacy per-tool engine metadata (for example,
   // contrast-checker was historically a generic color tool).
-  if (tool.category === "accessibility") return <AccessibilityEngine toolId={tool.id} />;
+  if (tool.category === "accessibility") return <AccessibilityEngine toolId={tool.id} initialMode={initialMode} />;
   if (tool.category === "developer" && tool.tags.includes("developer-studio")) return tool.slug === "ux-ui-studio" ? <UxUiStudioEngine /> : <DeveloperStudioEngine tool={tool} initialMode={initialMode} initialAction={initialAction} initialOp={initialOp} />;
   if (tool.category === "audio" && ["audio-bitrate-calculator", "audio-file-size-calculator"].includes(tool.id)) return <AudioEngine op={tool.id} toolId={tool.id} initialMode={initialMode} />;
 

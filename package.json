@@ -112,7 +112,7 @@
     "check:production-gating": "node scripts/check-production-gating.mjs && node --experimental-strip-types --test src/lib/production-notice.test.ts",
     "check:qr-barcode": "node scripts/check-qr-barcode.mjs",
     "check:screenshots": "node --experimental-strip-types --import ./scripts/register-ts-alias.mjs scripts/check-screenshots.mjs",
-    "check:seo": "node --test scripts/seo-artifacts.test.mjs scripts/indexnow.test.mjs && node --experimental-strip-types --import ./scripts/register-ts-alias.mjs scripts/generate-seo-artifacts.mjs --check && node --experimental-strip-types --import ./scripts/register-ts-alias.mjs --test src/lib/og/tool-social-card.server.test.ts",
+    "check:seo": "node --test scripts/seo-artifacts.test.mjs scripts/indexnow.test.mjs && node --experimental-strip-types --import ./scripts/register-ts-alias.mjs scripts/generate-seo-artifacts.mjs --check && node --experimental-strip-types --import ./scripts/register-ts-alias.mjs --test src/lib/accessibility-discovery.test.ts src/lib/og/tool-social-card.server.test.ts",
     "check:support-center": "node scripts/check-support-center.mjs",
     "check:text": "node scripts/check-text.mjs",
     "check:tool-icons": "node scripts/check-tool-icon-design.mjs",

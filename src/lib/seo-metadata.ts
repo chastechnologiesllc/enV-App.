@@ -4,6 +4,7 @@ import { isToolUnderProduction } from "@/lib/production-notice";
 import { toolDocumentationSummary } from "@/lib/tool-documentation";
 import { developerStudioForLegacySlug } from "@/lib/developer-studios-catalog";
 import { ACCESSIBILITY_STUDIOS } from "@/lib/accessibility-studios";
+import { ACCESSIBILITY_HUB_CONTENT, ACCESSIBILITY_STUDIO_CONTENT } from "@/lib/accessibility-discovery";
 import { isGenericWorkflowPlaceholder } from "@/lib/generic-workflow-policy.mjs";
 
 export const SITE_ORIGIN = "https://envtools.store";
@@ -352,6 +353,7 @@ export function categorySeoTitle(name: string): string {
 
 /** Resolve the exact page title for a public category route. */
 export function categoryRouteSeoTitle(categoryId: string, name: string): string {
+  if (categoryId === "accessibility") return ACCESSIBILITY_HUB_CONTENT.title;
   return categorySeoTitle(categoryId === "social" ? "Social media tools" : name);
 }
 
@@ -419,7 +421,10 @@ export function canonicalToolName(tool: ToolMeta): string {
 }
 
 function toolSeoTitleBase(candidate: ToolMeta): string {
-  return boundedToolSeoTitle(candidate.name, " Online | enV");
+  const accessibilityTitle = candidate.category === "accessibility"
+    ? ACCESSIBILITY_STUDIO_CONTENT[candidate.id]?.seoTitle
+    : undefined;
+  return accessibilityTitle ?? boundedToolSeoTitle(candidate.name, " Online | enV");
 }
 
 export function toolSeoTitle(tool: ToolMeta, peers: readonly ToolMeta[] = [tool]): string {
@@ -436,7 +441,9 @@ export function toolSchema(tool: ToolMeta) {
   return withBreadcrumbs({
     "@type": "SoftwareApplication",
     name: tool.name,
-    description: tool.description,
+    description: tool.category === "accessibility"
+      ? ACCESSIBILITY_STUDIO_CONTENT[tool.id]?.seoDescription ?? tool.description
+      : tool.description,
     applicationCategory: category?.name ?? tool.category,
     applicationSubCategory: category?.name ?? tool.category,
     keywords: toolSearchIntentTerms(tool).join(", "),
@@ -473,6 +480,37 @@ export function categorySchema(name: string, description: string, path: string, 
     { name: "Tools", path: "/tools" },
     { name, path },
   ]);
+}
+
+function appendFaqPageSchema(
+  schema: { "@context"?: string; "@graph"?: unknown[] },
+  faqs: readonly { question: string; answer: string }[],
+) {
+  if (!faqs.length) return schema;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      ...(Array.isArray(schema["@graph"]) ? schema["@graph"] : []),
+      {
+        "@type": "FAQPage",
+        mainEntity: faqs.map((faq) => ({
+          "@type": "Question",
+          name: faq.question,
+          acceptedAnswer: { "@type": "Answer", text: faq.answer },
+        })),
+      },
+    ],
+  };
+}
+
+export function accessibilityStudioSchema(tool: ToolMeta) {
+  const copy = ACCESSIBILITY_STUDIO_CONTENT[tool.id];
+  return appendFaqPageSchema(toolSchema(tool), copy?.faqs ?? []);
+}
+
+export function accessibilityHubSchema(description: string, tools: readonly ToolMeta[]) {
+  const base = categorySchema("Accessibility Testing & WCAG 2.2 Studios", description, "/tools/accessibility", tools);
+  return appendFaqPageSchema(base, ACCESSIBILITY_HUB_CONTENT.faqs);
 }
 
 export function articleSchema(title: string, description: string, path: string, articleSection?: string) {
