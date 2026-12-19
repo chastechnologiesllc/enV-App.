@@ -34,11 +34,13 @@ async function openTool(page, toolId) {
   }
   await page.waitForFunction(
     (id) => document.documentElement.dataset.envToolHydrated === id ||
-      document.querySelector('[aria-label="Tool access required"]') !== null,
+      document.querySelector('[aria-label="Access checklist"]') !== null,
     toolId,
     { timeout: 10_000 },
   );
-  return await page.locator('[aria-label="Tool access required"]').count() > 0;
+  const checklist = page.locator('[aria-label="Access checklist"]');
+  const accessState = await checklist.getAttribute("data-env-access-state");
+  return Boolean(accessState && accessState !== "ready");
 }
 
 async function audit(toolId, run) {
