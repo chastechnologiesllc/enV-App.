@@ -112,6 +112,7 @@ assert.doesNotMatch(gate, /Create an enV account|Add enV tokens in Wallet|Contin
 assert.match(shell, /Sign up to use enV without ads/, "Guests who reject ads or use an ad-blocked browser must be offered account creation.");
 assert.ok(shell.indexOf("<ToolExecutionTelemetryContext.Provider value={executionTelemetry}>") < shell.indexOf('aria-label="Access checklist"'), "The checklist must follow the still-mounted tool surface.");
 assert.match(shell, /aria-label="Access checklist"[\s\S]*Runs in the background/, "The access checklist must show background progress beneath the tool.");
+assert.match(shell, /data-env-access-state=\{toolAccessCurrentlyUnlocked[\s\S]*"needs-attention"[\s\S]*"checking"/, "The inline checklist must expose a stable machine-readable access state for browser audits.");
 
 assert.match(shell, /if \(adsterraConsent !== "granted"\) \{\s*return \{ \.\.\.base, showSignup: true, showLogin: true, showPrivacy: true/, "Guests who reject optional advertising must be asked to sign up or change their Privacy choice.");
 assert.match(shell, /if \(adsterraLoadFailed \|\| !adsterraPlacementLoaded\)[\s\S]*showSignup: true/, "Guests must not unlock a tool when a browser blocks the ad placement.");

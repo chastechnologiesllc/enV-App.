@@ -299,24 +299,25 @@ try {
       if (!heading) throw new Error(`Detail route did not render a visible non-empty heading for "${tool.id}".`);
       await page.waitForFunction(
         (toolId) => document.documentElement.dataset.envToolHydrated === toolId ||
-          document.querySelector('[aria-label="Tool access required"]') !== null,
+          document.querySelector('[aria-label="Access checklist"]') !== null,
         tool.id,
         { timeout: 20000 },
       );
       result.heading = heading;
-      const accessGate = page.locator('[aria-label="Tool access required"]');
-      if (await accessGate.count()) {
+      const accessChecklist = page.locator('[aria-label="Access checklist"]');
+      const accessState = await accessChecklist.getAttribute("data-env-access-state");
+      if (accessState && accessState !== "ready") {
         if (currentToolRuntimeErrors.length) {
           throw new Error(`Browser runtime errors: ${currentToolRuntimeErrors.join(" | ")}`);
         }
         result.ok = true;
         result.accessGated = true;
-        result.accessGateHeading = (await accessGate.locator("h2").first().textContent())?.trim() ?? "";
+        result.accessGateHeading = "Access checklist: " + accessState;
         toolResults.push({
           toolId: tool.id,
           status: "passed",
-          checks: ["routeRendering", "runtimeErrorCheck"],
-          notes: `The exact calculator route rendered its access gate without browser runtime errors; interaction checks remain deferred until a verified billing route unlocks the engine.`,
+          checks: ["routeRendering", "inlineAccessChecklist", "runtimeErrorCheck"],
+          notes: `The calculator route and tool UI remained mounted without browser runtime errors; execution interaction checks were correctly held while access state was ${accessState}.`,
         });
         tested++;
         completed++;

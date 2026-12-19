@@ -957,6 +957,13 @@ export function ToolShell({
           className="mt-3 rounded-xl border border-border bg-surface px-3 py-3 sm:px-4"
           role="region"
           aria-label="Access checklist"
+          data-env-access-state={toolAccessCurrentlyUnlocked
+            ? "ready"
+            : toolAccessFailure
+              ? "needs-attention"
+              : accessPrompt.loading
+                ? "checking"
+                : "action-required"}
           aria-live="polite"
         >
           <div className="flex items-center justify-between gap-3">
@@ -980,7 +987,7 @@ export function ToolShell({
           {accessFeedback ? (
             <p className="mt-2 text-xs text-danger" role="status">{accessFeedback}</p>
           ) : toolAccessCurrentlyUnlocked ? (
-            <p className="mt-2 text-xs text-muted">Access is ready. Tool activity and Wallet updates continue in the background.</p>
+            <p className="mt-2 text-xs text-muted">Access is ready. You can use this tool.</p>
           ) : accessPrompt.loading ? (
             <p className="mt-2 text-xs text-muted">The tool stays on screen while access is checked. Run actions unlock when a valid route is confirmed.</p>
           ) : (
