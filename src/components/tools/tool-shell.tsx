@@ -293,9 +293,11 @@ export function ToolShell({
       return "Access is being checked. Try again shortly.";
     }
     if (accessUser && tokenAccessAvailable && toolAccessFailure === "insufficient_tokens") {
+      if (!adsterraQualified) return "You need more tokens. Add tokens to continue.";
       if (adsterraLoadFailed) return "You need more tokens, or allow ads in your browser and retry.";
       if (!adsterraFallbackEnabled || adsterraConsent !== "granted") return "You need more tokens. Add tokens or enable ads to continue.";
     }
+    if (!accessUser && !adsterraQualified) return "Guest access isn't available. Sign in or create an account to continue.";
     if (adsterraLoadFailed) return "Ads couldn't load. Allow ads in your browser and retry, or sign in.";
     if (adsterraConsent !== "granted") return "Ads are off. Enable ads to continue as a guest, or sign in.";
     return "Access isn't ready. Try again.";

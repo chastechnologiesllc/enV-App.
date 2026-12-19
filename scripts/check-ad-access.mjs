@@ -73,7 +73,7 @@ assert.match(shell, /shouldUseAdsterraForAccess\(Boolean\(accessUser\), adsterra
 assert.match(accessMode, /fallbackEnabled && \(!hasApprovedTokenPrice \|\| forceFallback\)/, "Signed-in users may use ads only after opt-in when no tariff exists or a priced run is unaffordable.");
 assert.match(accessModeTests, /signed-in users can use eligible unpriced tools with ads only after explicit opt-in/);
 assert.match(accessModeTests, /an approved affordable token route always takes priority over advertising/);
-assert.match(shell, /This tool has no approved token price yet\. Enable ads in Settings to continue\./, "Signed-in users of unpriced eligible tools must get an accurate settings message.");
+assert.match(shell, /showEnableAds: true,[\s\S]*title: "Ads are off",\s*message: "Enable ads to continue\."/ , "Unpriced eligible tools must offer a direct Enable ads action.");
 assert.match(shell, /isAdsterraQualifiedTool\(tool\)/, "Adsterra eligibility must use the explicitly requested Studio/Labs/AI/high-end exclusions.");
 assert.match(shell, /const accessUser = sessionUser && !sessionUser\.isDevFallback \? sessionUser : null/, "Auth-disabled DEV_USER must be treated as a public guest, never as a wallet-authenticated account.");
 assert.match(shell, /autoUseTokens=\{Boolean\(accessUser && tokenAccessAvailable && applicationOnline\)\}/, "Only a real authenticated account may initiate the token reservation at page entry.");
@@ -134,7 +134,8 @@ assert.match(shell, /<Link to="\/wallet">Add tokens<\/Link>/, "Add tokens must o
 assert.match(shell, /title: "Ads are off",\s*message: "Enable ads to continue as a guest, or sign in\."/);
 assert.match(shell, /title: "Guest access isn't available",\s*message: "Sign in or create an account to continue\."/);
 assert.match(shell, /title: "Not enough tokens", message: "Add tokens to continue\."/);
-assert.doesNotMatch(shell, /Guest access is unavailable here|Advertising is not enabled in this deployment|Sign up to use enV without ads|approved token price|in this deployment|token reservation is required/i, "Visible gate messages must not reveal deployment or billing details.");
+const visibleAccessPrompt = shell.split("const accessPrompt = (() => {")[1]?.split("  })();")[0] ?? "";
+assert.doesNotMatch(visibleAccessPrompt, /deployment|token price|approved|reservation|billing|Adsterra|visible advertisement|Privacy preferences|Wallet access/i, "Visible gate messages must not reveal deployment or billing details.");
 assert.match(shell, /variant="default"/, "Primary gate actions must use enV accent theme tokens.");
 assert.match(shell, /variant="outline"/, "Secondary gate actions must use enV surface and border theme tokens.");
 
