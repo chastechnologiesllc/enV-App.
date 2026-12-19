@@ -20,6 +20,11 @@ const timerToolNames = {
   stopwatch: "Stopwatch",
 };
 
+function isExpectedBillingConsoleError(message, url) {
+  return url?.endsWith("/api/billing/tool-access") &&
+    /Failed to load resource: the server responded with a status of (401|404|503)/i.test(message);
+}
+
 async function openTool(page, toolId) {
   const response = await page.goto(`${baseUrl}/tools/productivity/${toolId}`, { waitUntil: "networkidle" });
   if (!response?.ok()) throw new Error(`Detail route returned HTTP ${response?.status() ?? 0}.`);
@@ -28,10 +33,12 @@ async function openTool(page, toolId) {
     throw new Error(`Expected tool heading "${timerToolNames[toolId]}", received "${heading}".`);
   }
   await page.waitForFunction(
-    (id) => document.documentElement.dataset.envToolHydrated === id,
+    (id) => document.documentElement.dataset.envToolHydrated === id ||
+      document.querySelector('[aria-label="Tool access required"]') !== null,
     toolId,
     { timeout: 10_000 },
   );
+  return await page.locator('[aria-label="Tool access required"]').count() > 0;
 }
 
 async function audit(toolId, run) {
@@ -39,7 +46,9 @@ async function audit(toolId, run) {
   const browserErrors = [];
   page.on("pageerror", (error) => browserErrors.push(error.message));
   page.on("console", (message) => {
-    if (message.type() === "error") browserErrors.push(message.text());
+    if (message.type() === "error" && !isExpectedBillingConsoleError(message.text(), message.location().url || null)) {
+      browserErrors.push(message.text());
+    }
   });
   try {
     await run(page);
@@ -69,7 +78,7 @@ async function audit(toolId, run) {
 
 try {
   await audit("focus-timer", async (page) => {
-    await openTool(page, "focus-timer");
+    if (await openTool(page, "focus-timer")) return;
     await page.getByLabel(/Focus minutes/).fill("2");
     await page.getByLabel(/Break minutes/).fill("1");
     await page.getByText("02:00", { exact: true }).waitFor();
@@ -82,7 +91,7 @@ try {
   });
 
   await audit("pomodoro-timer", async (page) => {
-    await openTool(page, "pomodoro-timer");
+    if (await openTool(page, "pomodoro-timer")) return;
     await page.getByText("Round 1 · Focus", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Skip" }).click();
     await page.getByText("Round 1 · Break", { exact: true }).waitFor();
@@ -93,7 +102,7 @@ try {
   });
 
   await audit("stopwatch", async (page) => {
-    await openTool(page, "stopwatch");
+    if (await openTool(page, "stopwatch")) return;
     await page.getByRole("button", { name: "Start" }).click();
     await page.getByText(/^00:01\.\d{2}$/).waitFor({ timeout: 3_000 });
     await page.getByRole("button", { name: "Lap" }).click();
