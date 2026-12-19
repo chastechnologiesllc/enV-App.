@@ -130,7 +130,7 @@ internal object NativeWhisperBindings {
 
 internal object NativeWhisperVideoEngine {
     private const val TARGET_RATE = 16_000
-    private const val CHUNK_SECONDS = 15
+    private const val CHUNK_SECONDS = 10
     private const val CHUNK_SAMPLES = TARGET_RATE * CHUNK_SECONDS
 
     suspend fun transcribe(
