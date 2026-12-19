@@ -174,12 +174,12 @@
       "android": {
         "mode": "local",
         "implementation": "apps/android/app/src/main/java/com/chastech/env/NativeWhisperVideoToText.kt; apps/android/app/src/main/cpp/whisper-jni.cpp",
-        "scope": "Native MediaExtractor/MediaCodec audio-only decoding, 15-second 16 kHz blocks, single-thread inference on low-RAM phones and on-device whisper.cpp JNI."
+        "scope": "Native MediaExtractor/MediaCodec audio-only decoding, 10-second 16 kHz blocks, single-thread inference on low-RAM phones and on-device whisper.cpp JNI."
       },
       "ios": {
         "mode": "local",
         "implementation": "apps/ios/enV/NativeWhisperVideoToText.swift; apps/ios/WhisperRuntime/Package.swift",
-        "scope": "Native AVAssetReader decoding, 15-second 16 kHz blocks and on-device whisper.cpp XCFramework inference."
+        "scope": "Native AVAssetReader decoding, 10-second 16 kHz blocks and on-device whisper.cpp XCFramework inference."
       },
       "remoteFallback": false
     }
