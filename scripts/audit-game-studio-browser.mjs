@@ -272,15 +272,13 @@ try {
   });
   await page.waitForFunction(
     () => document.documentElement.dataset.envToolHydrated === "ux-ui-studio" ||
-      document.querySelector('[aria-label="Access checklist"]') !== null,
+      document.querySelector('[aria-label="Tool access required"]') !== null,
     null,
     { timeout: 90000 },
   );
-  const accessChecklist = page.locator('[aria-label="Access checklist"]');
-  const accessState = await accessChecklist.getAttribute("data-env-access-state");
-  if (accessState && accessState !== "ready") {
+  if (await page.locator('[aria-label="Tool access required"]').count()) {
     assert.deepEqual(errors, []);
-    console.log("PASS: 3D Game Studio and UX/UI Studio rendered with the inline access checklist and no browser errors");
+    console.log("PASS: 3D Game Studio and UX/UI Studio rendered with the blocking access dialog and no browser errors");
   } else {
   await page.getByRole("button", { name: "Add project", exact: true }).click();
   await page.locator('svg[aria-label$=" design artboard"]').waitFor();

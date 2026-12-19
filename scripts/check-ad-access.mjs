@@ -89,12 +89,13 @@ assert.doesNotMatch(shell, /adAccessGateEnabled =\s*import\.meta\.env\.VITE_AD_A
 assert.match(shell, /toolAccessGateRequired &&\s*\(!toolAccessCurrentlyUnlocked/, "Tool actions must remain blocked until a valid access route unlocks them.");
 assert.doesNotMatch(shell, /<div className="flex min-h-\[260px\] w-full items-center justify-center/, "Access must never replace tool content with a blocking card.");
 assert.match(shell, /<ToolExecutionTelemetryContext\.Provider value=\{executionTelemetry\}>\s*\{toolContent\}\s*<\/ToolExecutionTelemetryContext\.Provider>/, "Tool content must remain mounted while access checks run.");
-assert.match(shell, /const showAccessChecklist = toolAccessGateRequired;/, "The checklist must remain in a stable position under each active gated tool.");
+assert.match(shell, /const showAccessGateDialog = toolAccessGateRequired &&\\s*!toolAccessCurrentlyUnlocked &&\\s*!accessPrompt\\.loading/, "Only a completed, unmet access check may open the blocking access dialog.");
 assert.match(shell, /onClickCapture=\{\(event\) => \{[\s\S]*blockToolAction\(event\)/, "Run buttons must be stopped before their tool handlers when access is not ready.");
 assert.match(shell, /onSubmitCapture=\{\(event\) => \{[\s\S]*blockToolAction\(event\)/, "Form submissions must be stopped before tool execution when access is not ready.");
 assert.match(shell, /onChangeCapture=\{\(event\) => \{[\s\S]*target\.type === "file"[\s\S]*blockToolAction\(event\)/, "File-triggered processing must remain behind the access check.");
 assert.match(shell, /onDropCapture=\{\(event\) => \{[\s\S]*blockToolAction\(event\)/, "Dropped files must remain behind the access check.");
-assert.match(shell, /accessFeedback[\s\S]*role="status"/, "Blocked-action feedback must stay within the checklist beneath the tool.");
+assert.match(shell, /showAccessGateDialog[\\s\\S]*aria-label="Tool access required"[\\s\\S]*accessFeedback \\? "alert"/, "Access errors must appear only inside the blocking dialog over the mounted tool.");
+assert.doesNotMatch(shell, /aria-label="Access checklist"|Access checklist|Runs in the background/, "No permanent access checklist or status text may appear underneath the tool.");
 assert.doesNotMatch(shell, /pointer-events-none fixed inset-x-4 top-20/, "Access checks and failures must not use a floating overlay.");
 assert.doesNotMatch(shell, /No tokens were charged|Tokens deducted|Billing complete/i, "The tool page must not show billing or settlement status; users review it in the Token Dashboard.");
 assert.doesNotMatch(shell, /accessNoticeTimerRef|accessNoticeValueRef|window\.setTimeout/, "Access feedback must not use a timer or create a transient notification.");
@@ -110,9 +111,11 @@ assert.match(gate, /return null;/, "The access controller must have no visible U
 assert.doesNotMatch(gate, /<section|<button|<Link|<dialog/, "The access controller must not render a card, chooser, or popup.");
 assert.doesNotMatch(gate, /Create an enV account|Add enV tokens in Wallet|Continue with enV tokens|Allow ads and continue|Continue with Adsterra|Allow Adsterra/i, "The hidden access controller must not contain visible access messages or provider labels.");
 assert.match(shell, /Sign up to use enV without ads/, "Guests who reject ads or use an ad-blocked browser must be offered account creation.");
-assert.ok(shell.indexOf("<ToolExecutionTelemetryContext.Provider value={executionTelemetry}>") < shell.indexOf('aria-label="Access checklist"'), "The checklist must follow the still-mounted tool surface.");
-assert.match(shell, /aria-label="Access checklist"[\s\S]*Runs in the background/, "The access checklist must show background progress beneath the tool.");
-assert.match(shell, /data-env-access-state=\{toolAccessCurrentlyUnlocked[\s\S]*"needs-attention"[\s\S]*"checking"/, "The inline checklist must expose a stable machine-readable access state for browser audits.");
+assert.ok(shell.indexOf("<ToolExecutionTelemetryContext.Provider value={executionTelemetry}>") < shell.indexOf('aria-label="Tool access required"'), "The tool must stay mounted underneath the access dialog.");
+assert.match(shell, /role="dialog"[\\s\\S]*aria-modal="true"[\\s\\S]*data-env-access-state=\\{toolAccessFailure \\? "needs-attention" : "action-required"\\}/, "The unmet access dialog must be modal and expose its blocked state to browser audits.");
+assert.match(shell, /!accessPrompt\\.loading/, "The dialog must stay hidden during background loading checks.");
+assert.match(shell, /role="dialog"[\\s\\S]*aria-modal="true"[\\s\\S]*data-env-access-state=\\{toolAccessFailure \\? "needs-attention" : "action-required"\\}/, "The unmet access dialog must be modal and expose its blocked state to browser audits.");
+assert.match(shell, /!accessPrompt\\.loading/, "The dialog must stay hidden during background loading checks.");
 
 assert.match(shell, /if \(adsterraConsent !== "granted"\) \{\s*return \{ \.\.\.base, showSignup: true, showLogin: true, showPrivacy: true/, "Guests who reject optional advertising must be asked to sign up or change their Privacy choice.");
 assert.match(shell, /if \(adsterraLoadFailed \|\| !adsterraPlacementLoaded\)[\s\S]*showSignup: true/, "Guests must not unlock a tool when a browser blocks the ad placement.");
@@ -120,9 +123,9 @@ assert.match(shell, /if \(tokenAccessAvailable && toolAccessFailure === "insuffi
 assert.match(shell, /if \(tokenOnlyGateEnabled\)[\s\S]*This tool does not support advertising[\s\S]*Access stays locked until its token price is approved/, "Ad-excluded active tools must remain locked until their token price is approved.");
 assert.match(shell, /\(!toolAccessGateRequired \|\| toolAccessCurrentlyUnlocked\) \? <AiAssistPanel toolId=\{tool\.id\} \/> : null/, "The optional AI panel must be locked with the parent tool.");
 
-assert.match(shell, /Open Wallet/, "Signed-in users must be able to open Wallet from the under-tool access checklist.");
+assert.match(shell, /Open Wallet/, "Signed-in users can open Wallet from the access dialog.");
 assert.match(shell, /Allow ads instead/, "Signed-in users may explicitly opt into ads after an insufficient token balance on eligible tools.");
-assert.match(shell, /Advertising preferences/, "Visitors can reopen Privacy preferences from the under-tool access checklist.");
+assert.match(shell, /Advertising preferences/, "Visitors can reopen Privacy preferences from the access dialog.");
 assert.match(shell, /Advertising was blocked or unavailable/, "A blocked ad placement must keep the guest tool locked and show the signup path.");
 assert.match(shell, /This tool does not support advertising[\s\S]*never available as a free no-ad tool/, "Ad-excluded active tools must never offer free guest access.");
 assert.match(shell, /Sign in to use this tool with enV tokens/, "Guests of token-only tools receive a sign-in message only after attempting to run.");
