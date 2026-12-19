@@ -89,15 +89,15 @@ assert.doesNotMatch(shell, /adAccessGateEnabled =\s*import\.meta\.env\.VITE_AD_A
 assert.match(shell, /toolAccessGateRequired && !toolAccessCurrentlyUnlocked/, "Tool actions must remain blocked until a valid access route unlocks them.");
 assert.doesNotMatch(shell, /<div className="flex min-h-\[260px\] w-full items-center justify-center/, "Access must never replace tool content with a blocking card.");
 assert.match(shell, /<ToolExecutionTelemetryContext\.Provider value=\{executionTelemetry\}>\s*\{toolContent\}\s*<\/ToolExecutionTelemetryContext\.Provider>/, "Tool content must remain mounted while access checks run.");
-assert.match(shell, /const showAccessChecklist = toolAccessGateRequired && !toolAccessCurrentlyUnlocked/, "Checklist state must not determine whether the tool is mounted.");
+assert.match(shell, /const showAccessChecklist = toolAccessGateRequired;/, "The checklist must remain in a stable position under each active gated tool.");
 assert.match(shell, /onClickCapture=\{\(event\) => \{[\s\S]*blockToolAction\(event\)/, "Run buttons must be stopped before their tool handlers when access is not ready.");
 assert.match(shell, /onSubmitCapture=\{\(event\) => \{[\s\S]*blockToolAction\(event\)/, "Form submissions must be stopped before tool execution when access is not ready.");
 assert.match(shell, /onChangeCapture=\{\(event\) => \{[\s\S]*target\.type === "file"[\s\S]*blockToolAction\(event\)/, "File-triggered processing must remain behind the access check.");
 assert.match(shell, /onDropCapture=\{\(event\) => \{[\s\S]*blockToolAction\(event\)/, "Dropped files must remain behind the access check.");
-assert.match(shell, /accessNotice[\s\S]*role="status"/, "Blocked-action feedback must be placed in the inline checklist, not a top-of-screen toast.");
+assert.match(shell, /accessFeedback[\s\S]*role="status"/, "Blocked-action feedback must stay within the checklist beneath the tool.");
 assert.doesNotMatch(shell, /pointer-events-none fixed inset-x-4 top-20/, "Access checks and failures must not use a floating overlay.");
 assert.doesNotMatch(shell, /No tokens were charged|Tokens deducted|Billing complete/i, "The tool page must not show billing or settlement status; users review it in the Token Dashboard.");
-assert.match(shell, /setTimeout\(\(\) => \{[\s\S]*setAccessNotice\(null\)[\s\S]*4_500/, "Access feedback must clear automatically instead of persisting as a gate panel.");
+assert.doesNotMatch(shell, /accessNoticeTimerRef|accessNoticeValueRef|window\.setTimeout/, "Access feedback must not use a timer or create a transient notification.");
 assert.match(shell, /online=\{applicationOnline\}/, "The access gate must receive verified enV origin reachability.");
 assert.match(shell, /tokenAccessAvailable=\{tokenAccessAvailable\}/, "The access gate must receive the independent approved-price state.");
 assert.match(gate, /online: boolean/, "The access gate must model online state explicitly.");

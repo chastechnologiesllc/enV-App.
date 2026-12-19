@@ -71,9 +71,7 @@ export function ToolShell({
   const [toolAccessMode, setToolAccessMode] = useState<"ads" | "tokens" | null>(null);
   const [toolAccessFailure, setToolAccessFailure] = useState<ToolAccessFailureReason | null>(null);
   const [accessAttemptNonce, setAccessAttemptNonce] = useState(0);
-  const [accessNotice, setAccessNotice] = useState<string | null>(null);
-  const accessNoticeTimerRef = useRef<number | null>(null);
-  const accessNoticeValueRef = useRef<string | null>(null);
+  const [accessFeedback, setAccessFeedback] = useState<string | null>(null);
   const tokenAccessRequestInFlightRef = useRef(false);
   const lastTokenAccessAttemptAtRef = useRef(0);
   // Keep the first render identical between SSR and the browser. The effect
@@ -154,7 +152,7 @@ export function ToolShell({
         )
       : offlineAllowanceAccessAvailable);
 
-  const showAccessChecklist = toolAccessGateRequired && !toolAccessCurrentlyUnlocked;
+  const showAccessChecklist = toolAccessGateRequired;
 
   // Revoke an ad-backed unlock if an extension later hides/removes the frame.
   // The same check also runs before each execution entry point below.
@@ -208,7 +206,7 @@ export function ToolShell({
       setToolAccessUnlocked(false);
       setToolAccessMode(null);
       setToolAccessFailure(null);
-      setAccessNotice(null);
+      setAccessFeedback(null);
       setAccessAttemptNonce((value) => value + 1);
     };
     window.addEventListener("focus", refreshTokenAccess);
@@ -255,34 +253,17 @@ export function ToolShell({
       setToolAccessMode("ads");
       setToolAccessUnlocked(true);
       setToolAccessFailure(null);
-      setAccessNotice(null);
+      setAccessFeedback(null);
     });
     return () => { active = false; };
   }, [adAccessGateEnabled, adsterraAdsEnabled, adPlacementRetryNonce]);
 
   const clearAccessNotice = useCallback(() => {
-    if (accessNoticeTimerRef.current !== null) window.clearTimeout(accessNoticeTimerRef.current);
-    accessNoticeTimerRef.current = null;
-    accessNoticeValueRef.current = null;
-    setAccessNotice(null);
+    setAccessFeedback(null);
   }, []);
 
   const showAccessNotice = useCallback((message: string) => {
-    if (accessNoticeValueRef.current === message && accessNoticeTimerRef.current !== null) return;
-    accessNoticeValueRef.current = message;
-    setAccessNotice(message);
-    if (accessNoticeTimerRef.current !== null) window.clearTimeout(accessNoticeTimerRef.current);
-    accessNoticeTimerRef.current = window.setTimeout(() => {
-      setAccessNotice(null);
-      accessNoticeValueRef.current = null;
-      accessNoticeTimerRef.current = null;
-    }, 4_500);
-  }, []);
-
-  useEffect(() => () => {
-    if (accessNoticeTimerRef.current !== null) window.clearTimeout(accessNoticeTimerRef.current);
-    accessNoticeTimerRef.current = null;
-    accessNoticeValueRef.current = null;
+    setAccessFeedback(message);
   }, []);
 
   const updateToolAccessFailure = useCallback((reason: ToolAccessFailureReason | null) => {
@@ -993,56 +974,58 @@ export function ToolShell({
             </li>
             <li className="flex items-center justify-between gap-2 rounded-md bg-surface-2 px-2 py-1.5">
               <span className="text-muted">Access route</span>
-              <span className="font-medium">{toolAccessFailure ? "Needs attention" : accessPrompt.loading ? "Checking" : "Action needed"}</span>
+              <span className="font-medium">{toolAccessCurrentlyUnlocked ? "Ready" : toolAccessFailure ? "Needs attention" : accessPrompt.loading ? "Checking" : "Action needed"}</span>
             </li>
           </ul>
-          {accessNotice ? (
-            <p className="mt-2 text-xs text-danger" role="status">{accessNotice}</p>
+          {accessFeedback ? (
+            <p className="mt-2 text-xs text-danger" role="status">{accessFeedback}</p>
+          ) : toolAccessCurrentlyUnlocked ? (
+            <p className="mt-2 text-xs text-muted">Access is ready. Tool activity and Wallet updates continue in the background.</p>
           ) : accessPrompt.loading ? (
             <p className="mt-2 text-xs text-muted">The tool stays on screen while access is checked. Run actions unlock when a valid route is confirmed.</p>
           ) : (
             <p className="mt-2 text-xs text-muted">{accessPrompt.message}</p>
           )}
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            {accessPrompt.showSignup ? (
+            {!toolAccessCurrentlyUnlocked && accessPrompt.showSignup ? (
               <Link to="/signup" className="inline-flex min-h-9 items-center justify-center rounded-lg bg-fg px-3 py-1.5 text-xs font-semibold text-bg hover:opacity-90">
                 Sign up to use enV without ads
               </Link>
             ) : null}
-            {accessPrompt.showLogin ? (
+            {!toolAccessCurrentlyUnlocked && accessPrompt.showLogin ? (
               <Link to="/login" className="inline-flex min-h-9 items-center justify-center rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-fg hover:bg-surface-2">
                 Sign in
               </Link>
             ) : null}
-            {accessPrompt.showWallet ? (
+            {!toolAccessCurrentlyUnlocked && accessPrompt.showWallet ? (
               <Link to="/wallet" className="inline-flex min-h-9 items-center justify-center rounded-lg bg-fg px-3 py-1.5 text-xs font-semibold text-bg hover:opacity-90">
                 Open Wallet
               </Link>
             ) : null}
-            {accessPrompt.showAllowAds ? (
+            {!toolAccessCurrentlyUnlocked && accessPrompt.showAllowAds ? (
               <button type="button" onClick={enableAdsterraFallback} className="inline-flex min-h-9 items-center justify-center rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-fg hover:bg-surface-2">
                 Allow ads instead
               </button>
             ) : null}
-            {accessPrompt.showPrivacy ? (
+            {!toolAccessCurrentlyUnlocked && accessPrompt.showPrivacy ? (
               <Link to="/privacy" className="inline-flex min-h-9 items-center justify-center rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-fg hover:bg-surface-2">
                 Advertising preferences
               </Link>
             ) : null}
-            {accessPrompt.showRetryAds ? (
+            {!toolAccessCurrentlyUnlocked && accessPrompt.showRetryAds ? (
               <button type="button" onClick={retryAdsterraPlacement} className="inline-flex min-h-9 items-center justify-center rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-fg hover:bg-surface-2">
                 Retry ad check
               </button>
             ) : null}
-            {accessPrompt.showRetryTokens ? (
+            {!toolAccessCurrentlyUnlocked && accessPrompt.showRetryTokens ? (
               <button type="button" onClick={retryTokenAccess} className="inline-flex min-h-9 items-center justify-center rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-fg hover:bg-surface-2">
                 Retry access check
               </button>
             ) : null}
           </div>
         </section>
-      ) : accessNotice ? (
-        <p className="mt-3 text-xs text-muted" role="status">{accessNotice}</p>
+      ) : accessFeedback ? (
+        <p className="mt-3 text-xs text-muted" role="status">{accessFeedback}</p>
       ) : null}
 
       {!minimal && !isFullscreen && tool.category !== "creators" ? <ToolCommunityPanel toolId={tool.id} discussionHref={"/community" + toolPath(tool)} initialFeed={initialCommunityFeed} /> : null}
