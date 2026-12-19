@@ -5,18 +5,21 @@ import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/tools/error-banner";
 import { FileDropzone } from "@/components/tools/file-dropzone";
 import { downloadBlob } from "@/lib/utils";
-import { installWhisperBase, isWhisperBaseInstalled, loadWhisperBaseBytes } from "@/lib/transcription/whisper-model";
+import { installWhisperModel, isWhisperModelInstalled, loadWhisperModelBytes } from "@/lib/transcription/whisper-model";
 import { WHISPER_CAPTURE_WORKLET_URL } from "./whisper-audio-capture.worklet";
 
 type Segment = { text: string; start: number; end: number };
 
 function friendlyTranscriptionError(cause: unknown, fallback: string): string {
   const message = cause instanceof Error ? cause.message : String(cause ?? "");
-  if (/WebAssembly|\bwasm\b|out of memory|cannot allocate/i.test(message)) {
-    return "Not enough memory. Close some apps and try again.";
+  if (/out of memory|cannot allocate|allocation failed|memory access out of bounds|webassembly.*memory|memory.*wasm/i.test(message)) {
+    return "This phone ran out of working memory. Close other apps and browser tabs, then retry with a shorter video.";
   }
-  if (/quota|storage|not enough available device storage/i.test(message)) {
-    return "Not enough storage. Free some space and try again.";
+  if (/quota|storage|not enough free storage|not enough available device storage|indexeddb.*quota/i.test(message)) {
+    return "Not enough free storage to install the offline speech model. Free about 50 MB and try again.";
+  }
+  if (/unsupported.*format|no decodable audio|no audio track/i.test(message)) {
+    return "This video has no readable audio track or uses an unsupported format.";
   }
   if (/network|fetch|download|connection/i.test(message)) {
     return "Download failed. Check your connection.";
@@ -85,6 +88,7 @@ export function LocalWhisperVideoToTextEngine() {
   const [installed, setInstalled] = useState(false);
   const [dialog, setDialog] = useState(false);
   const [installing, setInstalling] = useState(false);
+  const [installProgress, setInstallProgress] = useState(0);
   const [transcribing, setTranscribing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -104,7 +108,7 @@ export function LocalWhisperVideoToTextEngine() {
 
   useEffect(() => {
     let active = true;
-    void isWhisperBaseInstalled().then(ready => {
+    void isWhisperModelInstalled().then(ready => {
       if (!active) return;
       setInstalled(ready);
       setDialog(!ready);
@@ -116,7 +120,8 @@ export function LocalWhisperVideoToTextEngine() {
     setInstalling(true);
     setError(null);
     try {
-      await installWhisperBase();
+      setInstallProgress(0);
+      await installWhisperModel({ onProgress: setInstallProgress });
       setInstalled(true);
       setDialog(false);
     } catch (cause) {
@@ -154,10 +159,16 @@ export function LocalWhisperVideoToTextEngine() {
       }
       // Unlock the local media decoder while this action still has the user's
       // interaction context; the expensive model loading happens afterwards.
-      context = new AudioContext();
+      try {
+        context = new AudioContext({ sampleRate: 16_000 });
+      } catch {
+        // Some mobile audio devices reject a requested rate; the worklet can
+        // still resample from the browser's native rate.
+        context = new AudioContext();
+      }
       contextResume = context.resume();
       worker = new Worker(new URL("./whisper.worker.ts", import.meta.url), { type: "module", name: "env-local-whisper" });
-      const model = await loadWhisperBaseBytes();
+      const model = await loadWhisperModelBytes();
       await workerRequest(worker, { type: "load", model }, [model], "ready");
 
       video = document.createElement("video");
@@ -171,7 +182,15 @@ export function LocalWhisperVideoToTextEngine() {
       await contextResume;
       await context.audioWorklet.addModule(WHISPER_CAPTURE_WORKLET_URL);
       mediaSource = context.createMediaElementSource(video);
-      capture = new AudioWorkletNode(context, "env-whisper-capture", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+      const reportedDeviceMemory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+      // Unknown memory reports are treated conservatively for mobile browsers.
+      const chunkSeconds = typeof reportedDeviceMemory === "number" && reportedDeviceMemory > 1 ? 15 : 10;
+      capture = new AudioWorkletNode(context, "env-whisper-capture", {
+        numberOfInputs: 1,
+        numberOfOutputs: 1,
+        outputChannelCount: [1],
+        processorOptions: { chunkSeconds },
+      });
       mutedOutput = context.createGain();
       mutedOutput.gain.value = 0;
       mediaSource.connect(capture);
@@ -253,10 +272,15 @@ export function LocalWhisperVideoToTextEngine() {
   return <div className="relative isolate space-y-5">
     {dialog ? <div className="absolute inset-0 z-30 flex items-start justify-center rounded-2xl bg-black/35 px-3 py-4 backdrop-blur-[2px] sm:px-4" role="presentation">
       <section role="dialog" aria-modal="true" aria-labelledby="whisper-install-title" className="w-full max-w-sm rounded-2xl border border-border bg-surface p-4 shadow-xl">
-        <h2 id="whisper-install-title" className="text-base font-semibold">Install dependencies</h2>
+        <h2 id="whisper-install-title" className="text-base font-semibold">Prepare offline transcription</h2>
+        <p className="mt-2 text-sm text-muted">One-time download · 31 MiB multilingual model. Your video stays on this device.</p>
+        {installing ? <div className="mt-4" role="status" aria-live="polite">
+          <div className="mb-2 flex justify-between text-xs text-muted"><span>Installing offline model</span><span className="tabular-nums">{installProgress}%</span></div>
+          <div className="h-2 overflow-hidden rounded-full bg-border"><div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${installProgress}%` }} /></div>
+        </div> : null}
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="ghost" disabled={installing} onClick={() => setDialog(false)}>Not now</Button>
-          <Button disabled={installing} onClick={() => void install()}>{installing ? "Installing…" : "Install"}</Button>
+          <Button disabled={installing} onClick={() => void install()}>{installing ? `Installing… ${installProgress}%` : "Install"}</Button>
         </div>
       </section>
     </div> : null}
@@ -274,7 +298,7 @@ export function LocalWhisperVideoToTextEngine() {
     </section>
     {transcribing ? <div className="rounded-xl border border-border bg-surface-2 p-3"><div className="flex items-center justify-between text-xs text-muted"><span>Transcribing locally</span><span className="tabular-nums">{progress}%</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-border"><div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${progress}%` }} /></div></div> : null}
     <ErrorBanner message={error} />
-    <div className="flex flex-wrap gap-2"><Button onClick={() => void transcribe()} disabled={transcribing || !file || !installed}>{transcribing ? "Transcribing…" : "Transcribe video"}</Button>{resultBlob ? <Button variant="outline" onClick={() => downloadBlob(resultBlob, `${file?.name.replace(/\.[^.]+$/, "") || "transcript"}.txt`)}><Download aria-hidden="true" />Download TXT</Button> : null}<Button variant="ghost" onClick={reset} disabled={transcribing}><RotateCcw aria-hidden="true" />Reset</Button>{!installed ? <Button variant="outline" onClick={() => setDialog(true)}>Install dependencies</Button> : null}</div>
+    <div className="flex flex-wrap gap-2"><Button onClick={() => void transcribe()} disabled={transcribing || !file || !installed}>{transcribing ? "Transcribing…" : "Transcribe video"}</Button>{resultBlob ? <Button variant="outline" onClick={() => downloadBlob(resultBlob, `${file?.name.replace(/\.[^.]+$/, "") || "transcript"}.txt`)}><Download aria-hidden="true" />Download TXT</Button> : null}<Button variant="ghost" onClick={reset} disabled={transcribing}><RotateCcw aria-hidden="true" />Reset</Button>{!installed ? <Button variant="outline" onClick={() => setDialog(true)}>Install offline model</Button> : null}</div>
     {output ? <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"><div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3"><div className="flex items-center gap-2"><FileText className="size-4 text-accent" aria-hidden="true" /><h2 className="text-sm font-semibold">Transcript</h2></div><span className="text-xs text-muted">TXT · timestamped</span></div><pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap p-4 text-sm leading-6">{output}</pre></section> : null}
   </div>;
 }
