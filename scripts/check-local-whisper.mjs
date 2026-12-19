@@ -107,7 +107,7 @@ assert.match(flushHandler, /this\.buffer\.fill\(0, 0, tailLength\)/, "EOF must c
 assert.match(worklet, /registerProcessor\("env-whisper-capture"/);
 const wasmCMake = read("scripts/whisper/wasm/CMakeLists.txt");
 assert.match(wasmCMake, /-sALLOW_MEMORY_GROWTH=1/);
-assert.match(wasmCMake, /-sINITIAL_MEMORY=134217728/);
+assert.match(wasmCMake, /-sINITIAL_MEMORY=100663296/);
 assert.match(wasmCMake, /-sMAXIMUM_MEMORY=402653184/);
 assert.match(webEngine, /friendlyTranscriptionError/);
 assert.match(webEngine, /This phone ran out of working memory/);
