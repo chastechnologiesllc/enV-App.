@@ -86,7 +86,7 @@ assert.match(shell, /online=\{applicationOnline\}/, "The access gate must use ve
 assert.match(shell, /toolAccessGateRequired = adAccessGateEnabled \|\| tokenOnlyGateEnabled/, "Every access-controlled Web tool must render its appropriate gate.");
 assert.match(shell, /const tokenAccessAvailable = hasApprovedToolAccessPrice\(tool\.id\)/, "Online token access must use separately approved prices, independently of offline eligibility.");
 assert.doesNotMatch(shell, /adAccessGateEnabled =\s*import\.meta\.env\.VITE_AD_ACCESS_GATE_ENABLED === "true" &&\s*toolAdEligible &&\s*isPaidHybridAccessToolId/, "An approved token-price list must never narrow the Adsterra access gate.");
-assert.match(shell, /toolAccessGateRequired && !toolAccessCurrentlyUnlocked/, "Tool actions must remain blocked until a valid access route unlocks them.");
+assert.match(shell, /toolAccessGateRequired &&\s*\(!toolAccessCurrentlyUnlocked/, "Tool actions must remain blocked until a valid access route unlocks them.");
 assert.doesNotMatch(shell, /<div className="flex min-h-\[260px\] w-full items-center justify-center/, "Access must never replace tool content with a blocking card.");
 assert.match(shell, /<ToolExecutionTelemetryContext\.Provider value=\{executionTelemetry\}>\s*\{toolContent\}\s*<\/ToolExecutionTelemetryContext\.Provider>/, "Tool content must remain mounted while access checks run.");
 assert.match(shell, /const showAccessChecklist = toolAccessGateRequired;/, "The checklist must remain in a stable position under each active gated tool.");
