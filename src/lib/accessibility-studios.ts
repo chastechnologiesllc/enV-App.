@@ -42,7 +42,9 @@ export function accessibilityRedirectModeFromToolId(toolId: string): string {
   if (alias === "color-blindness") {
     // Checker and Preview review the CVD simulation; Generator opens its palette
     // generator within the same CVD section; Helper opens the color-safety fix guidance.
-    return action === "helper" ? "fix" : "vision";
+    if (action === "helper") return "fix";
+    if (action === "generator") return "export";
+    return "vision";
   }
   return action;
 }

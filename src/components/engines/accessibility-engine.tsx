@@ -684,7 +684,7 @@ function AccessibleColorChecker({ initialMode = "check" }: { initialMode?: Color
       {(studioMode === "vision" || studioMode === "check") ? <ColorVisionContexts foreground={fgInput} background={bgInput} compact={studioMode === "check"} /> : null}
       {studioMode === "vision" ? <ColorVisionPaletteGenerator /> : null}
       {studioMode === "fix" ? <ColorVisionSafetyGuide /> : null}
-      {studioMode === "export" ? <ColorTokenExport foreground={fgInput} background={bgInput} /> : null}
+      {studioMode === "export" ? <><ColorTokenExport foreground={fgInput} background={bgInput} /><ColorVisionPaletteGenerator /></> : null}
       <ResultPanel
         items={[
           { label: "Selected target", value: targetLabel(target) },

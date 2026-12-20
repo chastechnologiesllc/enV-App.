@@ -101,6 +101,7 @@ test("Accessibility marketing copy avoids unsupported account and pricing claims
   assert.match(engineSource, /Download CSS/);
   assert.match(engineSource, /Download JSON/);
   assert.match(engineSource, /function ColorVisionSafetyGuide/);
+  assert.match(engineSource, /studioMode === "export" \? <>\s*<ColorTokenExport[\s\S]*?<ColorVisionPaletteGenerator/);
 });
 
 test("Accessibility FAQs and criteria carry explicit limitations rather than conformance claims", () => {

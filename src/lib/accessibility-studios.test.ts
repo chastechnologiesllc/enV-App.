@@ -60,7 +60,7 @@ test("the four absent action slots remain absent from their canonical Studio con
 
 test("Color Blindness aliases open the matching modes inside Color Contrast Studio", () => {
   assert.equal(accessibilityRedirectModeFromToolId("color-blindness-checker"), "vision");
-  assert.equal(accessibilityRedirectModeFromToolId("color-blindness-generator"), "vision");
+  assert.equal(accessibilityRedirectModeFromToolId("color-blindness-generator"), "export");
   assert.equal(accessibilityRedirectModeFromToolId("color-blindness-helper"), "fix");
   assert.equal(accessibilityRedirectModeFromToolId("color-blindness-preview"), "vision");
   assert.deepEqual(accessibilityModesForKind("color-blindness"), ["checker", "generator", "helper", "preview"]);
