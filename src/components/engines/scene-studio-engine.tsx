@@ -389,6 +389,8 @@ function SceneBuildPanel({
     ...(voice?.state.status === "failed" ? [voice.state.message] : []),
   ];
   const uniqueDetails = [...new Set(details.filter(Boolean))];
+  // a photo or clip this device could not open shows as a grey card: say so where the person looks, not only in the details
+  const pictureProblems = [...new Set((result?.notes ?? []).filter((note) => /^The (?:picture|clip) "/.test(note)))];
 
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-[var(--shadow-border)]" aria-label="Scene Studio build">
@@ -487,6 +489,16 @@ function SceneBuildPanel({
               </Button>
             </div>
           </div>
+
+          {pictureProblems.length > 0 && (
+            <section role="alert" aria-label="Photos or clips that could not be shown" className="space-y-1 border-t border-danger/40 bg-danger/5 px-4 py-3 text-xs text-danger">
+              <p className="font-medium">Some of your photos or clips could not be shown</p>
+              <ul className="list-disc space-y-1 pl-4">
+                {pictureProblems.slice(0, 6).map((note) => <li key={note}>{note}</li>)}
+                {pictureProblems.length > 6 && <li>{pictureProblems.length - 6} more in the details below.</li>}
+              </ul>
+            </section>
+          )}
 
           <div className="space-y-2 border-t border-border px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
