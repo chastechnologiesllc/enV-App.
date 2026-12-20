@@ -119,7 +119,8 @@ export function createServerMediaAdapter(): MediaRuntimeAdapter {
         if (!grant || typeof grant.endpoint !== "string" || typeof grant.token !== "string" || !grant.token) {
           throw new Error("The media upload authorization response is invalid.");
         }
-        const directUrl = new URL(grant.endpoint, window.location.origin);
+        const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost";
+        const directUrl = new URL(grant.endpoint, origin);
         const localHttp = directUrl.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(directUrl.hostname);
         if (
           (directUrl.protocol !== "https:" && !localHttp)

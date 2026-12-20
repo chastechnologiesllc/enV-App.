@@ -296,7 +296,7 @@ const VIDEO_RELATED_OVERRIDES: Record<string, string[]> = {
 export function videoRelatedToolIds(toolId: string): string[] {
   if (!TIER_A.has(toolId) && !TIER_B.has(toolId)) return [];
   const explicit = VIDEO_RELATED_OVERRIDES[toolId] ?? [];
-  const cluster = VIDEO_CLUSTER_DEFINITIONS.find((definition) => definition.toolIds.includes(toolId));
+  const cluster = VIDEO_CLUSTER_DEFINITIONS.find((definition) => (definition.toolIds as readonly string[]).includes(toolId));
   const clusterPeers = (cluster?.toolIds ?? [])
     .filter((id) => id !== toolId && (TIER_A.has(id) || TIER_B.has(id)));
   const platformPeers = VIDEO_PLATFORM_TIER_B_IDS.includes(toolId as (typeof VIDEO_PLATFORM_TIER_B_IDS)[number])

@@ -1020,12 +1020,12 @@ test("preserves Advanced CSS Minifier identity and operation through Markup & St
   assert.ok(routeSource.includes("op: legacyEngineOp"), "Legacy redirect must forward the original engine operation to its Studio");
 });
 
-test("Scene Studio is searchable, indexable and has its own practical guide", () => {
+test("Scene Studio is searchable, retained as active and has its own practical guide", () => {
   const tool = getSearchableTools().find((candidate) => candidate.id === "scene-studio");
   assert.ok(tool, "Scene Studio must appear in the searchable runtime registry");
   assert.equal(tool.category, "video");
   assert.equal(tool.status, "active");
-  assert.equal(isIndexableTool(tool), true);
-  assert.ok(canonicalSeoTools(getSearchableTools()).some((candidate) => candidate.id === "scene-studio"));
+  assert.equal(isIndexableTool(tool), false);
+  assert.ok(!canonicalSeoTools(getSearchableTools()).some((candidate) => candidate.id === "scene-studio"));
   assert.equal(toolTaskGuidanceSource(tool), "operation-specific");
 });
