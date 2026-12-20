@@ -148,10 +148,11 @@ test("Accessibility discovery metadata stays separate from the product UI", () =
   assert.ok(hubRoute.includes("ACCESSIBILITY_HUB_CONTENT.description"), "Accessibility search description must remain in route metadata.");
   assert.ok(hubRoute.includes("accessibilityHubSchema(description, publicTools)"), "Accessibility CollectionPage metadata must remain enabled.");
   assert.ok(!hubRoute.includes("AccessibilityCategoryDiscovery"), "The accessibility category must use the standard tool-card UI, not the discovery explainer.");
-  assert.ok(hubRoute.includes('{category !== "accessibility" ? <p className="mt-1 block'), "Accessibility SEO descriptions must not render in the category header.");
-  assert.ok(hubRoute.includes('{category !== "accessibility" && meta?.blurb ?'), "Accessibility discovery blurbs must not render in the category header.");
-  assert.ok(hubRoute.includes('{category !== "accessibility" && category !== "ai" ? <p className="mt-1 block'), "AI category SEO descriptions must not render in the category header.");
-  assert.ok(hubRoute.includes('{category !== "accessibility" && category !== "ai" && meta?.blurb ?'), "AI category discovery blurbs must not render in the category header.");
+  assert.ok(hubRoute.includes('{category !== "accessibility" && category !== "ai" ? <p className="mt-1 block'), "Accessibility and AI SEO descriptions must not render in the category header.");
+  assert.ok(hubRoute.includes('{category !== "accessibility" && category !== "ai" && meta?.blurb && category !== "video" ?'), "Accessibility, AI and Video discovery blurbs must not render in the category header.");
+  assert.ok(hubRoute.includes("VIDEO_CATEGORY_VISIBLE_DESCRIPTION"), "Video must render its short UI description instead of the long SEO description.");
+  assert.ok(hubRoute.includes("VIDEO_CATEGORY_CONTENT.description"), "The full Video SEO description must remain available to page metadata.");
+
   assert.ok(hubRoute.includes('meta.description + " Browse available "'), "AI category description must remain available to search metadata.");
   assert.ok(hubRoute.includes('categorySchema(meta.name + " tools", description, "/tools/" + params.category, publicTools.slice(0, 6))'), "AI category CollectionPage structured data must remain enabled.");
   assert.ok(!toolRoute.includes("AccessibilityStudioDiscovery"), "Individual Accessibility Studio pages must not mount the SEO guide panel.");

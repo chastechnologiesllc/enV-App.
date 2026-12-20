@@ -44,22 +44,22 @@ private enum NativeWhisperBaseModel {
             volume = try destination.deletingLastPathComponent().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         }
         if let free = volume.volumeAvailableCapacityForImportantUsage, free < requiredBytes {
-            throw NativeWhisperError.message("Not enough free storage. Free about 75 MB and try again.")
+            throw NativeWhisperError.message("Not enough free storage. Free some space and try again.")
         }
 
         let (temporary, response) = try await URLSession.shared.download(from: url)
         defer { try? FileManager.default.removeItem(at: temporary) }
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-            throw NativeWhisperError.message("The Whisper model download failed.")
+            throw NativeWhisperError.message("Could not install dependencies. Check your connection and try again.")
         }
         let size = (try FileManager.default.attributesOfItem(atPath: temporary.path)[.size] as? NSNumber)?.int64Value ?? -1
         guard size == expectedBytes else {
             try? FileManager.default.removeItem(at: temporary)
-            throw NativeWhisperError.message("The downloaded model has an unexpected size and was rejected.")
+            throw NativeWhisperError.message("The downloaded dependencies could not be verified.")
         }
         guard try checksum(temporary) == sha256 else {
             try? FileManager.default.removeItem(at: temporary)
-            throw NativeWhisperError.message("The Whisper model failed its SHA-256 integrity check.")
+            throw NativeWhisperError.message("The downloaded dependencies could not be verified.")
         }
 
         let partial = destination.appendingPathExtension("part")
@@ -106,14 +106,14 @@ private final class NativeWhisperContext {
         var params = whisper_context_default_params()
         params.use_gpu = false
         context = model.path.withCString { whisper_init_from_file_with_params($0, params) }
-        guard context != nil else { throw NativeWhisperError.message("Whisper could not load its local model.") }
+        guard context != nil else { throw NativeWhisperError.message("Could not prepare Video to Text. Install dependencies again.") }
     }
 
     deinit { release() }
 
     func transcribe(_ samples: [Float], language: String, translate: Bool) throws -> [NativeWhisperSegment] {
         guard let context, !samples.isEmpty, samples.count <= 10 * 16_000 else {
-            throw NativeWhisperError.message("Whisper audio segment is invalid or exceeds the 10-second memory limit.")
+            throw NativeWhisperError.message("This audio segment is too large to process. Try a shorter video.")
         }
         var params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY)
         params.print_realtime = false
@@ -138,7 +138,7 @@ private final class NativeWhisperContext {
                 return whisper_full(context, params, baseAddress, Int32(samples.count))
             }
         }
-        guard result == 0 else { throw NativeWhisperError.message("Whisper could not transcribe this audio segment.") }
+        guard result == 0 else { throw NativeWhisperError.message("Could not transcribe this audio segment. Try again.") }
 
         let count = Int(whisper_full_n_segments(context))
         return (0..<count).compactMap { index in
@@ -167,11 +167,11 @@ private enum NativeWhisperVideoEngine {
         progress: @escaping @Sendable (Double) -> Void
     ) async throws -> String {
         guard ProcessInfo.processInfo.physicalMemory >= 1_000_000_000 else {
-            throw NativeWhisperError.message("This device has too little available memory for offline transcription.")
+            throw NativeWhisperError.message("This device has too little available memory for transcription.")
         }
         let model = try NativeWhisperBaseModel.fileURL()
         guard NativeWhisperBaseModel.isInstalled() else {
-            throw NativeWhisperError.message("Install the offline speech model on this device before transcribing.")
+            throw NativeWhisperError.message("Install dependencies before transcribing.")
         }
         let asset = AVURLAsset(url: video)
         let tracks = try await asset.loadTracks(withMediaType: .audio)
@@ -232,7 +232,7 @@ private enum NativeWhisperVideoEngine {
                 let status = bytes.withUnsafeMutableBytes { raw in
                     CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: raw.baseAddress!)
                 }
-                guard status == kCMBlockBufferNoErr else { throw NativeWhisperError.message("The local audio decoder returned an invalid buffer.") }
+                guard status == kCMBlockBufferNoErr else { throw NativeWhisperError.message("The video audio could not be decoded.") }
                 var values = bytes.withUnsafeBytes { raw -> [Float] in
                     let pointer = raw.bindMemory(to: Float.self)
                     return Array(pointer)
@@ -299,8 +299,8 @@ struct NativeWhisperVideoToTextView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Local transcription").font(.headline)
-                Text("Video audio is decoded and transcribed on this device. Your media is never uploaded.")
+                Text("Video to Text").font(.headline)
+                Text("Choose a video to transcribe.")
                     .font(.subheadline).foregroundStyle(Color.envMuted)
                 Button(videoURL == nil ? "Choose video" : "Choose another video") { showImporter = true }
                     .buttonStyle(.bordered)
@@ -320,13 +320,13 @@ struct NativeWhisperVideoToTextView: View {
 
             if installing {
                 ProgressView(value: installProgress)
-                Text("Installing Whisper Base on this device… \\(Int(installProgress * 100))%").font(.caption).foregroundStyle(Color.envMuted)
+                Text("Installing dependencies… \\(Int(installProgress * 100))%").font(.caption).foregroundStyle(Color.envMuted)
             } else if !installed {
-                Button("Install offline model") { showInstall = true }.buttonStyle(.bordered)
+                Button("Install dependencies") { showInstall = true }.buttonStyle(.bordered)
             }
             if transcribing {
                 ProgressView(value: progress)
-                Text("Transcribing locally · \(Int(progress * 100))%").font(.caption).foregroundStyle(Color.envMuted)
+                Text("Transcribing video · \(Int(progress * 100))%").font(.caption).foregroundStyle(Color.envMuted)
             }
             if !error.isEmpty {
                 Text(error).font(.footnote).foregroundStyle(.red)
@@ -339,8 +339,6 @@ struct NativeWhisperVideoToTextView: View {
                     .buttonStyle(.bordered)
                     .disabled(transcript.isEmpty || transcribing)
             }
-            Text("The Whisper model is installed once and cached in this app's private storage. After setup, transcription works offline.")
-                .font(.caption).foregroundStyle(Color.envMuted)
             if !transcript.isEmpty {
                 ScrollView {
                     Text(transcript).font(.system(.body, design: .monospaced)).textSelection(.enabled)
@@ -376,11 +374,9 @@ struct NativeWhisperVideoToTextView: View {
                 error = failure.localizedDescription
             }
         }
-        .alert("Prepare offline transcription", isPresented: $showInstall) {
+        .alert("Install dependencies", isPresented: $showInstall) {
             Button("Not now", role: .cancel) { }
-            Button(installing ? "Installing…" : "Install on this device") { installModel() }.disabled(installing)
-        } message: {
-            Text("Install Whisper Base multilingual (57 MiB) once. The model downloads directly from its publisher, is checksum-verified, and stays in private device storage. No video or audio is uploaded.")
+            Button(installing ? "Installing…" : "Install") { installModel() }.disabled(installing)
         }
         .fileExporter(
             isPresented: $showExporter,

@@ -3,7 +3,6 @@ import { AppShell } from "@/components/layout/app-shell";
 import { ToolViewAnalytics } from "@/components/tools/tool-view-analytics";
 import { ToolShell } from "@/components/tools/tool-shell";
 import { ToolEngine } from "@/components/tools/tool-engine";
-import { VideoToolDiscovery } from "@/components/tools/video-category-discovery";
 import { ACCESSIBILITY_STUDIO_CONTENT } from "@/lib/accessibility-discovery";
 import { accessibilityKindFromToolId, accessibilityStudioForKind, accessibilityModeFromToolId, accessibilityRedirectModeFromToolId, accessibilityOperationFromToolId } from "@/lib/accessibility-studios";
 import { preloadToolEngine } from "@/lib/tool-engine-preload";
@@ -222,7 +221,6 @@ function Tool() {
       <ToolShell tool={tool} initialCommunityFeed={communityFeed}>
         <>
           <ToolEngine tool={tool} initialMode={resolvedMode} initialAction={action} initialOp={op} />
-          {tool.category === "video" ? <VideoToolDiscovery tool={tool} /> : null}
         </>
       </ToolShell>
     </AppShell>

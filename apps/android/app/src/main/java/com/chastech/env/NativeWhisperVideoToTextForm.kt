@@ -95,7 +95,7 @@ fun NativeWhisperVideoToTextForm() {
                 installed = true
                 showInstall = false
             }.onFailure {
-                error = it.message ?: "Whisper could not be installed on this device."
+                error = it.message ?: "Could not install dependencies. Please try again."
             }
             installing = false
         }
@@ -129,20 +129,17 @@ fun NativeWhisperVideoToTextForm() {
     if (showInstall) {
         AlertDialog(
             onDismissRequest = { if (!installing) showInstall = false },
-            title = { Text("Prepare offline transcription") },
+            title = { Text("Install dependencies") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Install Whisper Base multilingual once. Its model downloads directly from the publisher, is verified and stored in private app storage. The native whisper.cpp runtime is included with the signed app. Your videos are never uploaded.")
-                    Text("Whisper Base Q5_1 · 57 MiB model", style = MaterialTheme.typography.labelLarge)
-                    Text("Native whisper.cpp runtime · included with the app", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (installing) {
+                if (installing) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         LinearProgressIndicator(progress = { installProgress }, modifier = Modifier.fillMaxWidth())
-                        Text("${(installProgress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+                        Text("Installing dependencies · ${(installProgress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
                     }
                 }
             },
             confirmButton = {
-                Button(onClick = ::installModel, enabled = !installing) { Text(if (installing) "Installing…" else "Install on this device") }
+                Button(onClick = ::installModel, enabled = !installing) { Text(if (installing) "Installing…" else "Install") }
             },
             dismissButton = {
                 TextButton(onClick = { showInstall = false }, enabled = !installing) { Text("Not now") }
@@ -153,8 +150,8 @@ fun NativeWhisperVideoToTextForm() {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Local transcription", style = MaterialTheme.typography.titleMedium)
-                Text("Select a video. Audio extraction and Whisper inference run entirely on this device.", style = MaterialTheme.typography.bodySmall)
+                Text("Video to Text", style = MaterialTheme.typography.titleMedium)
+                Text("Choose a video to transcribe.", style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = { videoPicker.launch(arrayOf("video/*")) }, enabled = !transcribing, modifier = Modifier.fillMaxWidth()) {
                     Text(if (selectedVideo == null) "Choose video" else "Choose another video")
                 }
@@ -176,14 +173,14 @@ fun NativeWhisperVideoToTextForm() {
         }
         if (transcribing) {
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-            Text("Transcribing locally · ${(progress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+            Text("Transcribing video · ${(progress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
         }
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = ::transcribeVideo, enabled = selectedVideo != null && installed && !transcribing) { Text(if (transcribing) "Transcribing…" else "Transcribe video") }
             OutlinedButton(onClick = { transcriptSaver.launch("transcript.txt") }, enabled = output.isNotBlank() && !transcribing) { Text("Save TXT") }
         }
-        Text("Only the first-time model installation uses the network. Transcription is processed offline; video and audio are not sent to enV.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        
         if (output.isNotBlank()) {
             Card {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -193,7 +190,7 @@ fun NativeWhisperVideoToTextForm() {
             }
         }
         if (!installed) {
-            TextButton(onClick = { showInstall = true }) { Text("Install offline model") }
+            TextButton(onClick = { showInstall = true }) { Text("Install dependencies") }
         }
     }
 }

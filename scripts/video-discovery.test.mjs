@@ -18,6 +18,7 @@ import {
 } from "../src/lib/video-discovery.ts";
 import { buildSeoArtifacts } from "./generate-seo-artifacts.mjs";
 import { toolSeoDescription, toolSeoTitle } from "../src/lib/seo-metadata.ts";
+import { resolveInventoryRoutePath } from "./generate-discovery-inventory.mjs";
 
 test("Video discovery reconciles all 138 records into 18 Tier A, 28 Tier B and 92 Tier C", () => {
   const videoTools = getToolsByCategory("video");
@@ -118,17 +119,23 @@ test("every indexed video page exposes two or three workflow-adjacent video link
   assert.ok(source.includes("videoRelatedToolIds(tool.id)"), "The live ToolShell must render the selected Video cross-links.");
 });
 
-test("all ten platform preset cards link to a real tool entry or a specific preset guidance anchor", () => {
+test("Video hub keeps preset metadata but renders a clean searchable tool directory", () => {
   const videoTools = getToolsByCategory("video");
   const component = readFileSync(new URL("../src/components/tools/video-category-discovery.tsx", import.meta.url), "utf8");
+  const route = readFileSync(new URL("../src/routes/tools/$category/index.tsx", import.meta.url), "utf8");
   assert.equal(VIDEO_PLATFORM_PRESETS.length, 10);
   for (const preset of VIDEO_PLATFORM_PRESETS) {
     const tool = videoTools.find((candidate) => candidate.slug === preset.slug || candidate.id === preset.slug);
-    assert.ok(tool, preset.name + " must resolve to a registered platform preset entry.");
-    assert.ok(component.includes('id={"video-tool-" + tool.id}'), "Consolidated platform entries need stable in-page anchors.");
+    assert.ok(tool, preset.name + " must remain in the SEO/discovery source data.");
   }
-  assert.ok(component.includes('"#video-tool-" + preset.tool.id'), "Hub-only platform cards must jump to their real grouped helper, not back to the page top.");
-  assert.ok(component.includes('"#video-cluster-platform-presets"'), "A missing preset fallback must land on the grouped platform directory.");
+  assert.ok(component.includes('id="video-tools-search"'));
+  assert.ok(component.includes('id={"video-tool-" + tool.id}'));
+  assert.ok(component.includes("videoDiscoveryPolicy(tool.id)"));
+  for (const hiddenCopy of ["Find the right video tool", "Processing and privacy", "Video export presets by platform", "Browse all video tools by task cluster", "Video tools: common questions", "Platform upload and encoding references"]) {
+    assert.ok(!component.includes(hiddenCopy), "The Video hub must not render SEO explainer copy: " + hiddenCopy);
+  }
+  assert.ok(route.includes("VIDEO_CATEGORY_CONTENT.description"), "Category SEO description must remain in the route head.");
+  assert.ok(route.includes("VIDEO_CATEGORY_VISIBLE_DESCRIPTION"), "The visible category intro must use its concise UI-only copy.");
 });
 
 test("all eight PDF media/runtime diagnostics hide the video upload control", () => {
@@ -182,20 +189,33 @@ test("Video guides describe the real editing and subtitle controls", () => {
   assert.ok(videoToolGuideSteps(subtitle).some((step) => step.includes("SRT file")));
 });
 
-test("Video discovery provides tool-specific instructions for local transcription and compression", () => {
+test("Video SEO copy remains available to metadata generation but is not rendered in tool pages", () => {
   const tools = getToolsByCategory("video");
   const transcription = tools.find((tool) => tool.id === "video-to-text");
   const compressor = tools.find((tool) => tool.id === "video-compressor");
   assert.ok(transcription && compressor);
   assert.ok(videoToolGuideSteps(transcription).some((step) => step.includes("Whisper Base")));
+  assert.ok(videoToolFaqs(transcription).some((faq) => faq.answer.includes("multilingual Whisper Base Q5_1 model")));
   assert.ok(videoToolGuideSteps(compressor).some((step) => step.includes("bitrate automatically")));
+  const seoSource = readFileSync(new URL("../src/lib/video-discovery.ts", import.meta.url), "utf8");
+  const page = readFileSync(new URL("../src/components/tools/video-category-discovery.tsx", import.meta.url), "utf8");
+  const toolRoute = readFileSync(new URL("../src/routes/tools/$category/$slug.tsx", import.meta.url), "utf8");
+  const shell = readFileSync(new URL("../src/components/tools/tool-shell.tsx", import.meta.url), "utf8");
+  assert.ok(seoSource.includes("multilingual Whisper Base Q5_1 model"), "The source SEO description must be retained.");
+  assert.ok(seoSource.includes("one-time model download requires an internet connection"), "The source FAQ answer must be retained.");
+  assert.doesNotMatch(page, /videoToolDirectAnswer|videoToolGuideSteps|videoToolFaqs|Processing and privacy|Video tools: common questions|How to use/);
+  assert.doesNotMatch(toolRoute, /VideoToolDiscovery/);
+  assert.match(shell, /tool\.category !== "video" \? \(/);
+  assert.match(shell, /tool\.category === "video"\s*\?\s*tool\.description/);
 });
 
-test("the video hub links only the adjacent Audio, Image and Design categories", () => {
+test("Video hub directory links all registered tools without showing SEO summaries", () => {
+  const videoTools = getToolsByCategory("video");
   const component = readFileSync(new URL("../src/components/tools/video-category-discovery.tsx", import.meta.url), "utf8");
-  assert.ok(component.includes('href="/tools/audio"'));
-  assert.ok(component.includes('href="/tools/image"'));
-  assert.ok(component.includes('href="/tools/design"'));
+  assert.equal(videoTools.length, 138);
+  assert.ok(component.includes("filteredTools.map((tool)"));
+  assert.ok(component.includes("tool.name}</span>"));
+  assert.doesNotMatch(component, /videoToolSummary|videoProcessingLabel|VIDEO_CATEGORY_CONTENT|item\.note|cluster\.description/);
 });
 
 test("browser diagnostics consolidate into the MediaRecorder support checker as specified by the PDF", () => {
@@ -216,6 +236,28 @@ test("specific Tier C tools resolve to the exact preset destination in the final
   assert.equal(videoDiscoveryPolicy("linkedin-subtitle-helper").canonicalPath, "/tools/video/video-to-subtitles");
   assert.equal(videoDiscoveryPolicy("video-frame-preview").canonicalPath, "/tools/video/video-frame-png");
   assert.equal(videoDiscoveryPolicy("video-grain-reducer").canonicalPath, "/tools/video/video-noise-reducer");
+});
+
+test("Video platform aliases resolve to the registered platform-presets hub anchor", () => {
+  const aliases = [
+    "facebook-export-preset",
+    "linkedin-export-preset",
+    "pinterest-export-preset",
+    "snapchat-export-preset",
+    "x-export-preset",
+    "pinterest-thumbnail-size-helper",
+    "snapchat-thumbnail-size-helper",
+  ];
+  for (const id of aliases) {
+    const policy = videoDiscoveryPolicy(id);
+    assert.equal(policy.tier, "C", id + " remains consolidated rather than independently indexed.");
+    assert.equal(policy.canonicalKind, "hub", id + " should canonicalize to the Video hub.");
+    assert.equal(policy.canonicalPath, "/tools/video#platform-presets", id + " should keep its platform directory anchor.");
+    assert.equal(resolveInventoryRoutePath(policy.canonicalPath), "category:video",
+      id + " must resolve to the registered Video category page after its fragment is normalized.");
+  }
+  assert.equal(resolveInventoryRoutePath("/tools/not-a-category#anchor"), null);
+  assert.equal(resolveInventoryRoutePath("/tools/video/video-to-text"), "video-to-text");
 });
 
 test("Tier C variants stay available but carry an explicit canonical/noindex policy", () => {

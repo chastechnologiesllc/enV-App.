@@ -15,7 +15,7 @@ import type { CategoryId } from "@/types/tool";
 import { isIndexableTool, seoPageHead, categorySchema, accessibilityHubSchema, categoryRouteSeoTitle, canonicalSeoTools, videoCategorySchema } from "@/lib/seo-metadata";
 import { categorySocialCard } from "@/lib/seo-social-cards";
 import { VideoCategoryDiscovery } from "@/components/tools/video-category-discovery";
-import { VIDEO_CATEGORY_CONTENT } from "@/lib/video-discovery";
+import { VIDEO_CATEGORY_CONTENT, VIDEO_CATEGORY_VISIBLE_DESCRIPTION } from "@/lib/video-discovery";
 
 export const Route = createFileRoute("/tools/$category/")({
   loader: ({ params }) => {
@@ -74,8 +74,8 @@ function Category() {
             </span>
             <div className="min-w-0">
               <h1 className="text-3xl font-bold text-accent">{category === "video" ? "Online Video Tools" : category === "accessibility" ? "Accessibility Testing & WCAG 2.2 Studios" : meta?.name ?? category}</h1>
-              {category !== "accessibility" && category !== "ai" ? <p className="mt-1 block text-sm leading-6 text-muted max-w-3xl">{category === "video" ? VIDEO_CATEGORY_CONTENT.description : meta?.description ?? "Tools in this category."}</p> : null}
-              {category !== "accessibility" && category !== "ai" && meta?.blurb ? <p className="mt-2 text-sm font-medium text-accent">{meta.blurb}</p> : null}
+              {category !== "accessibility" && category !== "ai" ? <p className="mt-1 block text-sm leading-6 text-muted max-w-3xl">{category === "video" ? VIDEO_CATEGORY_VISIBLE_DESCRIPTION : meta?.description ?? "Tools in this category."}</p> : null}
+              {category !== "accessibility" && category !== "ai" && meta?.blurb && category !== "video" ? <p className="mt-2 text-sm font-medium text-accent">{meta.blurb}</p> : null}
             </div>
           </header>
           {tools.length === 0 ? <p className="mt-8 rounded-xl bg-surface p-6 text-sm text-muted shadow-[var(--shadow-border)]">No tools in this category yet.</p> : <>
