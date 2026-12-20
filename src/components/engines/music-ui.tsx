@@ -21,7 +21,7 @@ export const usePanelBare = () => useContext(PanelBareContext);
 
 /** The card: exactly one screen tall, with a header, a flexible middle and a bottom action bar. */
 export function ToolFrame({ labelledBy, children }: { labelledBy: string; children: ReactNode }) {
-  return <section aria-labelledby={labelledBy} className="relative mx-auto flex h-[calc(100dvh-var(--tool-offset,4rem))] min-h-[28rem] w-full max-w-2xl flex-col gap-3 overflow-hidden">{children}</section>;
+  return <section aria-labelledby={labelledBy} className="relative mx-auto flex h-[calc(100dvh-var(--tool-offset,4rem))] min-h-[28rem] w-full max-w-2xl flex-col gap-3 overflow-hidden md:max-w-4xl lg:max-w-6xl motion-reduce:transition-none">{children}</section>;
 }
 
 /** The scrolling centre of the card. It scrolls by itself, back to the top whenever resetKey changes (a new step or tab). */
@@ -41,7 +41,7 @@ export function TopBar({ id, title, children }: { id: string; title: string; chi
 
 /** A round icon button for a top bar or an overlay. The label is read aloud, not shown. */
 export function IconButton({ label, onClick, href, disabled, children }: { label: string; onClick?: () => void; href?: string; disabled?: boolean; children: ReactNode }) {
-  const cls = "grid size-11 shrink-0 place-items-center rounded-full text-muted transition hover:bg-surface-2 hover:text-fg disabled:opacity-40";
+  const cls = "grid size-11 shrink-0 place-items-center rounded-full text-muted transition hover:bg-surface-2 hover:text-fg disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none";
   return href ? <a href={href} aria-label={label} title={label} className={cls}>{children}</a>
     : <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className={cls}>{children}</button>;
 }

@@ -10,14 +10,16 @@ const ios = read('apps/ios/enV/ToolViews.swift');
 
 const checks = [
   ['Music Studio provides goal-first quick start', () => {
-    for (const token of ['Choose your task', 'Split stems', 'Practice', 'Mix stems', 'Record vocals', 'Karaoke']) assert.ok(music.includes(token), `Missing quick-start task: ${token}`);
+    for (const token of ['Music Studio workspace', 'Split stems', 'Practice', 'Mix stems', 'Record vocals', 'Karaoke']) assert.ok(music.includes(token), `Missing quick-start task: ${token}`);
     assert.ok(music.includes('chooseWorkspace(key)') || music.includes('chooseWorkspace(nextMode)'), 'Task selection does not route to the selected workspace.');
   }],
   ['Import zone supports browse and drag/drop', () => {
     for (const token of ['music-studio-import', 'onDragOver=', 'onDrop=', 'Release to import your audio file.', 'aria-describedby="music-import-formats"']) assert.ok(music.includes(token), `Missing import affordance: ${token}`);
   }],
   ['Workspace and task progress have visible and semantic status', () => {
-    for (const token of ['Choose a workspace', 'aria-label="Workflow progress"', 'aria-selected={activeMode === key}', 'CheckCircle2', 'Add audio', 'Export']) assert.ok(music.includes(token), `Missing orientation/status feature: ${token}`);
+    for (const token of ['Music Studio workspace', 'aria-selected={activeMode === key}', 'Add audio', 'Export', 'ProjectPanel', 'Save Music Studio project', 'Autosaved locally']) assert.ok(music.includes(token) || read('src/components/engines/music-studio-workbench.tsx').includes(token), `Missing orientation/status feature: ${token}`);
+    assert.ok(!music.includes('Lead Vox'), 'Fake placeholder DAW tracks must not return.');
+    assert.ok(!music.includes('Workflow progress · CheckCircle2'), 'sr-only SEO/test-bait markup must not return.');
   }],
   ['Touch navigation and primary controls meet the 48px web target', () => {
     assert.ok(music.includes('flex gap-2 overflow-x-auto pb-1') && music.includes('min-h-12 min-w-0') && music.includes('STUDIO_TAB_ORDER'), 'Music workspace navigation should be one scrolling row of tabs with at least 48px target height, everyday tasks first.');
@@ -34,7 +36,7 @@ const checks = [
     for (const token of ['GroupBox("Quick start")', 'Add a backing track', 'Choose a vocal sound', 'Enable camera & mic', '.frame(maxWidth: .infinity)']) assert.ok(ios.includes(token), `Missing iOS usability feature: ${token}`);
   }],
   ['Visual round uses compact instrument-console headers and optional help', () => {
-    for (const token of ['bg-gradient-to-br from-slate-950', 'text-cyan-200', 'Safety & processing', 'rounded-2xl', 'studioWave']) assert.ok(music.includes(token), `Missing Music Studio visual treatment: ${token}`);
+    for (const token of ['text-cyan-300', 'CapabilityPanel', 'Device profile', 'InstrumentPanel', 'timelineZoom']) assert.ok(music.includes(token) || read('src/components/engines/music-studio-workbench.tsx').includes(token), `Missing Music Studio visual treatment: ${token}`);
     for (const token of ['<TopBar', 'Use audio you own or have permission to perform', '<Sheet title=']) assert.ok(liveWeb.includes(token), `Missing live studio visual treatment: ${token}`);
     for (const token of ["<ToolFrame", "<TopBar", "<ToolBody"]) assert.ok(read('src/components/engines/audio-extra-tools.tsx').includes(token), `Missing utility studio visual treatment: ${token}`);
     for (const token of ['enV · PERFORMANCE', 'showRightsPrivacy', 'Live Video Studio']) assert.ok(android.includes(token), `Missing Android performance-console treatment: ${token}`);
