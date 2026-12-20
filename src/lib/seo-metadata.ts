@@ -631,12 +631,30 @@ export function technicalArticleSchema(tool: ToolMeta, description: string, path
 }
 
 export function isIndexableTool(tool: ToolMeta): boolean {
+  // Generated calculator exercises remain usable in the product, but they are
+  // not distinct search landing pages. The calculator SEO strategy calls for
+  // noindex,follow on these solve-for variants and exclusion from sitemaps so
+  // the canonical catalogue is made up of intent-distinct tools.
+  if (isCalculatorExerciseTool(tool)) return false;
   if (tool.category === "video" && !isVideoIndexable(tool)) return false;
   // The old Artboard route is a retired label; World Lab is not yet a production SEO landing page.
   if (tool.id === "artboard-studio" || tool.slug === "artboard-studio") return false;
   return !isGenericWorkflowPlaceholder(tool)
     && (tool.status === "active" || tool.status === "beta")
     && !isToolUnderProduction(tool);
+}
+
+/**
+ * Identify generated calculator exercise families without relying on a fixed
+ * record count. The source catalogue uses stable ID prefixes for expansion
+ * families and formula prefixes for a small number of legacy solve-for rows.
+ */
+export function isCalculatorExerciseTool(tool: ToolMeta): boolean {
+  if (tool.category !== "calculators" || tool.engine.type !== "calculator") return false;
+  const formula = String(tool.engine.formula ?? "");
+  return tool.id.startsWith("math-exp-")
+    || tool.id.startsWith("math-exercise-")
+    || formula.startsWith("exercise-");
 }
 
 function expansionSeoFingerprint(tool: ToolMeta): string | null {
@@ -741,4 +759,3 @@ export function canonicalSeoToolFor(tool: ToolMeta, canonicalTools: readonly Too
   }
   return resolve(tool);
 }
-

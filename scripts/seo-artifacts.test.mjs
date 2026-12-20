@@ -106,6 +106,28 @@ test("category pages and the full discovery crawl share one route-title rule", (
 });
 
 
+test("calculator exercise families stay usable but do not enter SEO discovery", () => {
+  const output = execFileSync(process.execPath, [
+    "--experimental-strip-types",
+    "--import",
+    "./scripts/register-ts-alias.mjs",
+    "--input-type=module",
+    "-e",
+    `import { getAllTools, getSearchableTools } from "./src/lib/registry.ts";
+     import { buildSeoArtifacts } from "./scripts/generate-seo-artifacts.mjs";
+     import { isCalculatorExerciseTool, isIndexableTool } from "./src/lib/seo-metadata.ts";
+     const tools = [...new Map([...getAllTools(), ...getSearchableTools()].map((tool) => [tool.id, tool])).values()];
+     const exercises = tools.filter(isCalculatorExerciseTool);
+     if (exercises.length === 0 || exercises.some((tool) => isIndexableTool(tool))) process.exit(2);
+     const artifacts = buildSeoArtifacts();
+     const published = new Set([...artifacts.tools, ...artifacts.guideTools].map((tool) => tool.id));
+     if (exercises.some((tool) => published.has(tool.id))) process.exit(3);
+     console.log(JSON.stringify({ exerciseCount: exercises.length, publicToolCount: artifacts.tools.length, guideCount: artifacts.guideTools.length }));`,
+  ], { cwd: process.cwd(), encoding: "utf8" });
+  assert.match(output, /"exerciseCount":\d+/);
+});
+
+
 test("Accessibility hub and Studio pages expose one canonical, server-rendered discovery structure", () => {
   const generator = readFileSync(new URL("./generate-seo-artifacts.mjs", import.meta.url), "utf8");
   const seoCheck = readFileSync(new URL("./check-seo-artifacts.mjs", import.meta.url), "utf8");

@@ -10,7 +10,7 @@ import { isToolUnderProduction } from "../src/lib/production-notice.ts";
 import { isGenericWorkflowPlaceholder } from "../src/lib/generic-workflow-policy.mjs";
 import { tools as sourceCatalogTools } from "../src/data/catalog.ts";
 import { createSocialCardArtifacts } from "./social-card-images.mjs";
-import { canonicalSeoTools, createCanonicalSeoToolResolver, canonicalToolPath, isIndexableTool, toolSeoTitle, toolSeoDescription, toolGuideSeoTitle, toolGuideSeoDescription, toolSearchIntentTerms, OFFICIAL_BRAND_DESCRIPTION, OFFICIAL_BRAND_SLOGAN } from "../src/lib/seo-metadata.ts";
+import { canonicalSeoTools, createCanonicalSeoToolResolver, canonicalToolPath, isIndexableTool, isCalculatorExerciseTool, toolSeoTitle, toolSeoDescription, toolGuideSeoTitle, toolGuideSeoDescription, toolSearchIntentTerms, OFFICIAL_BRAND_DESCRIPTION, OFFICIAL_BRAND_SLOGAN } from "../src/lib/seo-metadata.ts";
 import { toolTaskGuidanceSource, toolDocumentationSummary, toolStatusLabel } from "../src/lib/tool-documentation.ts";
 import { VIDEO_CATEGORY_CONTENT } from "../src/lib/video-discovery.ts";
 import { buildIndexNowKeyArtifact } from "./indexnow-utils.mjs";
@@ -111,7 +111,10 @@ export function buildSeoArtifacts({ indexNowKey = (process.env.VERCEL_ENV === "p
   const indexNowKeyFile = buildIndexNowKeyArtifact(indexNowKey);
   const toolMap = new Map(getSearchableTools().map((tool) => [tool.id, tool]));
   for (const tool of getToolsByCategory("accessibility")) toolMap.set(tool.id, tool);
-  const eligibleToolRecords = [...toolMap.values()].filter(isPublicTool);
+  // Keep public, noindex calculator exercises in the reconciliation count so
+  // the inventory shows the full catalogue policy; canonical SEO outputs still
+  // pass through canonicalSeoTools, which applies isIndexableTool.
+  const eligibleToolRecords = [...toolMap.values()].filter((tool) => isPublicTool(tool) || isCalculatorExerciseTool(tool));
   const guideTools = canonicalSeoTools(eligibleToolRecords).sort((a, b) => a.name.localeCompare(b.name));
   const resolveCanonicalSeoTool = createCanonicalSeoToolResolver(guideTools);
   // Legacy Developer utility URLs canonicalize to one of the public Studio routes.
@@ -359,6 +362,8 @@ export function buildSeoArtifacts({ indexNowKey = (process.env.VERCEL_ENV === "p
         disposition = "Under-production tool; excluded from public indexing";
       } else if (tool.engine.type === "calculator" && /^exp-product-general-product-relation-\d+-[abc]$/.test(tool.engine.formula ?? "")) {
         disposition = "Generic Input A/Input B equation template; excluded from public indexing";
+      } else if (isCalculatorExerciseTool(tool)) {
+        disposition = "Generated calculator exercise variant; noindex,follow and excluded from sitemap";
       } else if (tool.category === "developer" && !tool.tags.includes("developer-studio")) {
         const legacyTarget = canonicalToolPath(tool);
         if (legacyTarget !== toolPath(tool)) {
