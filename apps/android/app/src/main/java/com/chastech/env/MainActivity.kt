@@ -128,6 +128,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.content.ContextCompat
 import com.chastech.env.data.Catalog
+import com.chastech.env.data.AiMicroToolCopy
 import com.chastech.env.data.NativeDeveloperStudios
 import com.chastech.env.data.developerStudioTools
 import com.chastech.env.data.developerStudioForLegacyTool
@@ -1125,6 +1126,9 @@ private fun nativeSupported(tool: ToolRecord): Boolean = !NativeCopy.isWebRuntim
 private fun nativeBackendSupported(tool: ToolRecord): Boolean = !NativeCopy.isWebRuntimeOnly(tool.id) && NativeBackendEngine.supports(tool)
 
 internal fun ToolRecord.offlineDescription(): String {
+    if (category == "ai" && engine.type == "ai") {
+        AiMicroToolCopy.descriptionFor(id)?.let { return it }
+    }
     val canRunOffline = status.lowercase(Locale.ROOT) in setOf("active", "beta") &&
         !isUnderProduction() && id != "music-downloader" && nativeSupported(this)
     if (!canRunOffline || description.startsWith("Works offline.", ignoreCase = true)) return description

@@ -283,7 +283,14 @@ internal class NativeCatalogSearchIndex(tools: List<ToolRecord>) {
         return round(score * 1_000_000.0) / 1_000_000.0
     }
     private fun buildDoc(tool: ToolRecord): Doc {
-        val indexedTool = tool.searchPresentationForDiscovery()
+        val presentedTool = tool.searchPresentationForDiscovery()
+        val indexedTool = if (presentedTool.category == "ai" && presentedTool.engine.type == "ai") {
+            AiMicroToolCopy.descriptionFor(presentedTool.id)?.let { description ->
+                presentedTool.copy(description = description)
+            } ?: presentedTool
+        } else {
+            presentedTool
+        }
         val stems = LinkedHashMap<String, StemInfo>()
         val surfaces = LinkedHashSet<String>()
         fun add(value: String, field: Field) {
