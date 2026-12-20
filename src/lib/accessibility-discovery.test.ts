@@ -148,22 +148,25 @@ test("each Studio has a complete, verified research content brief", () => {
     assert.ok(wordCount(guide.limitations) >= 60 && wordCount(guide.limitations) <= 120, id + " limitations must be explicit and useful");
     assert.ok(wordCount(guide.privacy) >= 40 && wordCount(guide.privacy) <= 80, id + " privacy scope must be specific");
     const faqs = [...discovery.faqs, ...guide.faqs];
-    assert.ok(faqs.length >= 4 && faqs.length <= 8, id + " must render 4–8 FAQs");
+    assert.ok(faqs.length >= 4 && faqs.length <= 8, id + " must retain 4–8 FAQ entries in discovery source data");
     const faqWords = faqs.reduce((sum, faq) => sum + wordCount(faq.question) + wordCount(faq.answer), 0);
     assert.ok(faqWords >= 200 && faqWords <= 400, id + " FAQ content must total 200–400 words");
   }
   assert.equal(Object.keys(ACCESSIBILITY_STUDIO_GUIDES).length, 8);
 });
 
-test("every displayed WCAG criterion has an official WCAG 2.2 reference anchor", async () => {
-  const componentSource = await readFile(new URL("../components/tools/accessibility-discovery.tsx", import.meta.url), "utf8");
-  assert.match(componentSource, /https:\/\/www\.w3\.org\/TR\/WCAG22\/#/);
-  const anchorIds = new Set([...componentSource.matchAll(/^\s*"([0-9]+\.[0-9]+\.[0-9]+)":/gm)].map((match) => match[1]));
-  const referencedIds = new Set(Object.values(ACCESSIBILITY_STUDIO_CONTENT).flatMap((copy) => copy.criteria.map((criterion) => criterion.id)));
-  for (const id of referencedIds) assert.ok(anchorIds.has(id), "Missing WCAG 2.2 anchor for " + id);
+test("Studio discovery data retains explicit WCAG criterion identifiers and levels", () => {
+  for (const [id, copy] of Object.entries(ACCESSIBILITY_STUDIO_CONTENT)) {
+    assert.ok(copy.criteria.length > 0, id + " must retain at least one research criterion");
+    for (const criterion of copy.criteria) {
+      assert.match(criterion.id, /^\d+\.\d+\.\d+$/);
+      assert.ok(["A", "AA", "AAA"].includes(criterion.level));
+      assert.ok(criterion.name.trim());
+    }
+  }
 });
 
-test("Accessibility structured data matches visible Studio and hub content", () => {
+test("Accessibility structured data retains canonical discovery metadata without hidden FAQ markup", () => {
   const tools = getToolsByCategory("accessibility");
   assert.equal(tools.length, 8);
   for (const tool of tools) {
@@ -171,8 +174,6 @@ test("Accessibility structured data matches visible Studio and hub content", () 
     const application = graph.find((node) => node["@type"] === "SoftwareApplication");
     const page = graph.find((node) => node["@type"] === "WebPage");
     const organization = graph.find((node) => node["@type"] === "Organization");
-    const faq = graph.find((node) => node["@type"] === "FAQPage");
-    const visibleFaqs = [...ACCESSIBILITY_STUDIO_CONTENT[tool.id].faqs, ...ACCESSIBILITY_STUDIO_GUIDES[tool.id].faqs];
     assert.ok(application, tool.id + " must retain its SoftwareApplication schema");
     assert.equal(application.applicationCategory, "DeveloperApplication");
     assert.equal(application.operatingSystem, "Web browser");
@@ -183,14 +184,11 @@ test("Accessibility structured data matches visible Studio and hub content", () 
     assert.ok(page && page.mainEntity?.["@id"] === application["@id"], tool.id + " WebPage must reference its SoftwareApplication");
     assert.ok(graph.some((node) => node["@type"] === "BreadcrumbList"), tool.id + " must have a breadcrumb graph");
     assert.ok(organization?.["@id"], tool.id + " schema must include the canonical Organization");
-    assert.ok(faq && Array.isArray(faq.mainEntity), tool.id + " must publish FAQPage structured data");
-    assert.equal(faq.mainEntity.length, visibleFaqs.length, tool.id + " FAQ schema must match the visible FAQ set");
-    assert.deepEqual(faq.mainEntity.map((item: any) => item.name), visibleFaqs.map((item) => item.question));
+    assert.ok(!graph.some((node) => node["@type"] === "FAQPage"), tool.id + " must not publish hidden page copy as FAQ structured data");
   }
   const hubGraph = accessibilityHubSchema(ACCESSIBILITY_HUB_CONTENT.description, tools)["@graph"] as Array<Record<string, any>>;
-  const hubFaq = hubGraph.find((node) => node["@type"] === "FAQPage");
   const hubPage = hubGraph.find((node) => node["@type"] === "WebPage");
-  assert.equal(hubFaq?.mainEntity?.length, ACCESSIBILITY_HUB_CONTENT.faqs.length);
+  assert.ok(!hubGraph.some((node) => node["@type"] === "FAQPage"), "Hub FAQ copy remains in discovery source data but is not marked up as visible page content");
   assert.equal(hubPage?.url, "https://envtools.store/tools/accessibility");
   const hubCollection = hubGraph.find((node) => node["@type"] === "CollectionPage");
   const hubItems = hubCollection?.mainEntity?.itemListElement ?? [];

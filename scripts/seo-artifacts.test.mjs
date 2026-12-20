@@ -128,13 +128,12 @@ test("calculator exercise families stay usable but do not enter SEO discovery", 
 });
 
 
-test("Accessibility hub and Studio pages expose one canonical, server-rendered discovery structure", () => {
+test("Accessibility discovery metadata stays separate from the product UI", () => {
   const generator = readFileSync(new URL("./generate-seo-artifacts.mjs", import.meta.url), "utf8");
   const seoCheck = readFileSync(new URL("./check-seo-artifacts.mjs", import.meta.url), "utf8");
   const metadata = readFileSync(new URL("../src/lib/seo-metadata.ts", import.meta.url), "utf8");
   const hubRoute = readFileSync(new URL("../src/routes/tools/$category/index.tsx", import.meta.url), "utf8");
   const toolRoute = readFileSync(new URL("../src/routes/tools/$category/$slug.tsx", import.meta.url), "utf8");
-  const discovery = readFileSync(new URL("../src/components/tools/accessibility-discovery.tsx", import.meta.url), "utf8");
   const content = readFileSync(new URL("../src/lib/accessibility-discovery.ts", import.meta.url), "utf8");
   const robots = readFileSync(new URL("../public/robots.txt", import.meta.url), "utf8");
   const sitemap = readFileSync(new URL("../public/sitemap-accessibility.xml", import.meta.url), "utf8");
@@ -146,16 +145,17 @@ test("Accessibility hub and Studio pages expose one canonical, server-rendered d
   assert.ok(robots.includes("Sitemap: https://envtools.store/sitemap-accessibility.xml"));
   assert.equal((sitemap.match(/<url>/g) ?? []).length, 9);
   assert.ok(!sitemap.includes("-generator") && !sitemap.includes("-helper"));
-  assert.ok(hubRoute.includes("<AccessibilityCategoryDiscovery tools={tools} />"));
-  assert.ok(discovery.includes("ACCESSIBILITY_HUB_CONTENT.faqs.map"));
-  assert.ok(discovery.includes("ACCESSIBILITY_HUB_CLUSTERS.map"));
-  assert.ok(discovery.includes("ACCESSIBILITY_STUDIO_CONTENT[tool.id]") || discovery.includes("accessibilityStudioDiscoveryForId(tool.id)"));
-  assert.ok(toolRoute.includes("<AccessibilityStudioDiscovery tool={tool} />"));
+  assert.ok(hubRoute.includes("ACCESSIBILITY_HUB_CONTENT.description"), "Accessibility search description must remain in route metadata.");
+  assert.ok(hubRoute.includes("accessibilityHubSchema(description, publicTools)"), "Accessibility CollectionPage metadata must remain enabled.");
+  assert.ok(!hubRoute.includes("AccessibilityCategoryDiscovery"), "The accessibility category must use the standard tool-card UI, not the discovery explainer.");
+  assert.ok(hubRoute.includes('{category !== "accessibility" ? <p className="mt-1 block'), "Accessibility SEO descriptions must not render in the category header.");
+  assert.ok(hubRoute.includes('{category !== "accessibility" && meta?.blurb ?'), "Accessibility discovery blurbs must not render in the category header.");
+  assert.ok(!toolRoute.includes("AccessibilityStudioDiscovery"), "Individual Accessibility Studio pages must not mount the SEO guide panel.");
+  assert.ok(toolRoute.includes("ACCESSIBILITY_STUDIO_CONTENT[tool.id]?.seoDescription"), "Canonical Studio descriptions must remain in search metadata.");
   assert.ok(toolRoute.includes("robots: " + '"noindex,follow"'));
-  assert.ok(metadata.includes('const faqs = [...(copy?.faqs ?? []), ...(guide?.faqs ?? [])];'), "Studio FAQ schema must combine the visible Studio and guide FAQ sets.");
-  assert.ok(metadata.includes('const schema = appendFaqPageSchema(toolSchema(tool), faqs);'), "Studio FAQ schema must be appended to the SoftwareApplication graph.");
-  assert.ok(metadata.includes('const schema = appendFaqPageSchema(base, ACCESSIBILITY_HUB_CONTENT.faqs);'), "Hub FAQ schema must mirror the visible hub FAQ set.");
-  assert.match(discovery, /A clean snippet is not proof of conformance/);
+  assert.ok(metadata.includes('featureList: ACCESSIBILITY_STUDIO_CONTENT[tool.id].capabilities'), "Verified Studio capabilities must remain in SoftwareApplication metadata.");
+  assert.ok(!metadata.includes('appendFaqPageSchema(toolSchema(tool), faqs)'), "Hidden Studio FAQs must not be published as visible-page structured data.");
+  assert.ok(!metadata.includes('appendFaqPageSchema(base, ACCESSIBILITY_HUB_CONTENT.faqs)'), "Hidden hub FAQs must not be published as visible-page structured data.");
   assert.match(content, /APCA is (?:an additional perceptual measure; it is not|supplementary perceptual guidance, not) a WCAG 2.2 success criterion/);
   assert.ok(toolRoute.includes("mode ?? accessibilityRedirectModeFromToolId(slug)") && toolRoute.includes("op ?? accessibilityOperationFromToolId(slug)"), "Legacy accessibility routes must preserve the selected mode and operation when they resolve to the canonical Studio.");
   assert.ok(toolRoute.includes("accessibilityRedirectModeFromToolId(slug)"), "Color-vision and other legacy aliases must preserve the intended workflow mode when redirecting to a canonical Studio.");

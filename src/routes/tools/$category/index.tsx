@@ -9,7 +9,6 @@ import { groupToolsBySubcategory } from "@/lib/category-tool-groups";
 import { CATEGORY_MAP } from "@/data/categories";
 import { toolIcon } from "@/lib/icons";
 import { DesignCategoryExplorer } from "@/components/tools/design-category-explorer";
-import { AccessibilityCategoryDiscovery } from "@/components/tools/accessibility-discovery";
 import { ACCESSIBILITY_HUB_CONTENT } from "@/lib/accessibility-discovery";
 import { CreatorCategoryLauncher } from "@/components/tools/creator-category-launcher";
 import type { CategoryId } from "@/types/tool";
@@ -75,8 +74,8 @@ function Category() {
             </span>
             <div className="min-w-0">
               <h1 className="text-3xl font-bold text-accent">{category === "video" ? "Online Video Tools" : category === "accessibility" ? "Accessibility Testing & WCAG 2.2 Studios" : meta?.name ?? category}</h1>
-              <p className="mt-1 block text-sm leading-6 text-muted max-w-3xl">{category === "video" ? VIDEO_CATEGORY_CONTENT.description : meta?.description ?? "Tools in this category."}</p>
-              {meta?.blurb ? <p className="mt-2 text-sm font-medium text-accent">{meta.blurb}</p> : null}
+              {category !== "accessibility" ? <p className="mt-1 block text-sm leading-6 text-muted max-w-3xl">{category === "video" ? VIDEO_CATEGORY_CONTENT.description : meta?.description ?? "Tools in this category."}</p> : null}
+              {category !== "accessibility" && meta?.blurb ? <p className="mt-2 text-sm font-medium text-accent">{meta.blurb}</p> : null}
             </div>
           </header>
           {tools.length === 0 ? <p className="mt-8 rounded-xl bg-surface p-6 text-sm text-muted shadow-[var(--shadow-border)]">No tools in this category yet.</p> : <>
@@ -104,8 +103,6 @@ function Category() {
             ) : null}
             {category === "video" ? (
               <VideoCategoryDiscovery tools={tools} />
-            ) : category === "accessibility" ? (
-              <AccessibilityCategoryDiscovery tools={tools} />
             ) : category === "design" ? (
               <DesignCategoryExplorer tools={tools} />
             ) : (
