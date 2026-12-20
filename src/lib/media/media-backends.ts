@@ -1,6 +1,21 @@
 import type { MediaJobRequest, MediaRuntimeAdapter } from "./media-runtime";
 import { apiUrl } from "@/lib/api/base";
 
+export async function readMediaAuthorizationJson<T>(response: Response): Promise<T | null> {
+  let body = "";
+  try {
+    body = await response.text();
+  } catch {
+    return null;
+  }
+  if (!body.trim()) return null;
+  try {
+    return JSON.parse(body) as T;
+  } catch {
+    return null;
+  }
+}
+
 export interface FfmpegExecutionRequest {
   input: Blob;
   outputName: string;
@@ -97,11 +112,11 @@ export function createServerMediaAdapter(): MediaRuntimeAdapter {
           throw new Error("Direct media upload authorization is unavailable. Configure MEDIA_PROCESSOR_URL and PROCESSOR_SHARED_SECRET on the server.");
         }
         if (!grantResponse.ok) {
-          const failure = await grantResponse.json().catch(() => ({})) as { error?: string };
-          throw new Error(failure.error || "Direct media uploads are not configured. Set MEDIA_PROCESSOR_URL and PROCESSOR_SHARED_SECRET on the server.");
+          const failure = await readMediaAuthorizationJson<{ error?: string }>(grantResponse);
+          throw new Error(failure?.error || "Direct media uploads are not configured. Set MEDIA_PROCESSOR_URL and PROCESSOR_SHARED_SECRET on the server.");
         }
-        const grant = await grantResponse.json() as { endpoint?: unknown; token?: unknown; maxFileBytes?: unknown };
-        if (typeof grant.endpoint !== "string" || typeof grant.token !== "string" || !grant.token) {
+        const grant = await readMediaAuthorizationJson<{ endpoint?: unknown; token?: unknown; maxFileBytes?: unknown }>(grantResponse);
+        if (!grant || typeof grant.endpoint !== "string" || typeof grant.token !== "string" || !grant.token) {
           throw new Error("The media upload authorization response is invalid.");
         }
         const directUrl = new URL(grant.endpoint, window.location.origin);

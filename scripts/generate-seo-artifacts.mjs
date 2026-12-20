@@ -12,6 +12,7 @@ import { tools as sourceCatalogTools } from "../src/data/catalog.ts";
 import { createSocialCardArtifacts } from "./social-card-images.mjs";
 import { canonicalSeoTools, createCanonicalSeoToolResolver, canonicalToolPath, isIndexableTool, toolSeoTitle, toolSeoDescription, toolGuideSeoTitle, toolGuideSeoDescription, toolSearchIntentTerms, OFFICIAL_BRAND_DESCRIPTION, OFFICIAL_BRAND_SLOGAN } from "../src/lib/seo-metadata.ts";
 import { toolTaskGuidanceSource, toolDocumentationSummary, toolStatusLabel } from "../src/lib/tool-documentation.ts";
+import { VIDEO_CATEGORY_CONTENT } from "../src/lib/video-discovery.ts";
 import { buildIndexNowKeyArtifact } from "./indexnow-utils.mjs";
 
 const SITE_ORIGIN = "https://envtools.store";
@@ -251,7 +252,7 @@ export function buildSeoArtifacts({ indexNowKey = (process.env.VERCEL_ENV === "p
   ].join("\n");
 
   const categoryLinks = categories.map((category) =>
-    "- [" + category.name + "](" + SITE_ORIGIN + "/tools/" + category.id + "): " + category.description
+    "- [" + category.name + "](" + SITE_ORIGIN + "/tools/" + category.id + "): " + (category.id === "video" ? VIDEO_CATEGORY_CONTENT.description : category.description)
   );
   const publicToolLinks = tools.map((tool) =>
     "- [" + tool.name + "](" + SITE_ORIGIN + toolPath(tool) + "): " + toolSeoDescription(tool, tools)

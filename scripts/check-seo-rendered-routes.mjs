@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 import { CATEGORIES } from "../src/data/categories.ts";
 import { BLOG_ARTICLES } from "../src/data/blog-articles.ts";
 import { getSearchableTools, getToolsByCategory, toolPath } from "../src/lib/registry.ts";
-import { isIndexableTool, canonicalSeoTools, canonicalToolPath, toolSeoTitle, toolGuideSeoTitle } from "../src/lib/seo-metadata.ts";
+import { isIndexableTool, canonicalSeoTools, canonicalToolPath, toolSeoTitle, toolSeoDescription, toolGuideSeoTitle } from "../src/lib/seo-metadata.ts";
+import { VIDEO_CATEGORY_CONTENT, VIDEO_PLATFORM_PRESETS, assertVideoDiscoveryCoverage, videoDiscoveryPolicy } from "../src/lib/video-discovery.ts";
 import { toolDocumentationPath } from "../src/lib/tool-documentation.ts";
 import { isToolUnderProduction } from "../src/lib/production-notice.ts";
 
@@ -119,6 +120,34 @@ for (const category of CATEGORIES) {
     });
   }
 }
+
+const videoRuntimeTools = getToolsByCategory("video");
+assertVideoDiscoveryCoverage(videoRuntimeTools);
+routeMap.set("/tools/video", {
+  path: "/tools/video",
+  kind: "indexable",
+  schema: "CollectionPage",
+  expectedTitle: VIDEO_CATEGORY_CONTENT.title,
+  expectedDescription: VIDEO_CATEGORY_CONTENT.description,
+  videoHub: true,
+});
+for (const tool of videoRuntimeTools) {
+  const policy = videoDiscoveryPolicy(tool.id);
+  if (policy.canonicalKind === "redirect") continue;
+  const path = toolPath(tool);
+  const canonicalUrl = "https://envtools.store" + policy.canonicalPath;
+  routeMap.set(path, {
+    path,
+    kind: policy.indexable ? "indexable" : "noindex",
+    ...(policy.indexable ? { schema: "WebApplication" } : {}),
+    ...(policy.indexable ? {
+      expectedTitle: toolSeoTitle(tool, canonicalToolPages),
+      expectedDescription: toolSeoDescription(tool, canonicalToolPages),
+    } : {}),
+    expectedCanonical: canonicalUrl,
+    videoTier: policy.tier,
+  });
+}
 for (const article of BLOG_ARTICLES) {
   const articlePath = "/blog/" + article.slug;
   routeMap.set(articlePath, { path: articlePath, kind: "indexable", schema: "Article" });
@@ -231,6 +260,52 @@ for (const route of renderedRoutes) {
     }
   }
 
+
+  if (route.videoHub) {
+    const hrefs = [...html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>/gi)].map((match) => match[1]);
+    const expectedVideoPaths = videoRuntimeTools
+      .filter((tool) => videoDiscoveryPolicy(tool.id).indexable)
+      .map((tool) => toolPath(tool));
+    const renderedVideoPaths = new Set(hrefs.filter((href) => href.startsWith("/tools/video/")));
+    for (const path of expectedVideoPaths) {
+      if (!renderedVideoPaths.has(path)) failures.push(route.path + ": missing crawlable Tier A/B link " + path);
+    }
+    const tierCPaths = videoRuntimeTools
+      .filter((tool) => videoDiscoveryPolicy(tool.id).tier === "C" && videoDiscoveryPolicy(tool.id).canonicalKind !== "redirect")
+      .map((tool) => toolPath(tool));
+    for (const path of tierCPaths) {
+      if (!renderedVideoPaths.has(path)) failures.push(route.path + ": missing retained Tier C navigation link " + path);
+    }
+    if (!html.includes("Processing and privacy")) failures.push(route.path + ": missing tool-specific processing disclosure.");
+    if (!html.includes("Browse all video tools by task cluster")) failures.push(route.path + ": missing the nine-cluster Video discovery directory.");
+    for (const clusterId of ["convert-format", "compress-bitrate", "edit-geometry", "audio", "speech-captions", "frames-thumbnails", "file-url-inspection", "browser-diagnostics", "platform-presets"]) {
+      if (!html.includes('id="video-cluster-' + clusterId + '"')) failures.push(route.path + ": missing intent cluster " + clusterId);
+    }
+    for (const platform of ["Discord", "Facebook", "Instagram", "LinkedIn", "Pinterest", "Snapchat", "TikTok", "Twitch", "X", "YouTube"]) {
+      if (!html.includes(platform)) failures.push(route.path + ": missing platform preset group " + platform);
+    }
+    for (const preset of VIDEO_PLATFORM_PRESETS) {
+      const tool = videoRuntimeTools.find((candidate) => candidate.slug === preset.slug || candidate.id === preset.slug);
+      if (!tool) {
+        failures.push(route.path + ": missing registered " + preset.name + " preset record " + preset.slug);
+        continue;
+      }
+      const policy = videoDiscoveryPolicy(tool.id);
+      const expectedPresetHref = policy.canonicalKind === "hub" ? "#video-tool-" + tool.id : toolPath(tool);
+      if (!hrefs.includes(expectedPresetHref)) failures.push(route.path + ": missing direct " + preset.name + " preset navigation to " + expectedPresetHref);
+      if (!html.includes('id="video-tool-' + tool.id + '"')) failures.push(route.path + ": missing grouped platform helper anchor for " + preset.name);
+    }
+    for (const reference of ["20 MB", "Nitro Basic", "Up to 1 GB", "35–45 Mbps", "53–68 Mbps", "6,000 kbps", "Platform upload and encoding references"]) {
+      if (!html.includes(reference)) failures.push(route.path + ": missing current platform reference " + reference);
+    }
+    for (const sourceUrl of [
+      "https://support.discord.com/hc/en-us/articles/25444343291031-File-Attachments-FAQ",
+      "https://support.google.com/youtube/answer/1722171",
+      "https://help.twitch.tv/s/article/broadcasting-guidelines",
+    ]) {
+      if (!hrefs.includes(sourceUrl)) failures.push(route.path + ": missing source link " + sourceUrl);
+    }
+  }
   if (route.categoryDirectory) {
     const hrefs = [...html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>/gi)]
       .map((match) => match[1]);
@@ -244,6 +319,16 @@ for (const route of renderedRoutes) {
     .map((match) => match[0])
     .filter((tag) => attribute(tag, "rel").toLowerCase().split(/\s+/).includes("canonical"));
   const canonical = canonicals[0] ? attribute(canonicals[0], "href") : "";
+
+  if (route.path === "/tools/video/video-to-subtitles" && !html.includes("Understanding Captions (Prerecorded)")) {
+    failures.push(route.path + ": missing W3C WCAG 2.2 prerecorded captions reference.");
+  }
+  if (route.expectedCanonical) {
+    if (canonicals.length !== 1) failures.push(route.path + ": expected exactly one canonical link for its Video discovery policy, found " + canonicals.length);
+    if (canonical !== route.expectedCanonical) {
+      failures.push(route.path + ": Video discovery canonical mismatch (expected " + route.expectedCanonical + ", received " + canonical + ")");
+    }
+  }
   const jsonLd = [...head.matchAll(/<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)]
     .map((match) => match[1]);
   if (route.homepageDiscovery) {
@@ -514,6 +599,29 @@ async function auditStaticDiscoveryFiles() {
   }
 }
 
+
+async function auditVideoDuplicateRedirect() {
+  const config = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
+  const rule = (config.redirects ?? []).find((item) => item.source === "/tools/video/video-cropper");
+  if (!rule || rule.destination !== "/tools/video/video-crop" || rule.statusCode !== 301) {
+    failures.push("video-cropper must have an explicit HTTP 301 redirect to /tools/video/video-crop in vercel.json.");
+  }
+  if (!process.env.SEO_AUDIT_BASE_URL) return;
+  try {
+    const response = await fetch(new URL("/tools/video/video-cropper", baseUrl), {
+      redirect: "manual",
+      signal: AbortSignal.timeout(20_000),
+    });
+    const location = response.headers.get("location") ?? "";
+    if (response.status !== 301) failures.push("video-cropper: expected live HTTP 301, received " + response.status);
+    if (!location.endsWith("/tools/video/video-crop")) failures.push("video-cropper: redirect target is not the canonical crop page (" + location + ")");
+    report.push({ path: "/tools/video/video-cropper", kind: "permanent-redirect", status: response.status, location });
+  } catch (error) {
+    failures.push("video-cropper redirect request failed: " + String(error));
+  }
+}
+
+await auditVideoDuplicateRedirect();
 await auditToolSocialCardRoutes();
 await auditStaticDiscoveryFiles();
 process.stdout.write(JSON.stringify({ checked: report.length, report, failures }, null, 2) + "\n");

@@ -4,6 +4,7 @@ import { ToolViewAnalytics } from "@/components/tools/tool-view-analytics";
 import { ToolShell } from "@/components/tools/tool-shell";
 import { ToolEngine } from "@/components/tools/tool-engine";
 import { AccessibilityStudioDiscovery } from "@/components/tools/accessibility-discovery";
+import { VideoToolDiscovery } from "@/components/tools/video-category-discovery";
 import { ACCESSIBILITY_STUDIO_CONTENT } from "@/lib/accessibility-discovery";
 import { accessibilityKindFromToolId, accessibilityStudioForKind, accessibilityModeFromToolId, accessibilityRedirectModeFromToolId, accessibilityOperationFromToolId } from "@/lib/accessibility-studios";
 import { preloadToolEngine } from "@/lib/tool-engine-preload";
@@ -14,8 +15,9 @@ import { developerActionForLegacySlug, developerModeForLegacySlug, developerStud
 import { isToolUnderProduction } from "@/lib/production-notice";
 import { UnderProductionPage } from "@/components/tools/under-production";
 import { CATEGORY_MAP } from "@/data/categories";
-import { SITE_ORIGIN, seoPageHead, toolSchema, accessibilityStudioSchema, toolSeoTitle, toolSeoDescription, isIndexableTool, canonicalSeoTools, createCanonicalSeoToolResolver, canonicalToolPath } from "@/lib/seo-metadata";
+import { SITE_ORIGIN, seoPageHead, toolSchema, accessibilityStudioSchema, toolSeoTitle, toolSeoDescription, isIndexableTool, canonicalSeoTools, createCanonicalSeoToolResolver, canonicalToolPath, videoToolSchema } from "@/lib/seo-metadata";
 import { toolSocialCard } from "@/lib/seo-social-cards";
+import { videoDiscoveryPolicy, videoToolSeoDescription } from "@/lib/video-discovery";
 
 const seoToolCandidateMap = new Map(getSearchableTools().map((tool) => [tool.id, tool]));
 for (const tool of getToolsByCategory("accessibility")) seoToolCandidateMap.set(tool.id, tool);
@@ -111,6 +113,22 @@ export const Route = createFileRoute("/tools/$category/$slug")({
         });
       }
     }
+    if (tool.category === "video") {
+      const videoPolicy = videoDiscoveryPolicy(tool.id);
+      if (!videoPolicy.indexable) {
+        const canonicalHead = seoPageHead({
+          title: tool.name + " | enV",
+          description: videoToolSeoDescription(tool),
+          path: videoPolicy.canonicalPath,
+          robots: "noindex,follow",
+          ...toolSocialCard(tool, CANONICAL_SEO_TOOL_PAGES, "tools"),
+        });
+        return {
+          ...canonicalHead,
+          links: [{ rel: "canonical", href: SITE_ORIGIN + videoPolicy.canonicalPath }],
+        };
+      }
+    }
     if (!isIndexableTool(tool)) {
       return seoPageHead({
         title: tool.name + " | enV",
@@ -152,7 +170,11 @@ export const Route = createFileRoute("/tools/$category/$slug")({
         : toolSeoDescription(tool, CANONICAL_SEO_TOOL_PAGES),
       path: canonicalPath,
       ...toolSocialCard(tool, CANONICAL_SEO_TOOL_PAGES, "tools"),
-      structuredData: tool.category === "accessibility" ? accessibilityStudioSchema(tool) : toolSchema(tool)
+      structuredData: tool.category === "accessibility"
+        ? accessibilityStudioSchema(tool)
+        : tool.category === "video"
+          ? videoToolSchema(tool)
+          : toolSchema(tool)
     });
   },
   component: Tool,
@@ -202,6 +224,7 @@ function Tool() {
         <>
           <ToolEngine tool={tool} initialMode={resolvedMode} initialAction={action} initialOp={op} />
           {tool.category === "accessibility" ? <AccessibilityStudioDiscovery tool={tool} /> : null}
+          {tool.category === "video" ? <VideoToolDiscovery tool={tool} /> : null}
         </>
       </ToolShell>
     </AppShell>

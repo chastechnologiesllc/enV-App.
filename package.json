@@ -39,7 +39,7 @@
     "audit:seo:rendered": "node --experimental-strip-types --import ./scripts/register-ts-alias.mjs scripts/check-seo-rendered-routes.mjs",
     "audit:tool-ledger": "node --experimental-strip-types --import ./scripts/register-ts-alias.mjs scripts/generate-tool-functional-audit-ledger.mjs",
     "audit:ux-ui-studio:browser": "node scripts/audit-ux-ui-studio-browser.mjs",
-    "audit:video": "node scripts/video-137-audit.mjs",
+    "audit:video": "node --experimental-strip-types --import ./scripts/register-ts-alias.mjs scripts/video-138-audit.mjs",
     "audit:zip-any-file:browser": "node scripts/audit-zip-any-file-browser.mjs",
     "benchmark:developer": "node --experimental-strip-types scripts/developer-tool-benchmark.mjs",
     "build": "node scripts/with-app-env.mjs vite build --config vite.config.ts",
@@ -112,7 +112,7 @@
     "check:production-gating": "node scripts/check-production-gating.mjs && node --experimental-strip-types --test src/lib/production-notice.test.ts",
     "check:qr-barcode": "node scripts/check-qr-barcode.mjs",
     "check:screenshots": "node --experimental-strip-types --import ./scripts/register-ts-alias.mjs scripts/check-screenshots.mjs",
-    "check:seo": "node --test scripts/seo-artifacts.test.mjs scripts/indexnow.test.mjs && node --experimental-strip-types --import ./scripts/register-ts-alias.mjs scripts/generate-seo-artifacts.mjs --check && node --experimental-strip-types --import ./scripts/register-ts-alias.mjs --test src/lib/accessibility-discovery.test.ts src/lib/engines/accessibility-text.test.ts src/lib/og/tool-social-card.server.test.ts",
+    "check:seo": "node --test scripts/seo-artifacts.test.mjs scripts/indexnow.test.mjs && node --experimental-strip-types --import ./scripts/register-ts-alias.mjs scripts/generate-seo-artifacts.mjs --check && node --experimental-strip-types --import ./scripts/register-ts-alias.mjs --test src/lib/accessibility-discovery.test.ts src/lib/engines/accessibility-text.test.ts src/lib/og/tool-social-card.server.test.ts && npm run check:video-discovery",
     "check:support-center": "node scripts/check-support-center.mjs",
     "check:text": "node scripts/check-text.mjs",
     "check:tool-icons": "node scripts/check-tool-icon-design.mjs",
@@ -179,7 +179,8 @@
     "dev:cloudflare": "node scripts/with-app-env.mjs vite dev --config vite.config.cloudflare.ts --host 0.0.0.0 --port 8082",
     "typecheck:cloudflare": "tsc --noEmit -p tsconfig.cloudflare.json",
     "build:cloudflare-api": "npm exec -- nitro build --dir cloudflare-api --preset cloudflare_module --compatibility-date 2026-12-13",
-    "check:local-whisper": "node scripts/check-local-whisper.mjs"
+    "check:local-whisper": "node scripts/check-local-whisper.mjs",
+    "check:video-discovery": "node --experimental-strip-types --import ./scripts/register-ts-alias.mjs scripts/video-138-audit.mjs && node --experimental-strip-types --import ./scripts/register-ts-alias.mjs --test scripts/video-discovery.test.mjs src/lib/media/media-backends.test.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.4",

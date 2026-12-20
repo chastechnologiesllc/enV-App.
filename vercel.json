@@ -149,6 +149,11 @@
       ],
       "destination": "https://envtools.store/:path*",
       "permanent": true
+    },
+    {
+      "source": "/tools/video/video-cropper",
+      "destination": "/tools/video/video-crop",
+      "statusCode": 301
     }
   ],
   "git": {

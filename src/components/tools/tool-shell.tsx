@@ -34,6 +34,7 @@ import { ToolExecutionTelemetryContext, type ToolExecutionTelemetry, type ToolEx
 import { UnderProductionDialog } from "@/components/tools/under-production";
 import { isToolUnderProduction } from "@/lib/production-notice";
 import { isToolExecutionActionLabel } from "@/lib/billing/tool-execution-actions";
+import { videoRelatedToolIds } from "@/lib/video-discovery";
 import "@/components/engines/creator-engine.css";
 
 export function ToolShell({
@@ -49,6 +50,11 @@ export function ToolShell({
   minimal?: boolean;
 }) {
   const related = useMemo(() => {
+    if (tool.category === "video") {
+      return videoRelatedToolIds(tool.id)
+        .map((id) => getToolById(id))
+        .filter((item): item is ToolMeta => Boolean(item));
+    }
     if (tool.category === "accessibility") {
       return accessibilityPeerStudioIds(tool.id)
         .map((id) => getToolById(id))

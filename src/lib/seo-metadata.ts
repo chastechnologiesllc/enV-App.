@@ -7,6 +7,7 @@ import { ACCESSIBILITY_STUDIOS } from "@/lib/accessibility-studios";
 import { ACCESSIBILITY_HUB_CONTENT, ACCESSIBILITY_STUDIO_CONTENT } from "@/lib/accessibility-discovery";
 import { accessibilityStudioGuideForId } from "@/lib/accessibility-studio-guides";
 import { isGenericWorkflowPlaceholder } from "@/lib/generic-workflow-policy.mjs";
+import { VIDEO_CATEGORY_CONTENT, getVideoTier, isVideoIndexable, videoCanonicalPath, videoToolFaqs, videoToolSeoDescription, videoToolSeoTitle } from "@/lib/video-discovery";
 
 export const SITE_ORIGIN = "https://envtools.store";
 export const OFFICIAL_BRAND_DESCRIPTION = "enV is a marketplace of workspaces and online tools for any kind of work — technical, creative, business, everyday, and more. From development and design to audio, video, files, and data, it brings thousands of focused tools together in one simple, searchable place—available on web, Android, and iOS—with many tools processing your work directly on your device.";
@@ -318,6 +319,7 @@ function uniqueToolDescription(base: string, tool: ToolMeta, peers: readonly Too
 }
 
 function toolSeoDescriptionBase(tool: ToolMeta): string {
+  if (tool.category === "video") return cleanMetaDescription(videoToolSeoDescription(tool), 160);
   return cleanMetaDescription(toolDocumentationSummary(tool), 160);
 }
 
@@ -354,6 +356,7 @@ export function categorySeoTitle(name: string): string {
 
 /** Resolve the exact page title for a public category route. */
 export function categoryRouteSeoTitle(categoryId: string, name: string): string {
+  if (categoryId === "video") return VIDEO_CATEGORY_CONTENT.title;
   if (categoryId === "accessibility") return ACCESSIBILITY_HUB_CONTENT.title;
   return categorySeoTitle(categoryId === "social" ? "Social media tools" : name);
 }
@@ -397,6 +400,7 @@ export function toolGuideSeoTitle(tool: ToolMeta, peers: readonly ToolMeta[] = [
 }
 
 export function canonicalToolPath(tool: ToolMeta): string {
+  if (tool.category === "video") return videoCanonicalPath(tool);
   if (tool.id === "break-even-calculator") return "/tools/business/finance-studio";
   const accessibilityStudio = ACCESSIBILITY_STUDIOS.find((studio) => studio.id === tool.id);
   if (accessibilityStudio && (tool.category !== "accessibility" || tool.slug !== accessibilityStudio.slug)) {
@@ -422,6 +426,7 @@ export function canonicalToolName(tool: ToolMeta): string {
 }
 
 function toolSeoTitleBase(candidate: ToolMeta): string {
+  if (candidate.category === "video") return videoToolSeoTitle(candidate);
   const accessibilityTitle = candidate.category === "accessibility"
     ? ACCESSIBILITY_STUDIO_CONTENT[candidate.id]?.seoTitle
     : undefined;
@@ -462,6 +467,36 @@ export function toolSchema(tool: ToolMeta) {
     { name: category?.name ?? tool.category, path: "/tools/" + tool.category },
     { name: tool.name, path },
   ]);
+}
+
+export function videoCategorySchema(description: string, tools: readonly ToolMeta[]) {
+  const base = categorySchema("Video tools and editors", description, "/tools/video", tools);
+  return appendFaqPageSchema(base, VIDEO_CATEGORY_CONTENT.faqs);
+}
+
+export function videoToolSchema(tool: ToolMeta) {
+  // FAQPage is intentionally limited to the Tier A pages selected for full answer coverage.
+  const selectedFaqs = getVideoTier(tool) === "A" ? videoToolFaqs(tool) : [];
+  const path = canonicalToolPath(tool);
+  const pageUrl = absoluteSiteUrl(path);
+  const base = toolSchema(tool);
+  const graph = (base["@graph"] ?? []).map((entry) => {
+    if (!entry || typeof entry !== "object") return entry;
+    const node = entry as Record<string, unknown>;
+    if (node["@type"] !== "SoftwareApplication") return node;
+    return {
+      ...node,
+      "@type": "WebApplication",
+      "@id": pageUrl + "#webapplication",
+      name: tool.name,
+      description: videoToolSeoDescription(tool),
+      applicationCategory: "MultimediaApplication",
+      operatingSystem: "Any (Web Browser)",
+      browserRequirements: "A modern browser with the media capabilities required by this tool.",
+      url: pageUrl,
+    };
+  });
+  return appendFaqPageSchema({ "@context": "https://schema.org", "@graph": graph }, selectedFaqs);
 }
 
 export function categorySchema(name: string, description: string, path: string, tools: readonly ToolMeta[]) {
@@ -596,6 +631,7 @@ export function technicalArticleSchema(tool: ToolMeta, description: string, path
 }
 
 export function isIndexableTool(tool: ToolMeta): boolean {
+  if (tool.category === "video" && !isVideoIndexable(tool)) return false;
   // The old Artboard route is a retired label; World Lab is not yet a production SEO landing page.
   if (tool.id === "artboard-studio" || tool.slug === "artboard-studio") return false;
   return !isGenericWorkflowPlaceholder(tool)

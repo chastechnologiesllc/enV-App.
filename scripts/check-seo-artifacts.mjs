@@ -8,7 +8,8 @@ import { developerModeForLegacySlug, developerStudioForLegacySlug } from "../src
 import { businessStudioAnchorSlug } from "../src/lib/business-studios-catalog.ts";
 import { toolTaskGuidanceSource } from "../src/lib/tool-documentation.ts";
 import { ACCESSIBILITY_STUDIO_CONTENT } from "../src/lib/accessibility-discovery.ts";
-import { isIndexableTool, toolSeoDescription, toolGuideSeoDescription, toolSeoTitle, toolGuideSeoTitle, toolSearchIntentTerms, categorySeoTitle, categoryRouteSeoTitle, articleSeoTitle, canonicalToolPath, canonicalToolName, categorySchema, technicalArticleSchema, toolSchema, organizationSchema, websiteSchema, boundedToolSeoTitle, createCanonicalSeoToolResolver, webmasterVerificationMeta, DEFAULT_SITE_DESCRIPTION, OFFICIAL_BRAND_DESCRIPTION, OFFICIAL_BRAND_SLOGAN } from "@/lib/seo-metadata";
+import { VIDEO_TIER_A_IDS, VIDEO_TIER_B_IDS, assertVideoDiscoveryCoverage, videoDiscoveryPolicy } from "../src/lib/video-discovery.ts";
+import { isIndexableTool, toolSeoDescription, toolGuideSeoDescription, toolSeoTitle, toolGuideSeoTitle, toolSearchIntentTerms, categorySeoTitle, categoryRouteSeoTitle, articleSeoTitle, canonicalToolPath, canonicalToolName, categorySchema, technicalArticleSchema, toolSchema, videoToolSchema, videoCategorySchema, organizationSchema, websiteSchema, boundedToolSeoTitle, createCanonicalSeoToolResolver, webmasterVerificationMeta, DEFAULT_SITE_DESCRIPTION, OFFICIAL_BRAND_DESCRIPTION, OFFICIAL_BRAND_SLOGAN } from "@/lib/seo-metadata";
 
 const nativeInventory = JSON.parse(readFileSync(new URL("../apps/shared/native-engine-inventory.json", import.meta.url), "utf8"));
 const toolPathForAccessibility = (tool) => "/tools/accessibility/" + tool.slug;
@@ -231,7 +232,7 @@ assert.deepEqual(
 );
 assert.equal(SEO_CANONICAL_ORIGIN, "https://envtools.store", "The .store apex is the only canonical SEO origin.");
 assert.ok(seoMetadataSource.includes('export const SITE_ORIGIN = "https://envtools.store";'), "SEO metadata must use the .store canonical origin.");
-for (const redirect of vercelConfig.redirects ?? []) {
+for (const redirect of (vercelConfig.redirects ?? []).filter((item) => (item.has ?? []).some((condition) => condition.type === "host"))) {
   assert.equal(redirect.source, "/:path*", "Canonical host redirects must preserve every requested path.");
   assert.equal(redirect.destination, SEO_CANONICAL_ORIGIN + "/:path*", "Canonical host redirects must target the .store apex.");
   assert.equal(redirect.permanent, true, "Canonical host redirects must be permanent.");
@@ -619,6 +620,38 @@ const expectedAccessibilitySitemapUrls = [
 ].sort();
 assert.deepEqual(urlsFromXml(result.accessibilitySitemap), expectedAccessibilitySitemapUrls,
   "The focused Accessibility sitemap must contain one hub and exactly eight canonical Studio pages.");
+const videoTools = getToolsByCategory("video");
+assertVideoDiscoveryCoverage(videoTools);
+assert.equal(VIDEO_TIER_A_IDS.length, 18);
+assert.equal(VIDEO_TIER_B_IDS.length, 28);
+assert.equal(videoTools.filter((tool) => videoDiscoveryPolicy(tool.id).tier === "C").length, 92);
+const mainSitemapVideoUrls = urlsFromXml(result.sitemap)
+  .filter((url) => new URL(url).pathname === "/tools/video" || new URL(url).pathname.startsWith("/tools/video/"))
+  .sort();
+const expectedMainSitemapVideoUrls = [
+  "https://envtools.store/tools/video",
+  ...videoTools
+    .filter((tool) => videoDiscoveryPolicy(tool.id).indexable)
+    .map((tool) => "https://envtools.store/tools/video/" + tool.slug),
+].sort();
+assert.deepEqual(mainSitemapVideoUrls, expectedMainSitemapVideoUrls,
+  "The main sitemap must contain the Video hub plus exactly 46 Tier A/B canonical tool URLs.");
+assert.equal(expectedMainSitemapVideoUrls.length, 47);
+assert.ok(!result.sitemap.includes("/tools/video/video-cropper"), "The duplicate cropper URL must not be listed in the sitemap.");
+assert.ok(!result.sitemap.includes("/tools/video/scene-studio"), "The unaudited Scene Studio route must not be listed in the sitemap.");
+assert.ok(!result.sitemap.includes("/blog/tool-scene-studio"), "The unaudited Scene Studio guide must not be listed in the sitemap.");
+assert.equal(videoDiscoveryPolicy("video-cropper").canonicalPath, "/tools/video/video-crop");
+assert.equal(isIndexableTool(getToolByPath("video", "scene-studio")), false);
+const videoTextTool = getToolByPath("video", "video-to-text");
+assert.ok(videoTextTool?.clientSide && !videoTextTool.requiresBackend, "Video to Text must retain the local, no-upload registry flags.");
+const videoTextSchema = JSON.stringify(videoToolSchema(videoTextTool));
+assert.ok(videoTextSchema.includes('"@type":"WebApplication"'), "Tier A/B Video tool pages must declare WebApplication structured data.");
+assert.ok(videoTextSchema.includes('"@type":"FAQPage"'), "Tier A/B Video tool pages must expose FAQ structured data.");
+const videoHubSchema = JSON.stringify(videoCategorySchema("Video category description.", videoTools.filter((tool) => videoDiscoveryPolicy(tool.id).indexable)));
+assert.ok(videoHubSchema.includes('"@type":"CollectionPage"'), "The Video category must declare CollectionPage structured data.");
+assert.ok(videoHubSchema.includes('"@type":"BreadcrumbList"'), "The Video hub must declare BreadcrumbList structured data.");
+assert.ok(videoHubSchema.includes('"@type":"FAQPage"'), "The Video hub must expose visible FAQs as structured data.");
+
 const mainSitemapAccessibilityUrls = urlsFromXml(result.sitemap)
   .filter((url) => new URL(url).pathname === "/tools/accessibility" || new URL(url).pathname.startsWith("/tools/accessibility/"))
   .sort();

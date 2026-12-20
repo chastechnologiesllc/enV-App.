@@ -134,9 +134,9 @@ test("Accessibility hub and Studio pages expose one canonical, server-rendered d
   assert.ok(metadata.includes('const schema = appendFaqPageSchema(toolSchema(tool), faqs);'), "Studio FAQ schema must be appended to the SoftwareApplication graph.");
   assert.ok(metadata.includes('const schema = appendFaqPageSchema(base, ACCESSIBILITY_HUB_CONTENT.faqs);'), "Hub FAQ schema must mirror the visible hub FAQ set.");
   assert.match(discovery, /A clean snippet is not proof of conformance/);
-  assert.match(content, /APCA is an additional perceptual measure; it is not a WCAG 2.2 success criterion/);
-  assert.ok(toolRoute.includes("accessibilityModeFromToolId(slug)"), "Legacy action routes must preserve the selected workflow when they resolve to the canonical Studio.");
-  assert.ok(toolRoute.includes('slug.startsWith("color-blindness-") ? "vision"'), "Color-vision aliases must open the color-vision workflow in Color Contrast Studio.");
+  assert.match(content, /APCA is (?:an additional perceptual measure; it is not|supplementary perceptual guidance, not) a WCAG 2.2 success criterion/);
+  assert.ok(toolRoute.includes("mode ?? accessibilityRedirectModeFromToolId(slug)") && toolRoute.includes("op ?? accessibilityOperationFromToolId(slug)"), "Legacy accessibility routes must preserve the selected mode and operation when they resolve to the canonical Studio.");
+  assert.ok(toolRoute.includes("accessibilityRedirectModeFromToolId(slug)"), "Color-vision and other legacy aliases must preserve the intended workflow mode when redirecting to a canonical Studio.");
   assert.ok(seoCheck.includes("expectedAccessibilitySitemapUrls"));
   const fullAudit = readFileSync(new URL("./audit-full-public-discovery.mjs", import.meta.url), "utf8");
   assert.ok(fullAudit.includes('["public/sitemap-accessibility.xml", artifacts.accessibilitySitemap]'), "The rendered discovery crawl must verify the dedicated sitemap file.");

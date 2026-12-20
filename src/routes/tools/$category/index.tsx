@@ -13,8 +13,10 @@ import { AccessibilityCategoryDiscovery } from "@/components/tools/accessibility
 import { ACCESSIBILITY_HUB_CONTENT } from "@/lib/accessibility-discovery";
 import { CreatorCategoryLauncher } from "@/components/tools/creator-category-launcher";
 import type { CategoryId } from "@/types/tool";
-import { isIndexableTool, seoPageHead, categorySchema, accessibilityHubSchema, categoryRouteSeoTitle, canonicalSeoTools } from "@/lib/seo-metadata";
+import { isIndexableTool, seoPageHead, categorySchema, accessibilityHubSchema, categoryRouteSeoTitle, canonicalSeoTools, videoCategorySchema } from "@/lib/seo-metadata";
 import { categorySocialCard } from "@/lib/seo-social-cards";
+import { VideoCategoryDiscovery } from "@/components/tools/video-category-discovery";
+import { VIDEO_CATEGORY_CONTENT } from "@/lib/video-discovery";
 
 export const Route = createFileRoute("/tools/$category/")({
   loader: ({ params }) => {
@@ -28,7 +30,9 @@ export const Route = createFileRoute("/tools/$category/")({
     if (publicTools.length === 0) {
       return { meta: [{ title: meta.name + " tools | enV" }, { name: "description", content: meta.description }, { name: "robots", content: "noindex,follow" }] };
     }
-    const description = meta.id === "accessibility"
+    const description = meta.id === "video"
+      ? VIDEO_CATEGORY_CONTENT.description
+      : meta.id === "accessibility"
       ? ACCESSIBILITY_HUB_CONTENT.description
       : meta.id === "social"
         ? "Use enV social media tools to prepare images, captions, bios, hashtags and profile or post content for supported platforms. Browse individual tools and guides."
@@ -38,9 +42,11 @@ export const Route = createFileRoute("/tools/$category/")({
       description,
       path: "/tools/" + params.category,
       ...categorySocialCard(meta.id, meta.name),
-      structuredData: meta.id === "accessibility"
-        ? accessibilityHubSchema(description, publicTools)
-        : categorySchema(meta.name + " tools", description, "/tools/" + params.category, publicTools.slice(0, 6))
+      structuredData: meta.id === "video"
+        ? videoCategorySchema(description, publicTools)
+        : meta.id === "accessibility"
+          ? accessibilityHubSchema(description, publicTools)
+          : categorySchema(meta.name + " tools", description, "/tools/" + params.category, publicTools.slice(0, 6))
     });
   },
   component: Category
@@ -68,8 +74,8 @@ function Category() {
               <Icon className="size-5" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <h1 className="text-3xl font-bold text-accent">{category === "accessibility" ? "Accessibility Testing & WCAG 2.2 Studios" : meta?.name ?? category}</h1>
-              <p className="mt-1 block text-sm leading-6 text-muted max-w-3xl">{meta?.description ?? "Tools in this category."}</p>
+              <h1 className="text-3xl font-bold text-accent">{category === "video" ? "Online Video Tools" : category === "accessibility" ? "Accessibility Testing & WCAG 2.2 Studios" : meta?.name ?? category}</h1>
+              <p className="mt-1 block text-sm leading-6 text-muted max-w-3xl">{category === "video" ? VIDEO_CATEGORY_CONTENT.description : meta?.description ?? "Tools in this category."}</p>
               {meta?.blurb ? <p className="mt-2 text-sm font-medium text-accent">{meta.blurb}</p> : null}
             </div>
           </header>
@@ -96,7 +102,9 @@ function Category() {
                 </ul>
               </details>
             ) : null}
-            {category === "accessibility" ? (
+            {category === "video" ? (
+              <VideoCategoryDiscovery tools={tools} />
+            ) : category === "accessibility" ? (
               <AccessibilityCategoryDiscovery tools={tools} />
             ) : category === "design" ? (
               <DesignCategoryExplorer tools={tools} />

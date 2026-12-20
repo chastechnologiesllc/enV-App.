@@ -9,7 +9,11 @@ import {
   videoDiscoveryPolicy,
   videoToolClusters,
   videoToolDirectAnswer,
+  videoRelatedToolIds,
+  videoToolFaqs,
+  videoToolGuideSteps,
   VIDEO_CATEGORY_CONTENT,
+  VIDEO_PLATFORM_PRESETS,
   VIDEO_PLATFORM_REFERENCE_DATA,
 } from "../src/lib/video-discovery.ts";
 import { buildSeoArtifacts } from "./generate-seo-artifacts.mjs";
@@ -41,7 +45,7 @@ test("Tier A/B pages have bounded direct answers and unique search metadata", ()
   const indexed = videoTools.filter((tool) => videoDiscoveryPolicy(tool.id).indexable);
   const titles = new Set();
   for (const tool of indexed) {
-    const answerWords = videoToolDirectAnswer(tool).trim().split(/\\s+/).length;
+    const answerWords = videoToolDirectAnswer(tool).trim().split(/\s+/).length;
     assert.ok(answerWords >= 40 && answerWords <= 70, tool.id + " direct answer must be 40–70 words (received " + answerWords + ").");
     const title = toolSeoTitle(tool, indexed);
     const description = toolSeoDescription(tool, indexed);
@@ -50,7 +54,7 @@ test("Tier A/B pages have bounded direct answers and unique search metadata", ()
     assert.ok(!titles.has(title), "Indexed Video tool titles must be unique: " + title);
     titles.add(title);
   }
-  const hubWords = VIDEO_CATEGORY_CONTENT.directAnswer.trim().split(/\\s+/).length;
+  const hubWords = VIDEO_CATEGORY_CONTENT.directAnswer.trim().split(/\s+/).length;
   assert.ok(hubWords >= 40 && hubWords <= 70, "Video hub direct answer must be 40–70 words.");
 });
 
@@ -70,7 +74,9 @@ test("hub metadata, content brief, and schema contract match the Video research"
   assert.ok(tierASchema.includes('"operatingSystem":"Any (Web Browser)"'));
   assert.ok(tierASchema.includes('"@type":"BreadcrumbList"'));
   assert.ok(tierASchema.includes('"@type":"FAQPage"'));
-  const tierBSchema = JSON.stringify(videoToolSchema(videos.find((tool) => tool.id === "youtube-export-preset")));
+  const youtubePreset = videos.find((tool) => tool.id === "youtube-export-preset");
+  assert.ok(youtubePreset);
+  const tierBSchema = JSON.stringify(videoToolSchema(youtubePreset));
   assert.ok(tierBSchema.includes('"@type":"BreadcrumbList"'));
   assert.ok(!tierBSchema.includes('"@type":"FAQPage"'), "FAQPage markup is reserved for selected Tier A pages.");
   const hubSchema = JSON.stringify(videoCategorySchema(VIDEO_CATEGORY_CONTENT.description, videos.filter((tool) => videoDiscoveryPolicy(tool.id).indexable)));
@@ -97,11 +103,110 @@ test("platform preset references include source-linked Discord, YouTube SDR/HDR 
   assert.equal(twitch?.sourceUrl, "https://help.twitch.tv/s/article/broadcasting-guidelines");
 });
 
+test("every indexed video page exposes two or three workflow-adjacent video links", () => {
+  const videoTools = getToolsByCategory("video");
+  const indexed = videoTools.filter((tool) => videoDiscoveryPolicy(tool.id).indexable);
+  for (const tool of indexed) {
+    const related = videoRelatedToolIds(tool.id);
+    assert.ok(related.length >= 2 && related.length <= 3, tool.id + " must expose two or three related workflow links.");
+    for (const id of related) {
+      const peer = videoTools.find((candidate) => candidate.id === id);
+      assert.ok(peer && videoDiscoveryPolicy(peer.id).indexable, tool.id + " has an invalid or non-indexed cross-link: " + id);
+    }
+  }
+  const source = readFileSync(new URL("../src/components/tools/tool-shell.tsx", import.meta.url), "utf8");
+  assert.ok(source.includes("videoRelatedToolIds(tool.id)"), "The live ToolShell must render the selected Video cross-links.");
+});
+
+test("all ten platform preset cards link to a real tool entry or a specific preset guidance anchor", () => {
+  const videoTools = getToolsByCategory("video");
+  const component = readFileSync(new URL("../src/components/tools/video-category-discovery.tsx", import.meta.url), "utf8");
+  assert.equal(VIDEO_PLATFORM_PRESETS.length, 10);
+  for (const preset of VIDEO_PLATFORM_PRESETS) {
+    const tool = videoTools.find((candidate) => candidate.slug === preset.slug || candidate.id === preset.slug);
+    assert.ok(tool, preset.name + " must resolve to a registered platform preset entry.");
+    assert.ok(component.includes('id={"video-tool-" + tool.id}'), "Consolidated platform entries need stable in-page anchors.");
+  }
+  assert.ok(component.includes('"#video-tool-" + preset.tool.id'), "Hub-only platform cards must jump to their real grouped helper, not back to the page top.");
+  assert.ok(component.includes('"#video-cluster-platform-presets"'), "A missing preset fallback must land on the grouped platform directory.");
+});
+
+test("all eight PDF media/runtime diagnostics hide the video upload control", () => {
+  const engine = readFileSync(new URL("../src/components/engines/video-engine.tsx", import.meta.url), "utf8");
+  const start = engine.indexOf("const usesVideoFile =");
+  const end = engine.indexOf(";", start);
+  assert.ok(start >= 0 && end > start, "The VideoEngine file-input policy must exist.");
+  const policy = engine.slice(start, end);
+  for (const id of [
+    "media-capability-checker",
+    "media-runtime-inspector",
+    "ffmpeg-runtime-checker",
+    "media-backend-checker",
+    "webcodecs-video-checker",
+    "mediarecorder-support-checker",
+    "video-codec-support-checker",
+    "media-worker-support-checker",
+  ]) {
+    assert.ok(policy.includes('"' + id + '"'), id + " must not request a video upload.");
+  }
+});
+
+test("browser diagnostic tools require no uploaded media in their guide or FAQ copy", () => {
+  const checker = getToolsByCategory("video").find((tool) => tool.id === "mediarecorder-support-checker");
+  assert.ok(checker);
+  assert.match(videoToolFaqs(checker)[1].answer, /No video or audio file is required/);
+  assert.ok(videoToolGuideSteps(checker)[0].includes("No video or audio file is required"));
+  const backendChecker = getToolsByCategory("video").find((tool) => tool.id === "media-backend-checker");
+  assert.ok(backendChecker);
+  assert.match(videoToolFaqs(backendChecker)[0].answer, /does not upload a video/i);
+  assert.match(videoToolFaqs(backendChecker)[0].answer, /processor readiness/);
+});
+
+test("Video Compressor exposes the generated browser WebM as a downloadable file", () => {
+  const engine = readFileSync(new URL("../src/components/engines/video-engine.tsx", import.meta.url), "utf8");
+  const start = engine.indexOf('} else if (op === "video-compressor") {');
+  const end = engine.indexOf('} else if (op === "video-merger") {', start + 1);
+  assert.ok(start >= 0 && end > start, "Video Compressor branch must exist.");
+  assert.ok(engine.slice(start, end).includes("downloadBlob(blob,"), "The compressed WebM result must be offered as a download.");
+});
+
+test("Video guides describe the real editing and subtitle controls", () => {
+  const tools = getToolsByCategory("video");
+  const byId = (id) => tools.find((tool) => tool.id === id);
+  const trimmer = byId("video-trimmer");
+  const crop = byId("video-crop");
+  const subtitle = byId("video-to-subtitles");
+  assert.ok(trimmer && crop && subtitle);
+  assert.ok(videoToolGuideSteps(trimmer).some((step) => step.includes("start and end positions")));
+  assert.ok(videoToolGuideSteps(crop).some((step) => step.includes("X and Y offsets")));
+  assert.ok(videoToolGuideSteps(subtitle).some((step) => step.includes("SRT file")));
+});
+
+test("Video discovery provides tool-specific instructions for local transcription and compression", () => {
+  const tools = getToolsByCategory("video");
+  const transcription = tools.find((tool) => tool.id === "video-to-text");
+  const compressor = tools.find((tool) => tool.id === "video-compressor");
+  assert.ok(transcription && compressor);
+  assert.ok(videoToolGuideSteps(transcription).some((step) => step.includes("Whisper Base")));
+  assert.ok(videoToolGuideSteps(compressor).some((step) => step.includes("bitrate automatically")));
+});
+
 test("the video hub links only the adjacent Audio, Image and Design categories", () => {
   const component = readFileSync(new URL("../src/components/tools/video-category-discovery.tsx", import.meta.url), "utf8");
   assert.ok(component.includes('href="/tools/audio"'));
   assert.ok(component.includes('href="/tools/image"'));
   assert.ok(component.includes('href="/tools/design"'));
+});
+
+test("browser diagnostics consolidate into the MediaRecorder support checker as specified by the PDF", () => {
+  for (const id of [
+    "ffmpeg-runtime-checker",
+    "media-backend-checker",
+    "media-capability-checker",
+    "media-worker-support-checker",
+  ]) {
+    assert.equal(videoDiscoveryPolicy(id).canonicalPath, "/tools/video/mediarecorder-support-checker", id);
+  }
 });
 
 test("specific Tier C tools resolve to the exact preset destination in the final PDF matrix", () => {
