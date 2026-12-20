@@ -39,3 +39,10 @@ test("running media attachment twice does not duplicate existing scene inputs", 
   assert.equal(scene.layers.length, 1);
   assert.equal(scene.audio.length, 1);
 });
+
+test("photos laid behind a scene that does not place them are announced, once per attach", () => {
+  const result = attachUploadedMediaToScene(SCENE, ["a.png", "b.png"]);
+  assert.ok(result.notes.some((note) => /2 photos were placed behind the scene as a grid/.test(note)));
+  const again = attachUploadedMediaToScene(result.text, ["a.png", "b.png"]);
+  assert.deepEqual(again.notes, [], "nothing new was added, so nothing is announced");
+});

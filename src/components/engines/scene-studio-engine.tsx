@@ -19,7 +19,8 @@ import { withSimReference } from "@/lib/scene-studio/physics-session";
 import { openProject, saveProject } from "@/lib/scene-studio/project";
 import { buildCombinedAiInstructions, buildFixRequest } from "@/lib/scene-studio/prompt";
 import { listBlobZip, MEDIA_ZIP_LIMITS, readBlobZipEntry, writeBlobZip } from "@/lib/scene-studio/blob-zip";
-import { arrangePackage } from "@/lib/scene-studio/media-package";
+import { arrangePackage, isArrangerTextFile } from "@/lib/scene-studio/media-package";
+import { chooseSceneFile, documentTextFiles, readPackageScene, referenceBlock, withoutReferences } from "@/lib/scene-studio/package-scene";
 import type { PackageFile } from "@/lib/scene-studio/media-package";
 import { guessMediaKind, naturalCompare, sceneUsesMedia } from "@/lib/scene-studio/media-refs";
 import type { MediaInfoMap } from "@/lib/scene-studio/media-types";
@@ -156,9 +157,6 @@ const lowMemoryDevice = (): boolean => typeof navigator !== "undefined" && ((nav
 const MEDIA_TOTAL_BYTES = 6 * 1024 * 1024 * 1024;
 const TEXT_EXTENSIONS = ["txt", "md", "csv", "tsv", "json", "xml", "yaml", "yml", "css", "js", "ts", "sql", "log", "ini", "toml", "sh"];
 const isMediaName = (name: string): boolean => guessMediaKind(name) !== undefined;
-
-/** The "attached reference" blocks the screen adds to the prompt for text files; the arranger reads those files itself. */
-const withoutReferences = (prompt: string): string => prompt.replace(/\n*--- Attached reference: [^\n]*---\n[\s\S]*?\n--- End reference ---/g, "").trim();
 
 const PICKABLE = ".glb,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.hdr,.wav,.mp3,.ogg,.m4a,.aac,.flac,.opus,.txt,.md,.csv,.tsv,.json,.jsonc,.json5,.xml,.yaml,.yml,.css,.js,.ts,.sql,.log,.ini,.toml,.sh,.pdf,.docx,.mp4,.mov,.m4v,.webm,.zip";
 
@@ -707,8 +705,11 @@ export function SceneStudioEngine() {
     return true;
   };
 
-  /** The files as the arranger wants them: names and what was found out about each, plus small text files (captions, scripts). */
-  const packageFilesOf = (): PackageFile[] => {
+  /**
+   * The files as the arranger wants them: names and what was found out about each, plus small text files (captions, scripts).
+   * `typed` is the text box: words read out of a Word file or a PDF are handed over like a script.txt would be.
+   */
+  const packageFilesOf = (typed = ""): PackageFile[] => {
     const out: PackageFile[] = [];
     const infoOf = (name: string) => metaRef.current.get(name)?.info;
     for (const name of mediaRef.current.keys()) out.push({ name, ...(infoOf(name) ? { info: infoOf(name) } : {}) });
@@ -723,6 +724,7 @@ export function SceneStudioEngine() {
         }
       }
     }
+    for (const document of documentTextFiles(typed)) if (!out.some((f) => f.name === document.name)) out.push(document);
     return out;
   };
 
@@ -745,7 +747,7 @@ export function SceneStudioEngine() {
     }
     const carried = auto ? importNotes.current : [];
     if (auto) importNotes.current = [];
-    const result = arrangePackage({ files: packageFilesOf(), prompt: withoutReferences(typed.startsWith("{") ? "" : typed) });
+    const result = arrangePackage({ files: packageFilesOf(typed), prompt: withoutReferences(typed.startsWith("{") ? "" : typed) });
     if (result.counts.image + result.counts.video === 0) {
       if (!auto) flash("problem", "Add some photos or video clips first; the story is built from them.");
       else if (carried.length > 0) flash("problem", carried.join("\n"));
@@ -827,7 +829,7 @@ export function SceneStudioEngine() {
       const visual = [...uploadNames].map((name) => guessMediaKind(name)).filter((kind) => kind === "image" || kind === "video");
       if (visual.length >= 2 || visual.includes("video")) {
         // two or more pictures or clips: they are the story, laid out in file-name order and the person's own words
-        const arranged = arrangePackage({ files: packageFilesOf(), prompt: withoutReferences(sceneText) });
+        const arranged = arrangePackage({ files: packageFilesOf(sceneText), prompt: withoutReferences(sceneText) });
         setText(arranged.sceneText);
         setAnalysisText(arranged.sceneText);
         setMade({ summary: arranged.notes[0] ?? "Your files were arranged as a story.", notes: [...arranged.notes.slice(1), ...arranged.problems] });
@@ -1049,6 +1051,8 @@ export function SceneStudioEngine() {
         await importArchive(new Uint8Array(await file.arrayBuffer()), file.name);
         return;
       }
+      const sceneFiles: { name: string; data: Uint8Array; text: string }[] = [];
+      const otherFiles: { name: string; data: Uint8Array }[] = [];
       for (const entry of listing.entries) {
         const name = nameOf(entry.name);
         if (name === "") continue;
@@ -1073,13 +1077,51 @@ export function SceneStudioEngine() {
           continue;
         }
         const data = new Uint8Array(await read.blob.arrayBuffer());
-        if (/^scene\.json$/i.test(name)) {
-          const body = new TextDecoder("utf-8").decode(data);
-          const normalized = normalizeSceneJsonText(body);
-          if (normalized) openedScenes.splice(0, openedScenes.length, { text: normalized, name: file.name.replace(/\.zip$/i, "") });
+        // the scene may be called anything (or sit in a .md file inside a code fence): find it by what is in it
+        let body: string | null = null;
+        if (/\.(?:json|jsonc|json5|txt|md)$/i.test(name)) {
+          try {
+            body = new TextDecoder("utf-8", { fatal: true }).decode(data);
+          } catch {
+            body = null;
+          }
+        }
+        const found = body === null ? { kind: "other" as const } : readPackageScene(name, body);
+        if (found.kind === "scene") {
+          sceneFiles.push({ name, data, text: found.text });
           continue;
         }
-        keepAsset(name, data); // no "attached reference" text: the arranger reads captions, scripts and subtitles from these files itself
+        if (found.kind === "broken") problems.push('"' + name + '" in "' + file.name + '" ' + found.reason + ", so it was not used as the scene.");
+        // a file called scene.json is never kept as a plain file: a saved project uses that name for its own scene
+        if (found.kind === "broken" && /^scene\.(?:json|jsonc|json5)$/i.test(name)) continue;
+        if (keepAsset(name, data)) otherFiles.push({ name, data });
+      }
+      const chosen = chooseSceneFile(sceneFiles.map((f) => ({ name: f.name, size: f.data.length })));
+      if (chosen >= 0) {
+        openedScenes.splice(0, openedScenes.length, { text: sceneFiles[chosen].text, name: file.name.replace(/\.zip$/i, "") });
+        sceneFiles.forEach((other, index) => {
+          if (index === chosen || /^scene\.(?:json|jsonc|json5)$/i.test(other.name)) return;
+          keepAsset(other.name, other.data);
+          problems.push('"' + other.name + '" in "' + file.name + '" is also a scene. "' + sceneFiles[chosen].name + '" was opened; open "' + other.name + '" on its own to use that one instead.');
+        });
+        return;
+      }
+      // no scene inside: documents, notes and prompts are read into the text box as attached reference, as when they are added one by one;
+      // the arranger reads captions, scripts and subtitles from their files itself, so those are not copied there
+      const allNames = listing.entries.map((entry) => nameOf(entry.name));
+      for (const other of otherFiles) {
+        const ext = extensionOf(other.name);
+        if (["csv", "tsv"].includes(ext)) continue;
+        if (["txt", "md"].includes(ext)) {
+          let text: string | undefined;
+          try {
+            text = new TextDecoder("utf-8", { fatal: true }).decode(other.data);
+          } catch {
+            text = undefined;
+          }
+          if (text !== undefined && isArrangerTextFile({ name: other.name, text }, allNames)) continue;
+        }
+        await extractReference(other.name, other.data);
       }
     };
 
@@ -1137,7 +1179,7 @@ export function SceneStudioEngine() {
       setProjectName(openedScene.name);
       setMade(null);
     } else if (sourceBlocks.length > 0) {
-      const context = sourceBlocks.map((item) => "\n\n--- Attached reference: " + item.name + " ---\n" + item.text + "\n--- End reference ---").join("");
+      const context = sourceBlocks.map((item) => referenceBlock(item.name, item.text)).join("");
       setText((current) => {
         const trimmed = current.trim();
         return isSceneJsonText(trimmed) ? (normalizeSceneJsonText(trimmed) ?? trimmed) : (trimmed || "Create a scene using the attached reference material.") + context;
@@ -1289,6 +1331,12 @@ export function SceneStudioEngine() {
   const inputPreview = text.trim();
   const inputIsJson = looksLikeJsonText(inputPreview);
 
+  // a photo or clip that is missing, matched to another file, or added but not shown must be seen, not buried in the details
+  const fileNotices = [...new Set([
+    ...(made?.notes ?? []).filter((note) => /placed behind the scene as a grid/.test(note)),
+    ...shown.issues.filter((issue) => ["media-rebound", "missing-upload", "unknown-media", "unused-upload"].includes(issue.code)).map((issue) => issue.message),
+  ])];
+
   const reviewStatus = viewer
     ? viewerSummary(viewer).replace(/\.$/, "")
     : issueSummary(shown.errors, shown.warnings);
@@ -1311,6 +1359,15 @@ export function SceneStudioEngine() {
               <ChevronLeft className="size-5" />
             </Button>
           </header>
+          {fileNotices.length > 0 && (
+            <section aria-label="Notes about your files" className="space-y-1 rounded-lg border border-border px-3 py-2 text-xs text-muted">
+              <p className="font-medium text-fg">About your files</p>
+              <ul className="list-disc space-y-1 pl-4">
+                {fileNotices.slice(0, 6).map((notice) => <li key={notice}>{notice}</li>)}
+                {fileNotices.length > 6 && <li>{fileNotices.length - 6} more in the details below.</li>}
+              </ul>
+            </section>
+          )}
           <SceneBuildPanel
             key={buildAttempt}
             analysis={shown}

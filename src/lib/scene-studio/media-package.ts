@@ -57,6 +57,18 @@ const clampNumber = (v: number, [lo, hi]: readonly [number, number]): number => 
 
 const kindOf = (f: PackageFile): MediaKind | undefined => f.info?.kind ?? guessMediaKind(f.name, f.info?.duration);
 
+/**
+ * True when `arrangePackage` reads this text file itself (subtitles, a table, a note beside a picture, a script, a list of
+ * captions), so the screen does not need to copy its words into the text box as well.
+ */
+export function isArrangerTextFile(file: PackageFile, allNames: readonly string[]): boolean {
+  if (!TEXT_FILE.test(file.name) || file.text === undefined) return false;
+  if (/\.(srt|vtt|csv|tsv)$/i.test(file.name)) return true;
+  const key = `${folderOf(file.name)}/${stemOf(file.name).toLowerCase()}`;
+  if (allNames.some((n) => guessMediaKind(n) !== undefined && `${folderOf(n)}/${stemOf(n).toLowerCase()}` === key)) return true;
+  return SCRIPT_NAME.test(baseOf(file.name)) || CAPTIONS_NAME.test(baseOf(file.name)) || looksLikeScript(file.text);
+}
+
 /** True when the names look like a package of media (and not a project with its own scene.json). */
 export function looksLikeMediaPackage(names: readonly string[]): boolean {
   if (names.some((n) => /(^|\/)scene\.json$/i.test(n))) return false;

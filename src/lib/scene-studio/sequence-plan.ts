@@ -12,6 +12,7 @@
  */
 import { estimateSpokenLines } from "./captions.ts";
 import type { LayerState } from "./frame-state.ts";
+import { bindDeclaredMedia } from "./media-bind.ts";
 import { guessMediaKind, isMediaFile, mediaIdFor, naturalCompare, resolveMediaRef } from "./media-refs.ts";
 import { MEDIA_RANGES, SEQUENCE_DEFAULTS } from "./media-types.ts";
 import type { CaptionPosition, MediaFit, MediaInfoMap, MediaKind, MediaMotion, MediaTransition, SceneBeat, SceneMedia, SceneSequence, SequenceCaptionStyle, SequencePlane } from "./media-types.ts";
@@ -559,8 +560,13 @@ export interface SceneWithSequence {
  */
 export function withSequence(scene: Scene, files: Iterable<string>, info?: MediaInfoMap): SceneWithSequence {
   if (!scene.sequence || scene.sequence.beats.length === 0) return { scene, plan: null };
-  let plan = planSequence({ sequence: scene.sequence, media: scene.media, sceneDuration: scene.settings.duration, voices: scene.voices, files, info, frame: { width: scene.settings.width, height: scene.settings.height } });
+  // a photo the scene names but the person did not add under that name is matched to the file that means it (and the scene says so)
+  const names = [...files];
+  const bound = bindDeclaredMedia(scene.media, names, info);
+  if (bound.media !== scene.media) scene = { ...scene, media: bound.media };
+  let plan = planSequence({ sequence: scene.sequence, media: scene.media, sceneDuration: scene.settings.duration, voices: scene.voices, files: names, info, frame: { width: scene.settings.width, height: scene.settings.height } });
   plan = withMusic(plan, scene.sequence);
+  if (bound.issues.length > 0) plan = { ...plan, issues: [...bound.issues, ...plan.issues] };
   if (plan.beats.length === 0) return { scene, plan };
   const duration = Math.min(LIMITS.maxDurationSeconds, Math.max(scene.settings.duration, Math.ceil(plan.duration * 10) / 10));
   if (plan.duration > LIMITS.maxDurationSeconds) {
