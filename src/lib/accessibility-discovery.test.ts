@@ -157,7 +157,7 @@ test("each Studio has a complete, verified research content brief", () => {
 test("every displayed WCAG criterion has an official WCAG 2.2 reference anchor", async () => {
   const componentSource = await readFile(new URL("../components/tools/accessibility-discovery.tsx", import.meta.url), "utf8");
   assert.match(componentSource, /https:\/\/www\.w3\.org\/TR\/WCAG22\/#/);
-  const anchorIds = new Set([...componentSource.matchAll(/^\s*"([0-9]+\\.[0-9]+\\.[0-9]+)":/gm)].map((match) => match[1]));
+  const anchorIds = new Set([...componentSource.matchAll(/^\s*"([0-9]+\.[0-9]+\.[0-9]+)":/gm)].map((match) => match[1]));
   const referencedIds = new Set(Object.values(ACCESSIBILITY_STUDIO_CONTENT).flatMap((copy) => copy.criteria.map((criterion) => criterion.id)));
   for (const id of referencedIds) assert.ok(anchorIds.has(id), "Missing WCAG 2.2 anchor for " + id);
 });
