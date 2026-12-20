@@ -447,9 +447,7 @@ export function toolSchema(tool: ToolMeta) {
     "@type": "SoftwareApplication",
     "@id": absoluteSiteUrl(path) + "#softwareapplication",
     name: tool.name,
-    description: tool.category === "accessibility"
-      ? ACCESSIBILITY_STUDIO_CONTENT[tool.id]?.seoDescription ?? tool.description
-      : tool.description,
+    description: tool.description,
     applicationCategory: tool.category === "accessibility" ? "DeveloperApplication" : category?.name ?? tool.category,
     applicationSubCategory: tool.category === "accessibility" ? "Accessibility" : category?.name ?? tool.category,
     ...(tool.category === "accessibility" && ACCESSIBILITY_STUDIO_CONTENT[tool.id]
@@ -542,6 +540,18 @@ function appendFaqPageSchema(
   };
 }
 
+/**
+ * Attach FAQ structured data only to a page that visibly renders the same
+ * questions and answers. Call this from the corresponding Blogs & Guides page,
+ * not from the focused tool interface when the FAQs live in its guide.
+ */
+export function withFaqPageSchema(
+  schema: { "@context"?: string; "@graph"?: unknown[] },
+  faqs: readonly { question: string; answer: string }[],
+) {
+  return appendFaqPageSchema(schema, faqs);
+}
+
 function appendAccessibilityPageEntities(
   schema: { "@context"?: string; "@graph"?: unknown[] },
   name: string,
@@ -571,13 +581,11 @@ function appendAccessibilityPageEntities(
 }
 
 export function accessibilityStudioSchema(tool: ToolMeta) {
-  const copy = ACCESSIBILITY_STUDIO_CONTENT[tool.id];
-  const schema = toolSchema(tool);
   const path = canonicalToolPath(tool);
   return appendAccessibilityPageEntities(
-    schema,
+    toolSchema(tool),
     tool.name,
-    copy?.seoDescription ?? tool.description,
+    tool.description,
     path,
     { "@id": absoluteSiteUrl(path) + "#softwareapplication" },
   );

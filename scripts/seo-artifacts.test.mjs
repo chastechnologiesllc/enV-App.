@@ -134,7 +134,13 @@ test("Accessibility discovery metadata stays separate from the product UI", () =
   const metadata = readFileSync(new URL("../src/lib/seo-metadata.ts", import.meta.url), "utf8");
   const hubRoute = readFileSync(new URL("../src/routes/tools/$category/index.tsx", import.meta.url), "utf8");
   const toolRoute = readFileSync(new URL("../src/routes/tools/$category/$slug.tsx", import.meta.url), "utf8");
+  const toolShell = readFileSync(new URL("../src/components/tools/tool-shell.tsx", import.meta.url), "utf8");
   const content = readFileSync(new URL("../src/lib/accessibility-discovery.ts", import.meta.url), "utf8");
+  const blogRoute = readFileSync(new URL("../src/routes/blog.$slug.tsx", import.meta.url), "utf8");
+  const blogArticles = readFileSync(new URL("../src/data/blog-articles.ts", import.meta.url), "utf8");
+  const allGuides = readFileSync(new URL("../src/routes/blog.all-guides.tsx", import.meta.url), "utf8");
+  const studioGuide = readFileSync(new URL("../src/components/blog/accessibility-studio-guide.tsx", import.meta.url), "utf8");
+  const categoryData = readFileSync(new URL("../src/data/categories.ts", import.meta.url), "utf8");
   const robots = readFileSync(new URL("../public/robots.txt", import.meta.url), "utf8");
   const sitemap = readFileSync(new URL("../public/sitemap-accessibility.xml", import.meta.url), "utf8");
 
@@ -147,7 +153,8 @@ test("Accessibility discovery metadata stays separate from the product UI", () =
   assert.ok(!sitemap.includes("-generator") && !sitemap.includes("-helper"));
   assert.ok(hubRoute.includes("ACCESSIBILITY_HUB_CONTENT.description"), "Accessibility search description must remain in route metadata.");
   assert.ok(hubRoute.includes("accessibilityHubSchema(description, publicTools)"), "Accessibility CollectionPage metadata must remain enabled.");
-  assert.ok(!hubRoute.includes("AccessibilityCategoryDiscovery"), "The accessibility category must use the standard tool-card UI, not the discovery explainer.");
+  assert.ok(!hubRoute.includes("AccessibilityCategoryDiscovery") && !hubRoute.includes("AiCategoryDiscovery"), "Accessibility and AI categories must use the standard tool-card UI without discovery panels.");
+  assert.ok(!hubRoute.includes("components/tools/accessibility-discovery") && !hubRoute.includes("components/tools/ai-category-discovery"), "Category routes must not import long-form discovery panels.");
   assert.ok(hubRoute.includes('{category !== "accessibility" && category !== "ai" ? <p className="mt-1 block'), "Accessibility and AI SEO descriptions must not render in the category header.");
   assert.ok(hubRoute.includes('{category !== "accessibility" && category !== "ai" && meta?.blurb && category !== "video" ?'), "Accessibility, AI and Video discovery blurbs must not render in the category header.");
   assert.ok(hubRoute.includes("VIDEO_CATEGORY_VISIBLE_DESCRIPTION"), "Video must render its short UI description instead of the long SEO description.");
@@ -168,4 +175,24 @@ test("Accessibility discovery metadata stays separate from the product UI", () =
   const fullAudit = readFileSync(new URL("./audit-full-public-discovery.mjs", import.meta.url), "utf8");
   assert.ok(fullAudit.includes('["public/sitemap-accessibility.xml", artifacts.accessibilitySitemap]'), "The rendered discovery crawl must verify the dedicated sitemap file.");
   assert.ok(fullAudit.includes("ACCESSIBILITY_STUDIO_CONTENT[tool.id]?.seoDescription"), "Rendered discovery audit must expect the canonical Studio description.");
+
+  assert.ok(toolShell.includes("const discoveryDescription = offlineAwareToolDescription(tool);"), "Accessibility and AI product summaries must use the regular offline-aware tool description.");
+  assert.ok(!toolShell.includes("AccessibilityStudioDiscovery") && !toolShell.includes("components/tools/accessibility-discovery"), "Individual Accessibility tool pages must not mount the long-form discovery panel.");
+  assert.ok(!toolShell.includes("AiCategoryDiscovery") && !toolShell.includes("components/tools/ai-category-discovery"), "Individual AI tool pages must not mount category explainer content.");
+  assert.ok(blogArticles.includes('slug: "accessibility-studios-guide"'), "The Accessibility category discovery copy must have a dedicated guide.");
+  assert.ok(blogArticles.includes('slug: "ai-micro-tools-guide"'), "The AI category description must have a dedicated guide.");
+  assert.ok(blogArticles.includes("ACCESSIBILITY_HUB_CONTENT.intro") && blogArticles.includes("ACCESSIBILITY_HUB_CONTENT.faqs"), "The Accessibility overview and FAQs must be retained in the category guide.");
+  assert.ok(blogArticles.includes("ACCESSIBILITY_HUB_CLUSTERS") && blogArticles.includes("accessibilityStudioLinks"), "All Accessibility Studio clusters must link to their full guide and tool.");
+  assert.ok(blogArticles.includes("aiCategory?.description") && blogArticles.includes("aiCategory?.blurb"), "The AI category's description and blurb must be preserved in the guide.");
+  assert.ok(content.includes("ACCESSIBILITY_HUB_CONTENT") && content.includes("ACCESSIBILITY_HUB_CLUSTERS") && content.includes("ACCESSIBILITY_STUDIO_CONTENT"), "The underlying Accessibility discovery data must remain intact.");
+  assert.ok(categoryData.includes('id: "ai"'), "The AI category registry entry must remain intact.");
+  assert.ok(allGuides.includes('article.kind === "category-guide"'), "The all-guides directory must surface category guides.");
+  assert.ok(blogRoute.includes("AccessibilityStudioGuide tool={tool}"), "Each Accessibility Studio reference must render on its Blogs & Guides page.");
+  assert.ok(blogRoute.includes('slug: "ai-micro-tools-guide"'), "AI user guides must link to the AI category guide.");
+  assert.ok(blogRoute.includes("withFaqPageSchema(schema, visibleFaqs)"), "Accessibility FAQ structured data must follow the FAQ content to visible guide pages.");
+  assert.ok(blogRoute.includes("section.faqs ?? []"), "Category-guide FAQ schema must use the same FAQs as the rendered article.");
+  for (const field of ["copy.answer", "guide.intro", "guide.howTo", "copy.capabilities", "copy.criteria", "guide.useCases", "guide.examples", "guide.limitations", "guide.privacy", "copy.faqs", "guide.faqs"]) {
+    assert.ok(studioGuide.includes(field), "The Accessibility Studio guide must retain " + field + ".");
+  }
+
 });

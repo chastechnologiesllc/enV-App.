@@ -9,7 +9,6 @@ import { ADSTERRA_TOKEN_FALLBACK_CHANGED_EVENT, getAdsterraTokenFallback, setAds
 import { recordAnalyticsEvent, recordToolExecutionResult } from "@/lib/analytics/client";
 import { toolDocumentationPath } from "@/lib/tool-documentation";
 import { getRelatedTools, getToolById, toolPath } from "@/lib/registry";
-import { ACCESSIBILITY_STUDIO_CONTENT } from "@/lib/accessibility-discovery";
 import { accessibilityPeerStudioIds } from "@/lib/accessibility-discovery";
 import { applyViewMode, usePrefs } from "@/lib/storage";
 import { CATEGORY_MAP } from "@/data/categories";
@@ -58,22 +57,14 @@ export function ToolShell({
     if (tool.category === "accessibility") {
       return accessibilityPeerStudioIds(tool.id)
         .map((id) => getToolById(id))
-        .filter((item): item is ToolMeta => Boolean(item))
-        .map((item) => ({
-          ...item,
-          description: ACCESSIBILITY_STUDIO_CONTENT[item.id]?.seoDescription ?? item.description,
-        }));
+        .filter((item): item is ToolMeta => Boolean(item));
     }
     return getRelatedTools(tool, Number.MAX_SAFE_INTEGER);
   }, [tool]);
   const [visibleRelatedCount, setVisibleRelatedCount] = useState(6);
   const [productionTool, setProductionTool] = useState<ToolMeta | null>(null);
   const note = disclaimerText(tool);
-  const discoveryDescription = tool.category === "video"
-    ? tool.description
-    : tool.category === "accessibility"
-      ? ACCESSIBILITY_STUDIO_CONTENT[tool.id]?.seoDescription ?? offlineAwareToolDescription(tool)
-      : offlineAwareToolDescription(tool);
+  const discoveryDescription = offlineAwareToolDescription(tool);
   const toolAdEligible = isAdsterraQualifiedTool(tool);
   const adsterraQualified = import.meta.env.VITE_ADSTERRA_ENABLED === "true" && toolAdEligible;
   const [adsterraConsent, setAdsterraConsentState] = useState(getAdsterraConsent);

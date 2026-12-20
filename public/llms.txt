@@ -10,7 +10,7 @@
 ## Primary pages
 - [Home](https://envtools.store/): Official enV marketplace overview, workspaces, and online tool discovery.
 - [All tools](https://envtools.store/tools): Search and browse available tools.
-- [Blogs and guides](https://envtools.store/blog): Product articles and detailed tool documentation.
+- [Blogs and guides](https://envtools.store/blog): Category guides, product articles, and detailed tool documentation.
 - [About enV](https://envtools.store/about): Platform and company information.
 - [Pricing](https://envtools.store/pricing): Usage and token-pricing explanations.
 - [Help center](https://envtools.store/help): Tool use, troubleshooting, and support answers.
@@ -6275,6 +6275,10 @@
 - [Z-Score Calculator guide](https://envtools.store/blog/tool-math-z-score-calculator): How to use Z-Score Calculator: Use Z-Score Calculator to calculate results from the… · Task: Calculate z-score from the values… · math-z-score-calculator
 - [Z-Score Calculator guide](https://envtools.store/blog/tool-z-score-calculator): How to use Z-Score Calculator: Use Z-Score Calculator to calculate results from the values you… · Task: Calculate a z-score from a value,… · z-score-calculator
 - [Zip any file guide](https://envtools.store/blog/tool-zip-any-file): How to use Zip any file: Create ZIP archives from files or folders, or extract an archive.
+
+## Category guides
+- [Accessibility Studios: a practical WCAG 2.2 guide](https://envtools.store/blog/accessibility-studios-guide): Explore eight browser-based Studios for WCAG 2.2 contrast, alt text, focus, readability, ARIA, motion, keyboard access, and accessible forms.
+- [enV AI micro-tools: what they do and how to choose them](https://envtools.store/blog/ai-micro-tools-guide): Draft and refine short text such as titles, bios, captions and prompts. Each tool explains whether it uses local templates or optional AI assistance.
 
 ## Product articles
 - [A privacy-first approach to everyday online tools](https://envtools.store/blog/a-more-private-way-to-use-online-tools): How enV aims to make processing choices clear, favor on-device work where practical, and set accurate expectations when a feature depends on a server or external provider.

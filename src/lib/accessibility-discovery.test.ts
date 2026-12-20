@@ -166,7 +166,7 @@ test("Studio discovery data retains explicit WCAG criterion identifiers and leve
   }
 });
 
-test("Accessibility structured data retains canonical discovery metadata without hidden FAQ markup", () => {
+test("Accessibility structured data describes the visible tools without FAQ-only hidden content", () => {
   const tools = getToolsByCategory("accessibility");
   assert.equal(tools.length, 8);
   for (const tool of tools) {
@@ -184,15 +184,15 @@ test("Accessibility structured data retains canonical discovery metadata without
     assert.ok(page && page.mainEntity?.["@id"] === application["@id"], tool.id + " WebPage must reference its SoftwareApplication");
     assert.ok(graph.some((node) => node["@type"] === "BreadcrumbList"), tool.id + " must have a breadcrumb graph");
     assert.ok(organization?.["@id"], tool.id + " schema must include the canonical Organization");
-    assert.ok(!graph.some((node) => node["@type"] === "FAQPage"), tool.id + " must not publish hidden page copy as FAQ structured data");
+    assert.ok(!graph.some((node) => node["@type"] === "FAQPage"), tool.id + " must not publish FAQ markup for FAQ copy that is not shown on the page");
   }
   const hubGraph = accessibilityHubSchema(ACCESSIBILITY_HUB_CONTENT.description, tools)["@graph"] as Array<Record<string, any>>;
   const hubPage = hubGraph.find((node) => node["@type"] === "WebPage");
-  assert.ok(!hubGraph.some((node) => node["@type"] === "FAQPage"), "Hub FAQ copy remains in discovery source data but is not marked up as visible page content");
+  assert.ok(!hubGraph.some((node) => node["@type"] === "FAQPage"), "Hub must not publish FAQ markup for FAQ copy that is not shown on the page");
   assert.equal(hubPage?.url, "https://envtools.store/tools/accessibility");
   const hubCollection = hubGraph.find((node) => node["@type"] === "CollectionPage");
   const hubItems = hubCollection?.mainEntity?.itemListElement ?? [];
-  assert.equal(hubItems.length, 8, "Accessibility hub must link to exactly eight canonical Studio pages");
+  assert.equal(hubItems.length, 8, "Accessibility hub must retain links to exactly eight canonical Studio pages");
   assert.deepEqual(
     hubItems.map((item: any) => item.url).sort(),
     tools.map((tool) => "https://envtools.store" + canonicalToolPath(tool)).sort(),

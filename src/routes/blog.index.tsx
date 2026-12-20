@@ -19,11 +19,11 @@ export const Route = createFileRoute("/blog/")({
     view: search.view === "articles" ? "articles" as const : undefined,
   }),
   head: () => seoPageHead({
-    title: "enV Blogs & Guides | Tool Documentation and Product Articles",
-    description: "Read practical guides for enV tools, understand how individual utilities work, and explore product notes about privacy, usage, and the platform.",
+    title: "enV Blogs & Guides | Category Guides and Tool Documentation",
+    description: "Read category guides for Accessibility and AI, complete enV tool instructions, and product articles about privacy, usage, and the platform.",
     path: "/blog",
     ...blogIndexSocialCard(),
-    structuredData: pageSchema("enV Blogs and Guides", "Practical tool documentation and product articles from enV.", "/blog", "CollectionPage")
+    structuredData: pageSchema("enV Blogs and Guides", "Category guides, practical tool documentation, and product articles from enV.", "/blog", "CollectionPage")
   }),
   component: BlogIndex,
 });
@@ -73,6 +73,8 @@ function BlogIndex() {
           section.heading,
           ...section.paragraphs,
           ...(section.bullets ?? []),
+          ...(section.links ?? []).flatMap((link) => [link.label, link.description ?? ""]),
+          ...(section.faqs ?? []).flatMap((faq) => [faq.question, faq.answer]),
         ]),
       ].join(" ").toLocaleLowerCase();
       return searchable.includes(q);
@@ -107,7 +109,7 @@ function BlogIndex() {
             </label>
           </div>
           <p className="max-w-3xl text-base leading-7 text-muted">
-            Full documentation for enV tools, practical instructions for using them,
+            Category-level guidance for Accessibility and AI, full documentation for enV tools,
             and product articles about how the toolkit works. Each tool guide is
             linked to the tool's actual catalogue entry.
           </p>
@@ -122,7 +124,7 @@ function BlogIndex() {
                 href="/blog?view=articles"
                 className="text-sm font-semibold text-accent underline underline-offset-4 hover:text-fg"
               >
-                Browse product articles
+                Browse articles and guides
               </a>
             </div>
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -248,14 +250,14 @@ function BlogIndex() {
               </div>
             ) : null}
           </section>
-          <section aria-labelledby="featured-product-articles" className="mt-10 border-t border-border pt-6">
+          <section aria-labelledby="featured-articles-and-guides" className="mt-10 border-t border-border pt-6">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <div>
-                <h2 id="featured-product-articles" className="text-xl font-semibold tracking-tight text-fg">Product articles</h2>
-                <p className="mt-1 text-sm text-muted">Direct links to enV product, privacy and usage articles.</p>
+                <h2 id="featured-articles-and-guides" className="text-xl font-semibold tracking-tight text-fg">Articles and category guides</h2>
+                <p className="mt-1 text-sm text-muted">Explore product notes alongside Accessibility and AI category guides.</p>
               </div>
               <a href="/blog?view=articles" className="text-sm font-semibold text-accent underline underline-offset-4">
-                Browse article collection
+                Browse articles and guides
               </a>
             </div>
             <ul className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -283,9 +285,9 @@ function BlogIndex() {
               </a>
             </div>
             <div className="max-w-3xl">
-              <h2 className="text-2xl font-semibold tracking-tight text-fg">Articles &amp; product guides</h2>
+              <h2 className="text-2xl font-semibold tracking-tight text-fg">Articles &amp; category guides</h2>
               <p className="mt-2 text-sm leading-6 text-muted">
-                Long-form explanations of enV's product principles, privacy, security, and design decisions.
+                Long-form explanations of enV's product principles, privacy, security, Accessibility workflows, and AI micro-tools.
                 Use the search field to find an article by its title or subject.
               </p>
             </div>

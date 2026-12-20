@@ -705,6 +705,7 @@ assert.ok(!result.llms.includes("Search names such as"), "llms.txt must not publ
 assert.match(result.llms, /## Public tool categories/);
 assert.match(result.llms, /## Canonical public tool pages/);
 assert.match(result.llms, /## All public tool guides/);
+assert.match(result.llms, /## Category guides/);
 assert.match(result.llms, /## Product articles/);
 for (const path of [
   "/contact", "/help", "/privacy", "/terms", "/disclaimer",
