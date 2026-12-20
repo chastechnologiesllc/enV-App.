@@ -10,7 +10,7 @@ export type AccessibilityStudioDiscoveryCopy = {
 };
 
 export const ACCESSIBILITY_HUB_CONTENT = {
-  title: "Accessibility Tools: 8 WCAG 2.2 Studios | enV",
+  title: "Accessibility Tools: 8 Local WCAG 2.2 Studios | enV",
   description: "Explore eight browser-based Studios for WCAG 2.2 contrast, alt text, focus, readability, ARIA, motion, keyboard access, and accessible forms.",
   intro: "enV groups web-accessibility work into eight focused Studios: color contrast, alternative text, focus states, text readability, ARIA semantics, reduced motion, keyboard navigation, and form accessibility. Each Studio brings together related checks and practical workflow tools, with CSS or Tailwind exports and JSON or CSV reports where those outputs are supported. Results help surface issues in submitted snippets and settings, but they are not a conformance certificate; complete-page review, keyboard testing, assistive-technology checks, and feedback from people with disabilities remain important.",
   faqs: [
@@ -24,7 +24,7 @@ export const ACCESSIBILITY_HUB_CONTENT = {
     },
     {
       question: "Which Studio checks WCAG 2.2 contrast alongside APCA?",
-      answer: "Color Contrast Studio presents WCAG contrast results alongside APCA, offers color adjustments and previews, and exports CSS or Tailwind tokens. APCA is an additional perceptual measure; it is not a WCAG 2.2 success criterion and should not replace the WCAG contrast requirements.",
+      answer: "Color Contrast Studio presents WCAG contrast results alongside APCA, offers color adjustments, color-vision previews and a labelled CVD starter palette, and exports CSS or Tailwind tokens. APCA is supplementary perceptual guidance, not a WCAG 2.2 success criterion.",
     },
     {
       question: "Which Accessibility Studios support report or code exports?",
@@ -59,13 +59,13 @@ export const ACCESSIBILITY_HUB_CLUSTERS = [
 export const ACCESSIBILITY_STUDIO_CONTENT: Record<string, AccessibilityStudioDiscoveryCopy> = {
   "contrast-checker": {
     seoTitle: "Color Contrast Studio: WCAG 2.2 + APCA Checker | enV",
-    seoDescription: "Compare WCAG 2.2 contrast with APCA, test UI color pairs and simulate color-vision differences; export reusable CSS and Tailwind color tokens.",
-    answer: "Color Contrast Studio compares WCAG 2.2 contrast results with APCA, suggests one-click color adjustments, previews pairs across multiple interface surfaces, and exports CSS or Tailwind tokens. Use WCAG results when checking WCAG requirements; APCA is an additional perceptual signal, not a WCAG success criterion. Re-test actual text, icons, states, and backgrounds in their rendered context.",
+    seoDescription: "Check WCAG 2.2 contrast with APCA, preview color-vision variants, generate a labelled palette, and export CSS or Tailwind tokens.",
+    answer: "Color Contrast Studio compares WCAG 2.2 contrast results with APCA, suggests color corrections, previews color-vision differences, generates a labelled starter palette with CSS/JSON exports, and previews common interface surfaces. APCA is supplementary, not a WCAG success criterion; labels and patterns must still carry meaning.",
     capabilities: [
       "Enter foreground, background, and canvas colors in HEX, RGB/RGBA, or HSL/HSLA formats; the canvas setting lets the checker composite alpha transparency before comparing the displayed pair.",
       "Compare the rendered pair against selected WCAG 2.2 text or non-text targets, and keep the additional APCA-W3 perceptual score separate from formal WCAG pass/fail.",
       "Apply suggested foreground or background adjustments, then review the updated pair across sample buttons, links, cards, and fields in the local multi-surface preview.",
-      "Use the color-vision preview to explore protanopia, deuteranopia, tritanopia, and achromatopsia approximations, then check whether essential information is also conveyed without color.",
+      "Preview protanopia, deuteranopia, tritanopia, and achromatopsia approximations; generate and export a labelled CVD-aware starter palette with a different marker cue for each category.",
       "Export CSS custom properties, Tailwind tokens, or JSON token data generated from the values you entered for further review in the actual design system.",
     ],
     criteria: [
@@ -80,6 +80,10 @@ export const ACCESSIBILITY_STUDIO_CONTENT: Record<string, AccessibilityStudioDis
       {
         question: "Does a passing color pair prove that the whole interface is accessible?",
         answer: "No. Recheck real text sizes, icons, component boundaries, states, images, gradients, and every background where the colors appear. Contrast is one part of an accessibility review, not a complete conformance test.",
+      },
+      {
+        question: "Does the color-vision starter palette guarantee that every category is distinguishable?",
+        answer: "No. It is a labelled starting point with approximate transformation previews. Add direct labels, patterns or marker shapes, check contrast in context, and test the actual chart or component with people who use it.",
       },
     ],
   },
@@ -136,13 +140,13 @@ export const ACCESSIBILITY_STUDIO_CONTENT: Record<string, AccessibilityStudioDis
   },
   "text-readability-checker": {
     seoTitle: "Text & Readability Studio: Readability Checker | enV",
-    seoDescription: "Check readability estimates, simplify wording, and review text size, line height, spacing, and zoom-related readability risks in one Studio.",
-    answer: "Text & Readability Studio reports multiple readability estimates, drafts simpler wording, and checks type scale, line height, text spacing, and zoom-related risks. The scores are heuristics rather than a grade of whether people understand the content. Review technical accuracy and test with the intended audience; also verify that user-applied text-spacing overrides do not hide or clip content.",
+    seoDescription: "Compare readability scores, draft plainer copy, convert px/rem text sizing, and preview spacing and zoom-related risks in one Studio.",
+    answer: "Text & Readability Studio reports English-language Flesch Reading Ease, Flesch-Kincaid and approximate Gunning Fog estimates, compares two drafts, converts px and rem sizes, and generates fluid type and line-height CSS. It also previews WCAG text-spacing values. Scores are editing heuristics, not measures of comprehension; verify the real layout and ask intended readers to review clarity.",
     capabilities: [
-      "Calculate English-language Flesch Reading Ease and approximate Flesch-Kincaid grade estimates alongside basic word, sentence, and syllable counts for the submitted copy.",
+      "Calculate English-language Flesch Reading Ease, approximate Flesch-Kincaid grade and heuristic Gunning Fog estimates alongside word, sentence, syllable and estimated complex-word counts. Generate a plain-language draft, fluid font-size scale CSS, or line-height scale CSS.",
       "Use the local plain-language helper to suggest selected phrase substitutions, then inspect each edit for meaning, accuracy, tone, and specialist terminology.",
-      "Check supplied font-size and line-height values and preview sample text with adjustable size and leading to spot possible presentation problems.",
-      "Use the result as an editing signal alongside headings, labels, text-spacing and zoom tests; the numeric score does not measure comprehension or conformance.",
+      "Convert px and rem font sizes using an editable root size, inspect unitless or px line-height ratios, and preview text at 320 CSS pixels with WCAG 2.2 SC 1.4.12 spacing values.",
+      "Compare two English drafts side by side using the same Flesch and Gunning Fog estimates; treat score changes as editing signals, not proof of clearer meaning, comprehension or conformance.",
       "Review the content with intended readers and test the rendered page at resize and zoom levels, including user-applied text-spacing overrides.",
     ],
     criteria: [

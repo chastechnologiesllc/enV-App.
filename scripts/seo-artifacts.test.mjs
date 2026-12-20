@@ -130,8 +130,9 @@ test("Accessibility hub and Studio pages expose one canonical, server-rendered d
   assert.ok(discovery.includes("ACCESSIBILITY_STUDIO_CONTENT[tool.id]") || discovery.includes("accessibilityStudioDiscoveryForId(tool.id)"));
   assert.ok(toolRoute.includes("<AccessibilityStudioDiscovery tool={tool} />"));
   assert.ok(toolRoute.includes("robots: " + '"noindex,follow"'));
-  assert.ok(metadata.includes('return appendFaqPageSchema(toolSchema(tool), copy?.faqs ?? [])'));
-  assert.ok(metadata.includes('appendFaqPageSchema(base, ACCESSIBILITY_HUB_CONTENT.faqs)'));
+  assert.ok(metadata.includes('const faqs = [...(copy?.faqs ?? []), ...(guide?.faqs ?? [])];'), "Studio FAQ schema must combine the visible Studio and guide FAQ sets.");
+  assert.ok(metadata.includes('const schema = appendFaqPageSchema(toolSchema(tool), faqs);'), "Studio FAQ schema must be appended to the SoftwareApplication graph.");
+  assert.ok(metadata.includes('const schema = appendFaqPageSchema(base, ACCESSIBILITY_HUB_CONTENT.faqs);'), "Hub FAQ schema must mirror the visible hub FAQ set.");
   assert.match(discovery, /A clean snippet is not proof of conformance/);
   assert.match(content, /APCA is an additional perceptual measure; it is not a WCAG 2.2 success criterion/);
   assert.ok(toolRoute.includes("accessibilityModeFromToolId(slug)"), "Legacy action routes must preserve the selected workflow when they resolve to the canonical Studio.");

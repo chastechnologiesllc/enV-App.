@@ -5,7 +5,7 @@ import { ToolShell } from "@/components/tools/tool-shell";
 import { ToolEngine } from "@/components/tools/tool-engine";
 import { AccessibilityStudioDiscovery } from "@/components/tools/accessibility-discovery";
 import { ACCESSIBILITY_STUDIO_CONTENT } from "@/lib/accessibility-discovery";
-import { accessibilityKindFromToolId, accessibilityStudioForKind, accessibilityModeFromToolId } from "@/lib/accessibility-studios";
+import { accessibilityKindFromToolId, accessibilityStudioForKind, accessibilityModeFromToolId, accessibilityRedirectModeFromToolId, accessibilityOperationFromToolId } from "@/lib/accessibility-studios";
 import { preloadToolEngine } from "@/lib/tool-engine-preload";
 import { prepareOfflineToolPackage } from "@/lib/offline/tool-package-client";
 import { getToolByPath, getToolById, getSearchableTools, getToolsByCategory } from "@/lib/registry";
@@ -176,7 +176,7 @@ function Tool() {
       return <Navigate
         to="/tools/$category/$slug"
         params={{ category: "accessibility", slug: studio.slug }}
-        search={{ mode: mode ?? (slug.startsWith("color-blindness-") ? "vision" : accessibilityModeFromToolId(slug)), action: undefined, op: undefined }}
+        search={{ mode: mode ?? accessibilityRedirectModeFromToolId(slug), action: undefined, op: op ?? accessibilityOperationFromToolId(slug) }}
         replace
       />;
     }

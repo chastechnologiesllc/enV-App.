@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import {
   ACCESSIBILITY_HUB_CLUSTERS,
@@ -9,7 +10,7 @@ import {
 } from "./accessibility-discovery.ts";
 import { ACCESSIBILITY_STUDIO_GUIDES, accessibilityStudioGuideForId } from "./accessibility-studio-guides.ts";
 import { getToolsByCategory } from "./registry.ts";
-import { accessibilityHubSchema, accessibilityStudioSchema } from "./seo-metadata.ts";
+import { accessibilityHubSchema, accessibilityStudioSchema, canonicalToolPath } from "./seo-metadata.ts";
 
 const expectedStudioIds = [
   "contrast-checker",
@@ -48,10 +49,68 @@ test("each canonical Studio has distinct, concise search metadata and a self-con
   }
 });
 
+test("hub metadata and Text Studio scoring match the research and implemented controls", () => {
+  const wordCount = (value: string) => value.trim().split(/\s+/).filter(Boolean).length;
+  assert.ok(ACCESSIBILITY_HUB_CONTENT.title.length >= 50 && ACCESSIBILITY_HUB_CONTENT.title.length <= 60);
+  assert.ok(wordCount(ACCESSIBILITY_HUB_CONTENT.intro) >= 60 && wordCount(ACCESSIBILITY_HUB_CONTENT.intro) <= 90);
+  const textCopy = ACCESSIBILITY_STUDIO_CONTENT["text-readability-checker"];
+  const textGuide = accessibilityStudioGuideForId("text-readability-checker");
+  assert.match(textCopy.answer, /Gunning Fog/i);
+  assert.ok(textCopy.capabilities.some((item) => /Gunning Fog/i.test(item)));
+  assert.ok(textCopy.capabilities.some((item) => /fluid font-size scale CSS/i.test(item)));
+  assert.ok(textCopy.capabilities.some((item) => /line-height scale CSS/i.test(item)));
+  assert.ok(textCopy.capabilities.some((item) => /px and rem font sizes using an editable root size/i.test(item)));
+  assert.ok(textCopy.capabilities.some((item) => /compare two English drafts side by side/i.test(item)));
+  assert.ok(textGuide?.howTo.some((step) => /root font size in px/i.test(step)));
+  assert.ok(textGuide?.howTo.some((step) => /320 CSS pixels/i.test(step)));
+  assert.ok(textGuide?.examples.some((example) => /1rem/.test(example.input) && /16px/.test(example.expectedOutput) && /1rem/.test(example.expectedOutput)));
+  assert.ok(textCopy.capabilities.some((item) => /1\.4\.12|text-spacing values/i.test(item)));
+  assert.ok(textGuide?.howTo.some((step) => /Gunning Fog/i.test(step)));
+  assert.ok(textGuide?.howTo.some((step) => /fluid font-size scale CSS/i.test(step) && /line-height scale CSS/i.test(step)));
+  assert.ok(textGuide?.howTo.some((step) => /SC 1\.4\.12/i.test(step)));
+  assert.ok(textGuide?.limitations.includes("syllable heuristic"));
+  assert.ok(textGuide?.faqs.some((faq) => /Gunning Fog/i.test(faq.question)));
+});
+
+test("Accessibility marketing copy avoids unsupported account and pricing claims", async () => {
+  const tools = getToolsByCategory("accessibility");
+  const copy = [
+    ACCESSIBILITY_HUB_CONTENT.title,
+    ACCESSIBILITY_HUB_CONTENT.description,
+    ACCESSIBILITY_HUB_CONTENT.intro,
+    ...ACCESSIBILITY_HUB_CONTENT.faqs.flatMap((faq) => [faq.question, faq.answer]),
+    ...Object.values(ACCESSIBILITY_STUDIO_CONTENT).flatMap((studio) => [
+      studio.seoTitle, studio.seoDescription, studio.answer,
+      ...studio.capabilities,
+      ...studio.faqs.flatMap((faq) => [faq.question, faq.answer]),
+    ]),
+    ...Object.values(ACCESSIBILITY_STUDIO_GUIDES).flatMap((guide) => [
+      guide.intro, ...guide.howTo, ...guide.useCases,
+      ...guide.examples.flatMap((example) => [example.title, example.input, example.expectedOutput, example.note]),
+      guide.limitations, guide.privacy,
+      ...guide.faqs.flatMap((faq) => [faq.question, faq.answer]),
+    ]),
+    ...tools.map((tool) => tool.description),
+  ].join(" ");
+  assert.doesNotMatch(copy, /\bfree\b|no account|no login|free features/i);
+  assert.doesNotMatch(copy, /nothing is uploaded|nothing was uploaded|no upload/i);
+  const engineSource = await readFile(new URL("../components/engines/accessibility-engine.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(engineSource, /\bfree\b|no account|no login|free features/i);
+  assert.doesNotMatch(engineSource, /nothing is uploaded|nothing was uploaded|no upload/i);
+  assert.match(engineSource, /function ColorVisionPaletteGenerator/);
+  assert.match(engineSource, /Download CSS/);
+  assert.match(engineSource, /Download JSON/);
+  assert.match(engineSource, /function ColorVisionSafetyGuide/);
+});
+
 test("Accessibility FAQs and criteria carry explicit limitations rather than conformance claims", () => {
   assert.equal(ACCESSIBILITY_HUB_CONTENT.faqs.length, 4);
   assert.match(ACCESSIBILITY_HUB_CONTENT.faqs[0].answer, /No\./);
   assert.match(ACCESSIBILITY_STUDIO_CONTENT["contrast-checker"].answer, /not a WCAG success criterion/i);
+  assert.ok(ACCESSIBILITY_STUDIO_CONTENT["contrast-checker"].capabilities.some((item) => /labelled CVD-aware starter palette/i.test(item)));
+  const contrastGuide = accessibilityStudioGuideForId("contrast-checker");
+  assert.ok(contrastGuide?.howTo.some((step) => /labelled starter palette/i.test(step)));
+  assert.ok(ACCESSIBILITY_STUDIO_CONTENT["contrast-checker"].faqs.some((faq) => /color-vision starter palette/i.test(faq.question)));
   assert.match(ACCESSIBILITY_STUDIO_CONTENT["aria-checker"].answer, /approximation/i);
   assert.match(ACCESSIBILITY_STUDIO_CONTENT["text-readability-checker"].answer, /heuristics/i);
   assert.ok(Object.values(ACCESSIBILITY_STUDIO_CONTENT).every((copy) =>
@@ -95,6 +154,14 @@ test("each Studio has a complete, verified research content brief", () => {
   assert.equal(Object.keys(ACCESSIBILITY_STUDIO_GUIDES).length, 8);
 });
 
+test("every displayed WCAG criterion has an official WCAG 2.2 reference anchor", async () => {
+  const componentSource = await readFile(new URL("../components/tools/accessibility-discovery.tsx", import.meta.url), "utf8");
+  assert.match(componentSource, /https:\/\/www\.w3\.org\/TR\/WCAG22\/#/);
+  const anchorIds = new Set([...componentSource.matchAll(/^\s*"([0-9]+\\.[0-9]+\\.[0-9]+)":/gm)].map((match) => match[1]));
+  const referencedIds = new Set(Object.values(ACCESSIBILITY_STUDIO_CONTENT).flatMap((copy) => copy.criteria.map((criterion) => criterion.id)));
+  for (const id of referencedIds) assert.ok(anchorIds.has(id), "Missing WCAG 2.2 anchor for " + id);
+});
+
 test("Accessibility structured data matches visible Studio and hub content", () => {
   const tools = getToolsByCategory("accessibility");
   assert.equal(tools.length, 8);
@@ -109,7 +176,11 @@ test("Accessibility structured data matches visible Studio and hub content", () 
     assert.equal(application.applicationCategory, "DeveloperApplication");
     assert.equal(application.operatingSystem, "Web browser");
     assert.ok(Array.isArray(application.featureList) && application.featureList.length >= 3);
+    assert.deepEqual(application.featureList, ACCESSIBILITY_STUDIO_CONTENT[tool.id].capabilities);
+    assert.equal(application.aggregateRating, undefined, tool.id + " must not publish fabricated AggregateRating data");
+    assert.equal(application.review, undefined, tool.id + " must not publish self-serving review markup");
     assert.ok(page && page.mainEntity?.["@id"] === application["@id"], tool.id + " WebPage must reference its SoftwareApplication");
+    assert.ok(graph.some((node) => node["@type"] === "BreadcrumbList"), tool.id + " must have a breadcrumb graph");
     assert.ok(organization?.["@id"], tool.id + " schema must include the canonical Organization");
     assert.ok(faq && Array.isArray(faq.mainEntity), tool.id + " must publish FAQPage structured data");
     assert.equal(faq.mainEntity.length, visibleFaqs.length, tool.id + " FAQ schema must match the visible FAQ set");
@@ -120,5 +191,13 @@ test("Accessibility structured data matches visible Studio and hub content", () 
   const hubPage = hubGraph.find((node) => node["@type"] === "WebPage");
   assert.equal(hubFaq?.mainEntity?.length, ACCESSIBILITY_HUB_CONTENT.faqs.length);
   assert.equal(hubPage?.url, "https://envtools.store/tools/accessibility");
+  const hubCollection = hubGraph.find((node) => node["@type"] === "CollectionPage");
+  const hubItems = hubCollection?.mainEntity?.itemListElement ?? [];
+  assert.equal(hubItems.length, 8, "Accessibility hub must link to exactly eight canonical Studio pages");
+  assert.deepEqual(
+    hubItems.map((item: any) => item.url).sort(),
+    tools.map((tool) => "https://envtools.store" + canonicalToolPath(tool)).sort(),
+    "Hub ItemList must use all canonical Studio URLs",
+  );
   assert.ok(hubGraph.some((node) => node["@type"] === "BreadcrumbList"));
 });

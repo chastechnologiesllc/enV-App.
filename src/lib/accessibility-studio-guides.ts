@@ -30,7 +30,7 @@ export const ACCESSIBILITY_STUDIO_GUIDES: Record<string, AccessibilityStudioGuid
       "Choose the target that matches the content being reviewed, such as normal text, large text, or qualifying non-text UI elements. Read the criterion beside each result rather than treating every threshold as interchangeable.",
       "Review the WCAG 2.2 ratio and pass/fail result first. APCA-W3 appears as a separate perceptual score and must not be treated as a WCAG pass/fail result.",
       "When a pair fails, inspect the suggested foreground or background lightness/opacity corrections. Apply a suggestion to update the preview, then verify the chosen colors in the real component and its other states.",
-      "Open Preview to inspect the colors across sample surfaces, or Test to compare the original pair with protanopia, deuteranopia, tritanopia, and achromatopsia approximations. Open Generate to copy CSS custom properties, Tailwind tokens, or JSON tokens.",
+      "Open Preview for sample surfaces. In Test, compare protanopia, deuteranopia, tritanopia, and achromatopsia approximations, then review the labelled starter palette and its marker cues. Open Generate to export CSS custom properties, Tailwind tokens, or JSON tokens.",
     ],
     useCases: [
       "Design-system maintainers can review text and surface tokens before adding them to a shared palette, while keeping WCAG thresholds distinct from supplementary APCA guidance.",
@@ -52,7 +52,7 @@ export const ACCESSIBILITY_STUDIO_GUIDES: Record<string, AccessibilityStudioGuid
         note: "Recheck the adjusted token at every real size, state, and background before shipping it.",
       },
     ],
-    limitations: "A color-pair calculation evaluates the supplied colors and selected target; it cannot inspect a complete page, identify every background behind an element, or judge every exception and use of color. The color-vision previews are mathematical approximations, not clinical simulations. APCA-W3 is supplementary perceptual guidance, not a WCAG 2.2 success criterion. Verify images, gradients, hover/focus/disabled states, icons, and real user journeys manually.",
+    limitations: "A color-pair calculation evaluates supplied colors and a selected target; it cannot inspect a complete page or every exception and use of color. Color-vision previews are mathematical approximations, not clinical simulations. The labelled starter palette is a candidate, not a guarantee that every combination is distinguishable in every context. APCA-W3 is supplementary, not a WCAG 2.2 success criterion. Verify images, gradients, component states, icons and real user journeys manually.",
     privacy: "Color values are processed in the browser by this Studio; no file upload is needed for the color-pair workflow. The CSS, Tailwind, and JSON token output is generated from the values you enter. This describes the Studio calculation and is not a platform-wide statement about accounts, analytics, billing, or other enV services.",
     faqs: [
       {
@@ -240,13 +240,13 @@ export const ACCESSIBILITY_STUDIO_GUIDES: Record<string, AccessibilityStudioGuid
     ],
   },
   "text-readability-checker": {
-    intro: "Text & Readability Studio combines English-language readability estimates with a small plain-language drafting helper and presentation checks. Paste copy to review Flesch Reading Ease and an approximate Flesch-Kincaid grade estimate, then inspect font-size and line-height values or preview sample text at different sizes. Scores are editing signals, not measures of comprehension or accessibility by themselves.",
+    intro: "Text & Readability Studio combines English-language readability estimates with a local plain-language drafting helper, px/rem conversion and text-presentation previews. Paste copy to review Flesch Reading Ease, an approximate Flesch-Kincaid grade and a heuristic Gunning Fog estimate, then compare two drafts side by side. Preview text size, a 320 CSS-pixel sample viewport and WCAG text-spacing values. Scores are editing signals, not measures of comprehension or conformance.",
     howTo: [
-      "Paste the English text you want to review into the text field. The Studio calculates word, sentence, and syllable counts alongside Flesch Reading Ease and an approximate Flesch-Kincaid grade estimate.",
-      "Choose Generate to see a plain-language draft. Review each suggested substitution carefully; the helper changes a limited set of phrases and does not verify meaning, tone, or technical accuracy.",
-      "Choose Check, enter a CSS font size in px or rem and a unitless or px line-height value, then inspect the converted size and derived ratio. These values are not WCAG pass/fail thresholds.",
-      "Choose Preview or Test to adjust the sample text size and line height with the sliders. Compare wrapping, clipping, and readability at different settings.",
-      "Use the results as a starting point. Test 200% text resize, 400% zoom and text-spacing overrides in the real page, and ask intended readers to review important content.",
+      "Paste English text into the field. The Studio reports word, sentence and syllable counts, Flesch Reading Ease, an approximate Flesch-Kincaid grade and a Gunning Fog estimate based on an estimated count of words with three or more syllables.",
+      "Choose Generate, then select a plain-language draft, fluid font-size scale CSS, or line-height scale CSS. Review phrase substitutions for meaning, tone, accuracy and specialist terminology; generated CSS is a starting point, not a conformance verdict.",
+      "Choose Check, enter a CSS font size in px or rem, set the root font size in px, and inspect px/rem equivalents. Enter a unitless or px line-height value to review its ratio; these inputs are not WCAG pass/fail thresholds.",
+      "Choose Preview to compare two draft scores. Preview or Test adjusts sample size and line height; constrain the font-size sample to 320 CSS pixels and enable the SC 1.4.12 values: 1.5 line height, 2em paragraph spacing, 0.12em letter spacing and 0.16em word spacing.",
+      "Use the preview to spot wrapping, overlap and clipping in the sample. Test 200% text resize and 400% viewport zoom/reflow in the real page, then ask intended readers to review important content.",
     ],
     useCases: [
       "UX writers can identify long sentences and wordy phrases in interface copy, then edit the draft while preserving necessary product or legal meaning.",
@@ -263,12 +263,12 @@ export const ACCESSIBILITY_STUDIO_GUIDES: Record<string, AccessibilityStudioGuid
       },
       {
         title: "Text presentation",
-        input: "Font size: 16px · Line height: 1.5",
-        expectedOutput: "The Studio reports the supplied size and line-height relationship and lets you preview text with adjustable size and leading.",
+        input: "Font size: 1rem · Root font size: 16px · Line height: 1.5",
+        expectedOutput: "The checker reports 16px and 1rem equivalents with a 16px root size, then shows the line-height ratio. Preview can compare drafts and apply the specified text-spacing values.",
         note: "A particular font size or line-height is not, by itself, a WCAG pass/fail result.",
       },
     ],
-    limitations: "The readability formulas are English-language estimates based on text features such as sentence length and syllables; they do not measure comprehension, factual accuracy, tone, prior knowledge, or translation quality. The plain-language helper only changes a limited set of phrases and can alter nuance. A CSS value check cannot determine whether a complete layout clips content or remains usable at zoom and text-spacing overrides.",
+    limitations: "The readability formulas are English-language estimates based on sentence length, syllables and an estimated count of complex words; Gunning Fog uses a simple three-syllable heuristic and may misclassify names or specialist terms. Scores and side-by-side comparisons do not measure comprehension, accuracy, tone or translation quality. The phrase helper can alter nuance. The px/rem and 320px previews are samples, not tests of a complete page at zoom or user overrides.",
     privacy: "Text and CSS values entered for the Studio's readability and presentation workflows are processed in the browser. The drafting helper applies its local phrase substitutions to the text you provide. Do not interpret this workflow-specific statement as a claim about account, analytics, or every service offered by enV.",
     faqs: [
       {
@@ -290,6 +290,10 @@ export const ACCESSIBILITY_STUDIO_GUIDES: Record<string, AccessibilityStudioGuid
       {
         question: "Can a readability formula determine whether copy is accessible?",
         answer: "No. A formula can highlight sentence and word patterns, but accessibility also depends on structure, meaning, language, context, and reader needs. Combine estimates with clear headings, descriptive links, understandable instructions, and feedback from intended readers.",
+      },
+      {
+        question: "How does the approximate Gunning Fog estimate work?",
+        answer: "It uses average sentence length and an estimated count of words with three or more syllables. This Studio uses a simple syllable heuristic rather than a full linguistic dictionary, so treat the index as a directional editing signal and review technical terms and names yourself.",
       },
     ],
   },

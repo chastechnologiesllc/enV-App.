@@ -334,7 +334,7 @@ assert.match(shell, /setAccessAttemptNonce\(\(value\) => value \+ 1\)/, "A settl
 assert.match(shell, /isToolExecutionActionLabel/, "Every standard tool must use the shared execution-action classifier.");
 assert.match(shell, /data-env-tool-operation/, "Tool authors must be able to mark non-operation controls explicitly.");
 assert.match(executionActions, /NON_OPERATION_CONTROL_LABEL/, "Routine navigation such as See more must not open billing or ads.");
-assert.match(worldLabRoute, /<ToolViewAnalytics toolId=\{tool\.id\} \/><ToolShell tool=\{tool\}/, "The World Lab route must pass through shared page-view analytics and the common gated ToolShell.");
+assert.match(worldLabRoute, /<ToolViewAnalytics toolId=\{tool\.id\} \/>\s*<ToolShell tool=\{tool\}/, "The World Lab route must pass through shared page-view analytics and the common gated ToolShell.");
 assert.match(worldLab, /useToolExecutionTelemetry/, "World Lab solver actions must report their actual execution outcomes.");
 for (const handler of ["runModel", "startDropWithSelectedSolid", "startActuatorWithSelectedSolid", "startDigitalMotor", "simulateFluidMotion", "calculateChemicalReaction", "runFluidTest", "calculateCircuit"]) {
   const block = worldLab.split("function " + handler + "(")[1]?.split("\n  function ")[0] ?? "";
