@@ -6,7 +6,7 @@ import {
 } from "./live-seo-deployment-wait.mjs";
 
 const ORIGIN = (process.env.VERCEL_DEPLOYMENT_URL || "https://envapp-plum.vercel.app").replace(/\/+$/, "");
-const EXPECTED_TITLE = "enV | Professional Workspaces, Tools & Software";
+const EXPECTED_TITLE = "enV";
 const EXPECTED_SHA = process.env.GITHUB_SHA?.trim() ?? "";
 
 const result = await waitForHomepageDeployment({

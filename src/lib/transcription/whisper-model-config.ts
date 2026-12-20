@@ -6,4 +6,5 @@ export const WHISPER_BASE_MODEL = {
   fileName: "ggml-base-q5_1.bin",
   runtimeUrl: "/__env-local-runtime/whisper-runtime.js",
   workletUrl: "/vendor/whisper/whisper-audio-worklet.js",
+  chunkSeconds: 10,
 } as const;

@@ -3,6 +3,10 @@ import { AppShell } from "@/components/layout/app-shell";
 import { ToolViewAnalytics } from "@/components/tools/tool-view-analytics";
 import { ToolShell } from "@/components/tools/tool-shell";
 import { ToolEngine } from "@/components/tools/tool-engine";
+import { AccessibilityStudioDiscovery } from "@/components/tools/accessibility-discovery";
+import { VideoToolDiscovery } from "@/components/tools/video-category-discovery";
+import { ACCESSIBILITY_STUDIO_CONTENT } from "@/lib/accessibility-discovery";
+import { accessibilityKindFromToolId, accessibilityStudioForKind, accessibilityModeFromToolId, accessibilityRedirectModeFromToolId, accessibilityOperationFromToolId } from "@/lib/accessibility-studios";
 import { preloadToolEngine } from "@/lib/tool-engine-preload";
 import { prepareOfflineToolPackage } from "@/lib/offline/tool-package-client";
 import { getToolByPath, getToolById, getSearchableTools, getToolsByCategory } from "@/lib/registry";
@@ -11,8 +15,9 @@ import { developerActionForLegacySlug, developerModeForLegacySlug, developerStud
 import { isToolUnderProduction } from "@/lib/production-notice";
 import { UnderProductionPage } from "@/components/tools/under-production";
 import { CATEGORY_MAP } from "@/data/categories";
-import { SITE_ORIGIN, seoPageHead, toolSchema, toolSeoTitle, toolSeoDescription, isIndexableTool, canonicalSeoTools, createCanonicalSeoToolResolver, canonicalToolPath } from "@/lib/seo-metadata";
+import { SITE_ORIGIN, seoPageHead, toolSchema, accessibilityStudioSchema, toolSeoTitle, toolSeoDescription, isIndexableTool, canonicalSeoTools, createCanonicalSeoToolResolver, canonicalToolPath, videoToolSchema } from "@/lib/seo-metadata";
 import { toolSocialCard } from "@/lib/seo-social-cards";
+import { videoDiscoveryPolicy, videoToolSeoDescription } from "@/lib/video-discovery";
 
 const seoToolCandidateMap = new Map(getSearchableTools().map((tool) => [tool.id, tool]));
 for (const tool of getToolsByCategory("accessibility")) seoToolCandidateMap.set(tool.id, tool);
@@ -29,6 +34,14 @@ export const Route = createFileRoute("/tools/$category/$slug")({
     const anchorSlug = category === "business" ? businessStudioAnchorSlug(slug) : undefined;
     const matchedTool = getToolByPath(category, slug) ?? (anchorSlug ? getToolByPath("business", anchorSlug) : undefined);
     if (!matchedTool) throw notFound();
+    if (matchedTool.category === "accessibility") {
+      const studio = accessibilityStudioForKind(accessibilityKindFromToolId(matchedTool.id));
+      const canonicalStudioTool = studio ? getToolById(studio.id) : undefined;
+      if (canonicalStudioTool && (canonicalStudioTool.id !== matchedTool.id || category !== "accessibility" || slug !== studio?.slug)) {
+        await preloadToolEngine(canonicalStudioTool).catch(() => undefined);
+        return { communityFeed: null };
+      }
+    }
     if (isToolUnderProduction(matchedTool) || !isIndexableTool(matchedTool)) return { communityFeed: null };
     // Legacy developer URLs redirect to their consolidated Studio; do not preload
     // the compatibility engine that will never be rendered.
@@ -86,6 +99,36 @@ export const Route = createFileRoute("/tools/$category/$slug")({
         canonicalPath = "/tools/" + studioTool.category + "/" + studioTool.slug;
       }
     }
+    if (tool.category === "accessibility") {
+      const studio = accessibilityStudioForKind(accessibilityKindFromToolId(tool.id));
+      const canonicalStudioTool = studio ? getToolById(studio.id) : undefined;
+      if (canonicalStudioTool && (canonicalStudioTool.id !== tool.id || category !== "accessibility" || slug !== studio?.slug)) {
+        return seoPageHead({
+          title: ACCESSIBILITY_STUDIO_CONTENT[canonicalStudioTool.id]?.seoTitle ?? toolSeoTitle(canonicalStudioTool, CANONICAL_SEO_TOOL_PAGES),
+          description: ACCESSIBILITY_STUDIO_CONTENT[canonicalStudioTool.id]?.seoDescription ?? toolSeoDescription(canonicalStudioTool, CANONICAL_SEO_TOOL_PAGES),
+          path: canonicalToolPath(canonicalStudioTool),
+          robots: "noindex,follow",
+          ...toolSocialCard(canonicalStudioTool, CANONICAL_SEO_TOOL_PAGES, "tools"),
+          structuredData: accessibilityStudioSchema(canonicalStudioTool),
+        });
+      }
+    }
+    if (tool.category === "video") {
+      const videoPolicy = videoDiscoveryPolicy(tool.id);
+      if (!videoPolicy.indexable) {
+        const canonicalHead = seoPageHead({
+          title: tool.name + " | enV",
+          description: videoToolSeoDescription(tool),
+          path: videoPolicy.canonicalPath,
+          robots: "noindex,follow",
+          ...toolSocialCard(tool, CANONICAL_SEO_TOOL_PAGES, "tools"),
+        });
+        return {
+          ...canonicalHead,
+          links: [{ rel: "canonical", href: SITE_ORIGIN + videoPolicy.canonicalPath }],
+        };
+      }
+    }
     if (!isIndexableTool(tool)) {
       return seoPageHead({
         title: tool.name + " | enV",
@@ -119,11 +162,19 @@ export const Route = createFileRoute("/tools/$category/$slug")({
       };
     }
     return seoPageHead({
-      title: toolSeoTitle(tool, CANONICAL_SEO_TOOL_PAGES),
-      description: toolSeoDescription(tool, CANONICAL_SEO_TOOL_PAGES),
+      title: tool.category === "accessibility"
+        ? ACCESSIBILITY_STUDIO_CONTENT[tool.id]?.seoTitle ?? toolSeoTitle(tool, CANONICAL_SEO_TOOL_PAGES)
+        : toolSeoTitle(tool, CANONICAL_SEO_TOOL_PAGES),
+      description: tool.category === "accessibility"
+        ? ACCESSIBILITY_STUDIO_CONTENT[tool.id]?.seoDescription ?? toolSeoDescription(tool, CANONICAL_SEO_TOOL_PAGES)
+        : toolSeoDescription(tool, CANONICAL_SEO_TOOL_PAGES),
       path: canonicalPath,
       ...toolSocialCard(tool, CANONICAL_SEO_TOOL_PAGES, "tools"),
-      structuredData: toolSchema(tool)
+      structuredData: tool.category === "accessibility"
+        ? accessibilityStudioSchema(tool)
+        : tool.category === "video"
+          ? videoToolSchema(tool)
+          : toolSchema(tool)
     });
   },
   component: Tool,
@@ -140,6 +191,18 @@ function Tool() {
   const anchorSlug = category === "business" ? businessStudioAnchorSlug(slug) : undefined;
   const tool = getToolByPath(category, slug) ?? (anchorSlug ? getToolByPath("business", anchorSlug) : undefined);
   if (!tool) return <AppShell><p className="mx-auto max-w-5xl px-4 py-10">Tool not found.</p></AppShell>;
+  if (tool.category === "accessibility") {
+    const studio = accessibilityStudioForKind(accessibilityKindFromToolId(tool.id));
+    const canonicalStudioTool = studio ? getToolById(studio.id) : undefined;
+    if (studio && canonicalStudioTool && (canonicalStudioTool.id !== tool.id || category !== "accessibility" || slug !== studio.slug)) {
+      return <Navigate
+        to="/tools/$category/$slug"
+        params={{ category: "accessibility", slug: studio.slug }}
+        search={{ mode: mode ?? accessibilityRedirectModeFromToolId(slug), action: undefined, op: op ?? accessibilityOperationFromToolId(slug) }}
+        replace
+      />;
+    }
+  }
   if (category === "developer" && !tool.tags.includes("developer-studio")) {
     const studio = developerStudioForLegacySlug(slug);
     const mode = developerModeForLegacySlug(studio, slug);
@@ -149,6 +212,21 @@ function Tool() {
   }
   if (isToolUnderProduction(tool)) return <AppShell><UnderProductionPage toolName={tool.name} /></AppShell>;
   const studioDefaultMode = category === "business" ? businessStudioDefaultMode(slug) : undefined;
-  const resolvedMode = studioDefaultMode ? (mode && businessStudioModeAllowed(slug, mode) ? mode : studioDefaultMode) : mode;
-  return <AppShell showChrome={tool.category !== "creators"}><ToolViewAnalytics toolId={tool.id} /><ToolShell tool={tool} initialCommunityFeed={communityFeed}><ToolEngine tool={tool} initialMode={resolvedMode} initialAction={action} initialOp={op} /></ToolShell></AppShell>;
+  const resolvedMode = studioDefaultMode
+    ? (mode && businessStudioModeAllowed(slug, mode) ? mode : studioDefaultMode)
+    : tool.category === "accessibility"
+      ? (mode ?? accessibilityModeFromToolId(tool.id))
+      : mode;
+  return (
+    <AppShell showChrome={tool.category !== "creators"}>
+      <ToolViewAnalytics toolId={tool.id} />
+      <ToolShell tool={tool} initialCommunityFeed={communityFeed}>
+        <>
+          <ToolEngine tool={tool} initialMode={resolvedMode} initialAction={action} initialOp={op} />
+          {tool.category === "accessibility" ? <AccessibilityStudioDiscovery tool={tool} /> : null}
+          {tool.category === "video" ? <VideoToolDiscovery tool={tool} /> : null}
+        </>
+      </ToolShell>
+    </AppShell>
+  );
 }

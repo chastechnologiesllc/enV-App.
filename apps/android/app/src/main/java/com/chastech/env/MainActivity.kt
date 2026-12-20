@@ -770,7 +770,7 @@ private fun WebHomeFooter(catalog: Catalog, onInformation: (String) -> Unit, scr
 private fun BrandFooterIdentity(catalog: Catalog, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         EnVLogo(Modifier.width(84.dp).height(56.dp))
-        Text("Useful tools. One place. ${catalog.browserActiveToolCount} browser tools across professional, creative, business and everyday workflows.",
+        Text("All the tools and workspaces in one place. Workspaces and online tools for technical, creative, business and everyday work across Web, Android and iOS.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp, lineHeight = 21.sp),
             modifier = Modifier.widthIn(max = 384.dp))

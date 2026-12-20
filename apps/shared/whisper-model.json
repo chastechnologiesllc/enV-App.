@@ -19,5 +19,7 @@
     "web",
     "android",
     "ios"
-  ]
+  ],
+  "lowMemoryProfile": true,
+  "audioChunkSeconds": 10
 }

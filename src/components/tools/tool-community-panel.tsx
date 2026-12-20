@@ -45,9 +45,21 @@ function visitorIdentity() {
   }
 }
 async function readApi<T>(response: Response): Promise<T> {
-  const payload = await response.json() as ApiResult<T>;
-  if (!response.ok || payload.ok !== true || payload.data === undefined) {
-    throw new Error(payload.message || "The engagement service is temporarily unavailable.");
+  // Read once as text so empty, HTML, or truncated proxy responses do not leak a
+  // raw "Unexpected end of JSON input" exception into tool pages.
+  const body = await response.text();
+  let payload: ApiResult<T> | null = null;
+  if (body.trim()) {
+    try {
+      payload = JSON.parse(body) as ApiResult<T>;
+    } catch {
+      throw new Error(response.ok
+        ? "The engagement service returned an invalid response. Please try again."
+        : "The engagement service is temporarily unavailable.");
+    }
+  }
+  if (!response.ok || payload?.ok !== true || payload.data === undefined) {
+    throw new Error(payload?.message || "The engagement service is temporarily unavailable.");
   }
   return payload.data;
 }

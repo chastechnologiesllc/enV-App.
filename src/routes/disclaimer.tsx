@@ -15,7 +15,7 @@ export const Route = createFileRoute("/disclaimer")({
 function Disclaimer() {
   return (
     <InfoPage title="Disclaimer">
-      <p>enV is a general-purpose toolkit developed by chAs Technologies LLC. It is provided for convenience and informational use; it is not a substitute for professional judgment or advice.</p>
+      <p>enV is a marketplace of workspaces and online tools for any kind of work — technical, creative, business, everyday, and more. From development and design to audio, video, files, and data, it brings thousands of focused tools together in one simple, searchable place—available on web, Android, and iOS—with many tools processing your work directly on your device. enV is developed and operated by chAs Technologies LLC. The service is provided for convenience and informational use; it is not a substitute for professional judgment or advice.</p>
 
       <section className="space-y-2">
         <h2 className="text-lg font-semibold text-fg">Verify every result</h2>

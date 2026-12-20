@@ -1,14 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SocialLinks } from "@/components/social/social-links";
 import { InfoPage } from "@/components/layout/info-page";
-import { seoPageHead, pageSchema } from "@/lib/seo-metadata";
+import { seoPageHead, pageSchema, OFFICIAL_BRAND_DESCRIPTION } from "@/lib/seo-metadata";
 
 export const Route = createFileRoute("/about")({
   head: () => seoPageHead({
-    title: "About enV | A Complete Tools & Software Platform",
-    description: "Discover enV, a cross-platform ecosystem for professional workspaces, business, development, creative and media production, productivity and everyday tools.",
+    title: "About enV | Workspaces and Online Tools",
+    description: "enV is a marketplace of workspaces and tools for any kind of work — development, design, audio, video, files, data, and more—available on web, Android, and iOS.",
     path: "/about",
-    structuredData: pageSchema("About enV", "enV is a comprehensive tools and software platform for professional workspaces, software development, design, business and commerce operations, creative and media production, productivity, communication, documents, data workflows and everyday utilities across Web, Android and iOS. Developed and operated by chAs Technologies LLC.", "/about", "AboutPage")
+    structuredData: pageSchema("About enV", OFFICIAL_BRAND_DESCRIPTION + " Developed and operated by chAs Technologies LLC.", "/about", "AboutPage")
   }),
   component: About
 });
@@ -20,10 +20,10 @@ function About() {
         <section className="rounded-2xl border border-border bg-surface-2 p-5 sm:p-8">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">About the platform</p>
           <h2 className="mt-3 max-w-2xl text-2xl font-semibold leading-tight text-fg sm:text-3xl">
-            A complete platform for professional, creative, business and everyday tools.
+            All the tools and workspaces in one place.
           </h2>
           <p className="mt-4 max-w-3xl text-base leading-7 text-muted">
-            enV brings together professional workspaces, software development and design environments, business and e-commerce workflows, creative and media production tools, productivity and communication systems, document and data capabilities, and focused everyday utilities. It supports people and teams working across different disciplines—not just one kind or size of task. Each public tool page explains its actual purpose, supported workflow and processing requirements.
+            enV is a marketplace of workspaces and online tools for any kind of work — technical, creative, business, everyday, and more. From development and design to audio, video, files, and data, it brings thousands of focused tools together in one simple, searchable place—available on web, Android, and iOS—with many tools processing your work directly on your device.
           </p>
           <p className="mt-3 max-w-3xl text-sm leading-6 text-muted">
             Use enV across Web, Android and iOS. Each product area is built for its platform, with clear information about the capabilities, supported inputs and processing requirements of individual tools.

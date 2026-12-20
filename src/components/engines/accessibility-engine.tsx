@@ -22,10 +22,11 @@ import {
   resolveRenderedPair,
 } from "@/lib/engines/accessibility-color";
 
-import { type Action, type ColorStudioMode, type Kind, colorStudioModeFromToolId, parseToolId } from "./accessibility-engine-utils";
+import { type Action, type ColorStudioMode, type Kind, parseToolId } from "./accessibility-engine-utils";
 import { auditAccessibilityMarkup, formatAccessibilityAuditCsv, formatAccessibilityAuditJson, scanMarkupWithAxe } from "@/lib/engines/accessibility-audit";
-import { accessibilityKindFromToolId, accessibilityStudioForKind } from "@/lib/accessibility-studios";
+import { accessibilityKindFromToolId, accessibilityModesForKind, accessibilityStudioForKind } from "@/lib/accessibility-studios";
 import { apcaContrast } from "@/lib/engines/accessibility-apca";
+import { calculateReadabilityMetrics, convertCssFontSize } from "@/lib/engines/accessibility-text";
 
 function StudioModeTabs<T extends string>({ modes, value, onChange, label }: { modes: Array<{ id: T; label: string }>; value: T; onChange: (value: T) => void; label: string }) {
   return (
@@ -101,7 +102,7 @@ module.exports = {
       <div>
         <h2 id="color-export-title" className="text-base font-semibold">Copy-ready color tokens</h2>
         <p className="text-sm text-muted">
-          Design-system friendly exports. Nothing was uploaded. Re-check every real text size, state, and surface after applying.
+          Design-system friendly exports generated in this browser from the supplied color values. Re-check every real text size, state, and surface after applying.
         </p>
       </div>
       <div className="space-y-2">
@@ -162,24 +163,6 @@ function contrastText(ratio: number | null) {
   if (ratio === null) return "Invalid color. Use six-digit hexadecimal values such as #112233.";
   return `Contrast ratio: ${ratio.toFixed(2)}:1\nWCAG AA normal text (4.5:1): ${ratio >= 4.5 ? "PASS" : "FAIL"}\nWCAG AA large text (3:1): ${ratio >= 3 ? "PASS" : "FAIL"}\nWCAG AAA normal text (7:1): ${ratio >= 7 ? "PASS" : "FAIL"}`;
 }
-function syllables(word: string) {
-  const w = word.toLowerCase().replace(/[^a-z]/g, ""); if (!w) return 0;
-  if (w.length <= 3) return 1;
-  const groups = w.replace(/(?:[^aeiouy]+$)/, "").replace(/^y/, "").match(/[aeiouy]{1,2}/g);
-  return Math.max(1, groups?.length ?? 1);
-}
-function readability(text: string) {
-  const clean = text.trim();
-  const words = clean.match(/[A-Za-z]+(?:['-][A-Za-z]+)*/g) ?? [];
-  const sentences = Math.max(1, clean.split(/[.!?]+/).filter(Boolean).length);
-  const syllableCount = words.reduce((n, word) => n + syllables(word), 0);
-  if (!words.length) return null;
-  const wordsPerSentence = words.length / sentences;
-  const syllablesPerWord = syllableCount / words.length;
-  const ease = 206.835 - 1.015 * wordsPerSentence - 84.6 * syllablesPerWord;
-  const grade = 0.39 * wordsPerSentence + 11.8 * syllablesPerWord - 15.59;
-  return { words: words.length, sentences, syllables: syllableCount, ease, grade };
-}
 function plainLanguageDraft(text: string) {
   const changes: Array<[RegExp, string]> = [
     [/\bat this point in time\b/gi, "now"], [/\bin order to\b/gi, "to"], [/\bin the event that\b/gi, "if"], [/\bis able to\b/gi, "can"],
@@ -193,9 +176,9 @@ function plainLanguageDraft(text: string) {
   return draft;
 }
 function titleCase(value: string) { return value.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()); }
-function parsePx(value: string) {
+function parsePx(value: string, rootFontSize = 16) {
   const n = Number.parseFloat(value); if (!Number.isFinite(n)) return null;
-  if (/rem$/i.test(value)) return n * 16;
+  if (/rem$/i.test(value)) return n * rootFontSize;
   return /px$/i.test(value) || /^\d+(?:\.\d+)?$/.test(value.trim()) ? n : null;
 }
 function simulateColor(hex: string, type: "protanopia" | "deuteranopia" | "tritanopia" | "achromatopsia") {
@@ -215,8 +198,14 @@ function analyzeHtml(html: string, kind: Kind) {
   return auditAccessibilityMarkup(`${kind}-checker`, html).report;
 }
 
-function buildOutput(kind: Kind, action: Action, values: { fg: string; bg: string; text: string; size: string; lineHeight: string; html: string; role: string; focusWidth?: string; focusOffset?: string }) {
-  const { fg, bg, text, size, lineHeight, html, role, focusWidth = "3", focusOffset = "3" } = values;
+function buildOutput(kind: Kind, action: Action, values: { fg: string; bg: string; text: string; size: string; lineHeight: string; html: string; role: string; focusWidth?: string; focusOffset?: string; applySpacingOverrides?: boolean; operation?: string; rootFontSize?: string }) {
+  const { fg, bg, text, size, lineHeight, html, role, focusWidth = "3", focusOffset = "3", applySpacingOverrides = false, operation = "plain-language", rootFontSize = "16px" } = values;
+  if (action === "helper" && kind === "text-readability" && operation === "font-size") {
+    return `TEXT SIZE / RESIZE COACH\n\nUse scalable CSS units and a fluid type scale where useful. Verify text remains readable at 200% resize and the page reflows at 400% zoom without clipped content, lost controls, or unnecessary horizontal scrolling. A font-size value alone is not a WCAG pass/fail result.`;
+  }
+  if (action === "helper" && kind === "text-readability" && operation === "line-height") {
+    return `LINE-HEIGHT / TEXT-SPACING COACH\n\nPrefer a unitless line-height multiplier so text can scale with its font size. Check paragraph spacing and allow user overrides of 1.5 line height, 2em paragraph spacing, 0.12em letter spacing, and 0.16em word spacing. Confirm content remains visible and functional in the real layout.`;
+  }
   if (action === "helper") {
     const guidance: Partial<Record<Kind, string>> = {
       "alt-text": "WRITING COACH · Describe the image's purpose in context. Keep essential meaning, omit decorative details, and use alt=\"\" only for decorative images.",
@@ -254,7 +243,9 @@ function buildOutput(kind: Kind, action: Action, values: { fg: string; bg: strin
     if (kind === "aria") return `ACCESSIBILITY TREE PREVIEW\n${analyzeHtml(html, kind)}\n\nInspect the actual browser accessibility tree and test with a screen reader; static markup cannot resolve every computed name or state.`;
     if (kind === "font-size") return `TEXT PREVIEW · 200% RESIZE\nInput size: ${size}\nCompare wrapping, clipping, and overlap at 200% and 400% zoom.`;
     if (kind === "line-height") return `TEXT SPACING PREVIEW\nFont size: ${size} · line-height: ${lineHeight}\nAlso test WCAG text-spacing overrides: 1.5× line height, 2× paragraph spacing, 0.12× letter spacing, and 0.16× word spacing.`;
-    if (kind === "text-readability") return `BEFORE / REVIEW\n${buildOutput(kind, "checker", values)}\n\nEstimates only; this preview does not automatically rewrite the text.`;
+    if (kind === "text-readability" && operation === "font-size") return `TEXT SIZE PREVIEW\nInput size: ${size}\nAdjust the preview control below, then inspect wrapping and clipping. Test 200% text resize and 400% page zoom in the complete interface.\n\n${buildOutput(kind, "checker", values)}`;
+    if (kind === "text-readability" && operation === "line-height") return `LINE-HEIGHT / SPACING PREVIEW\nFont size: ${size} · line height: ${lineHeight}\nEnable the SC 1.4.12 sample override below to test line height, paragraph spacing, letter spacing and word spacing together.\n\n${buildOutput(kind, "checker", values)}`;
+    if (kind === "text-readability") return `READABILITY REVIEW\n${buildOutput(kind, "checker", values)}\n\nThe preview shows sample text; a score does not measure comprehension.`;
     if (["contrast", "accessible-color", "color-blindness"].includes(kind)) return `SIDE-BY-SIDE PREVIEW\nOriginal: ${fg} on ${bg}\n\n${buildOutput(kind, "checker", values)}`;
     return `INTERACTIVE PREVIEW\n${analyzeHtml(html, kind)}\n\nStatic preview only; verify with real keyboard and assistive technology.`;
   }
@@ -270,6 +261,17 @@ function buildOutput(kind: Kind, action: Action, values: { fg: string; bg: strin
     }
     if (kind === "color-blindness") return `COLOR-VISION SIMULATION (approximate)\n${buildOutput(kind, "checker", values)}\n\nIllustrative only, not clinical or a substitute for user testing.`;
     if (["keyboard-navigation", "focus-state", "aria", "form"].includes(kind)) return `KEYBOARD + ASSISTIVE-TECHNOLOGY WALKTHROUGH\n1. Tab forward and Shift+Tab backward through controls.\n2. Confirm visible focus and logical order.\n3. Activate with Enter/Space; dismiss with Escape where appropriate.\n4. Check names, roles, values, and errors with a screen reader.\n\n${buildOutput(kind, "checker", values)}`;
+    if (kind === "text-readability" && operation === "font-size") {
+      const rootPx = parsePx(rootFontSize) ?? 16;
+      const atDefaultRoot = convertCssFontSize(size, 16);
+      const atCurrentRoot = convertCssFontSize(size, rootPx);
+      const pxAtDefaultRoot = atDefaultRoot?.pixels ?? null;
+      const pxAtCurrentRoot = atCurrentRoot?.pixels ?? null;
+      const remEquivalent = atCurrentRoot === null ? "not available" : atCurrentRoot.rem.toFixed(4) + "rem";
+      return `PX VS REM + TEXT RESIZE WALKTHROUGH\nInput: ${size || "(empty)"}\nRoot font size: ${rootPx.toFixed(2)}px\nPixel equivalent at 16px root: ${pxAtDefaultRoot === null ? "invalid" : pxAtDefaultRoot.toFixed(2) + "px"}\nPixel equivalent at the entered root size: ${pxAtCurrentRoot === null ? "invalid" : pxAtCurrentRoot.toFixed(2) + "px"}\nREM equivalent at current root: ${remEquivalent}\n\nA px value stays fixed when the root size changes; a rem value scales with the root. Change the root-size input and compare. Then test 200% text resizing and 400% reflow in the actual page. The interactive sample below is not a full-page test.`;
+    }
+    if (kind === "text-readability" && operation === "line-height") return `TEXT SPACING OVERRIDE WALKTHROUGH\n1. Enable the sample spacing override below.\n2. Check 1.5 line height, 2em paragraph spacing, 0.12em letter spacing, and 0.16em word spacing.\n3. Inspect clipping, overlap, focus order and controls.\n4. Apply the same overrides to the real page and verify content remains available.\n\nThe local sample is not a full-page conformance test.`;
+    if (kind === "text-readability") return `READABILITY ESTIMATE WALKTHROUGH\nReview word, sentence, syllable and complex-word estimates alongside the formulas. Compare copy versions, then ask intended readers whether the meaning is clear. Scores do not measure comprehension or WCAG conformance.\n\n${buildOutput(kind, "checker", values)}`;
     if (["font-size", "line-height"].includes(kind)) return `ZOOM SIMULATION CHECKLIST\nAt 200% text resize and 400% viewport zoom, inspect clipping, overlap, horizontal scrolling, and control reachability.\n\n${buildOutput(kind, "preview", values)}`;
     if (kind === "motion") return `REDUCED-MOTION SIMULATION\nEnable the operating-system reduced-motion setting. Confirm non-essential movement stops while essential feedback and meaning remain.\n\n${analyzeHtml(html, kind)}`;
     return `SIMULATION GUIDE\nStatic output cannot reproduce an individual user's assistive technology. Test with real devices and users.\n\n${buildOutput(kind, "checker", values)}`;
@@ -298,11 +300,46 @@ function buildOutput(kind: Kind, action: Action, values: { fg: string; bg: strin
     if (action === "generator") return `LINE-HEIGHT SCALE · CSS\n:root {\n  --leading-tight: 1.2;\n  --leading-heading: 1.3;\n  --leading-body: 1.5;\n  --leading-relaxed: 1.75;\n}\n\nbody { line-height: var(--leading-body); }\n\nThese are starting values. Verify user text-spacing overrides and no content is clipped.`;
     return `LINE HEIGHT ${action.toUpperCase()}\n\nFont size: ${size || "16px"}\nLine height: ${lineHeight || "1.5"}\nRatio: ${Number.isFinite(ratio) ? ratio.toFixed(2) : "invalid"}\n\n${Number.isFinite(ratio) && ratio >= 1.5 ? "At or above 1.5× font size; verify the final layout." : "For paragraphs, consider around 1.5× font size or greater."}`;
   }
+  if (kind === "text-readability" && operation === "font-size") {
+    const rootPx = parsePx(rootFontSize) ?? 16;
+    const converted = convertCssFontSize(size, rootPx);
+    return `FONT SIZE CONVERSION\n\nInput: ${size || "(empty)"}\nRoot font size: ${rootPx.toFixed(2)}px\nPixel equivalent: ${converted === null ? "invalid / unsupported unit" : converted.pixels.toFixed(2) + "px"}\nREM equivalent: ${converted === null ? "not available" : converted.rem.toFixed(4) + "rem"}\n\nConversion uses the supplied root size. This is a unit converter, not a WCAG pass/fail result. Verify 200% text resize and 400% reflow in your actual page.`;
+  }
+  if (kind === "text-readability" && operation === "line-height") {
+    const rootPx = parsePx(rootFontSize) ?? 16;
+    const px = parsePx(size, rootPx);
+    const pixelLineHeight = /^\s*\d+(?:\.\d+)?px\s*$/i.test(lineHeight);
+    const numericLineHeight = Number.parseFloat(lineHeight);
+    const ratio = pixelLineHeight ? (px && px > 0 ? numericLineHeight / px : Number.NaN) : /^\s*\d+(?:\.\d+)?\s*$/.test(lineHeight) ? numericLineHeight : Number.NaN;
+    return `LINE HEIGHT CHECK\n\nFont size: ${size || "(empty)"}\nLine height: ${lineHeight || "(empty)"}\nRatio: ${Number.isFinite(ratio) ? ratio.toFixed(2) + "× font size" : "invalid"}\n\nThe supplied ratio is not a WCAG pass/fail threshold. Also test the full SC 1.4.12 text-spacing override in the layout.`;
+  }
   if (kind === "text-readability") {
-    const r = readability(text);
-    if (action === "generator") return text.trim() ? `PLAIN-LANGUAGE DRAFT · Heuristic, not an automatic rewrite\n\nOriginal:\n${text}\n\nSuggested wording:\n${plainLanguageDraft(text)}\n\nReview carefully: automated substitutions can change nuance or technical meaning. Test with intended readers.` : `READABILITY STARTER\n\nPaste English text above to create a reviewable plain-language draft. The local helper only simplifies a small set of common wordy phrases; it does not certify a reading level.\n\nPrefer short sentences, concrete words, descriptive headings, and one main idea per paragraph. Test with intended readers.`;
-    if (!r) return "Paste text to calculate a Flesch Reading Ease estimate and approximate grade level.";
-    return `TEXT READABILITY\n\nWords: ${r.words}\nSentences: ${r.sentences}\nSyllables: ${r.syllables}\nFlesch Reading Ease: ${r.ease.toFixed(1)}\nApprox. Flesch-Kincaid grade: ${r.grade.toFixed(1)}\n\nHigher Reading Ease generally indicates easier text. This is an English-language estimate and should not replace user testing.`;
+    const r = calculateReadabilityMetrics(text);
+    const rootPx = parsePx(rootFontSize) ?? 16;
+    const fontPx = parsePx(size, rootPx);
+    const unitlessLineHeight = /^\s*\d+(?:\.\d+)?\s*$/.test(lineHeight);
+    const pixelLineHeight = /^\s*\d+(?:\.\d+)?px\s*$/i.test(lineHeight);
+    const lineHeightPx = pixelLineHeight ? parsePx(lineHeight, rootPx) : null;
+    const lineHeightRatio = unitlessLineHeight
+      ? Number.parseFloat(lineHeight)
+      : pixelLineHeight && fontPx !== null && fontPx > 0 && lineHeightPx !== null
+        ? lineHeightPx / fontPx
+        : Number.NaN;
+    const presentation = [
+      "PRESENTATION INPUTS",
+      `Font size: ${size || "(empty)"}${fontPx === null ? " (use px or rem)" : ` · ${fontPx.toFixed(2)}px equivalent`}`,
+      `Line height: ${lineHeight || "(empty)"}`,
+      `Line-height ratio: ${Number.isFinite(lineHeightRatio) ? lineHeightRatio.toFixed(2) + "× font size" : "not evaluated (use a unitless multiplier or px value with a valid font size)"}`,
+      `WCAG 2.2 SC 1.4.12 sample override: ${applySpacingOverrides ? "enabled (1.5 line height, 2em paragraph spacing, 0.12em letter spacing, 0.16em word spacing)" : "not enabled"}`,
+      "These supplied values and preview settings are not a conformance verdict. Test 200% text resize, 400% viewport zoom/reflow, and text-spacing overrides in the complete page without loss of content or functionality.",
+    ].join("\n");
+    if (action === "generator") {
+      if (operation === "font-size") return `FLUID TYPE SCALE · CSS\n:root {\n  --type-body: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);\n  --type-lead: clamp(1.125rem, 1rem + 0.6vw, 1.375rem);\n  --type-heading: clamp(1.75rem, 1.35rem + 1.8vw, 2.5rem);\n}\n\nStart with body 1rem and scale headings proportionally. Test 200% text resize, 400% zoom/reflow, and narrow screens. These CSS values are a starting point, not a conformance verdict.`;
+      if (operation === "line-height") return `LINE-HEIGHT SCALE · CSS\n:root {\n  --leading-tight: 1.2;\n  --leading-heading: 1.3;\n  --leading-body: 1.5;\n  --leading-relaxed: 1.75;\n}\n\nbody { line-height: var(--leading-body); }\n\nThese unitless ratios are starting values. Verify WCAG 2.2 text-spacing overrides and confirm no content is clipped in the real layout.`;
+      return text.trim() ? `PLAIN-LANGUAGE DRAFT · Heuristic, not an automatic rewrite\n\nOriginal:\n${text}\n\nSuggested wording:\n${plainLanguageDraft(text)}\n\nReview carefully: automated substitutions can change nuance or technical meaning. Test with intended readers.` : `READABILITY STARTER\n\nPaste English text above to create a reviewable plain-language draft. The local helper only simplifies a small set of common wordy phrases; it does not certify a reading level.\n\nPrefer short sentences, concrete words, descriptive headings, and one main idea per paragraph. Test with intended readers.`;
+    }
+    if (!r) return `TEXT PRESENTATION REVIEW\n\n${presentation}\n\nPaste English text to calculate Flesch Reading Ease, approximate Flesch-Kincaid grade, and an approximate Gunning Fog Index.`;
+    return `TEXT READABILITY\n\nWords: ${r.words}\nSentences: ${r.sentences}\nSyllables: ${r.syllables}\nEstimated 3+ syllable words: ${r.complexWords}\nFlesch Reading Ease: ${r.ease.toFixed(1)}\nApprox. Flesch-Kincaid grade: ${r.grade.toFixed(1)}\nApprox. Gunning Fog Index: ${r.gunningFog.toFixed(1)}\n\n${presentation}\n\nThese English-language formulas are estimates. The Gunning Fog value uses a simple syllable heuristic, and none of the scores measures comprehension or WCAG conformance.`;
   }
   if (["alt-text", "aria", "form", "keyboard-navigation", "focus-state", "motion"].includes(kind)) {
     if (action === "generator") {
@@ -489,7 +526,7 @@ function AccessibleColorChecker({ initialMode = "check" }: { initialMode?: Color
       <div className="accessibility-studio space-y-5">
         <StudioModeTabs modes={modes} value={studioMode} onChange={setStudioMode} label="Color Contrast Studio workflow" />
         <p className="text-sm text-muted">
-          Runs entirely on this device — nothing is uploaded, no account, no extension. Enter HEX, RGB/RGBA, or HSL/HSLA. Alpha is composited before the ratio is calculated. Free features (APCA, full color-vision simulation, one-click fixes) that many tools lock behind paid plans.
+          The color-pair calculation runs in this browser using the foreground, background, and canvas values you enter; it does not inspect a complete page. Enter HEX, RGB/RGBA, or HSL/HSLA. Alpha is composited before the ratio is calculated. The Studio also provides an APCA comparison, approximate color-vision previews, and suggested color corrections.
         </p>
         <ColorInput label="Foreground" value={fgInput} onChange={setFgInput} parsed={fg} />
         <ColorInput label="Background" value={bgInput} onChange={setBgInput} parsed={bg} />
@@ -509,7 +546,7 @@ function AccessibleColorChecker({ initialMode = "check" }: { initialMode?: Color
       </div>
       <StudioModeTabs modes={modes} value={studioMode} onChange={setStudioMode} label="Color Contrast Studio workflow" />
       <p className="text-sm text-muted">
-        Runs entirely on this device; nothing is uploaded. Deterministic calculations evaluate this supplied color pair, not complete WCAG conformance.
+        The color-pair calculation uses the values entered in this browser. It evaluates the supplied pair, not a complete page or full WCAG conformance.
       </p>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -645,7 +682,9 @@ function AccessibleColorChecker({ initialMode = "check" }: { initialMode?: Color
 
       {studioMode === "preview" ? <ColorContexts foreground={fgInput} background={bgInput} /> : null}
       {(studioMode === "vision" || studioMode === "check") ? <ColorVisionContexts foreground={fgInput} background={bgInput} compact={studioMode === "check"} /> : null}
-      {studioMode === "export" ? <ColorTokenExport foreground={fgInput} background={bgInput} /> : null}
+      {studioMode === "vision" ? <ColorVisionPaletteGenerator /> : null}
+      {studioMode === "fix" ? <ColorVisionSafetyGuide /> : null}
+      {studioMode === "export" ? <><ColorTokenExport foreground={fgInput} background={bgInput} /><ColorVisionPaletteGenerator /></> : null}
       <ResultPanel
         items={[
           { label: "Selected target", value: targetLabel(target) },
@@ -750,7 +789,7 @@ function ColorVisionContexts({ foreground, background, compact = false }: { fore
     <section className="space-y-3" aria-labelledby="vision-preview-heading">
       <div>
         <h2 id="vision-preview-heading" className="text-base font-semibold">Side-by-side color-vision preview</h2>
-        <p className="text-sm text-muted">Matrix approximations are illustrative, not clinical. Never communicate meaning by color alone. Full simulation is free here — many tools lock this behind paid plans.</p>
+        <p className="text-sm text-muted">Color-vision matrix approximations are illustrative, not clinical. They help compare visual differences, but they do not determine whether information is clear. Never communicate meaning by color alone.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {modes.map(([name, fg, bg]) => (
@@ -764,6 +803,86 @@ function ColorVisionContexts({ foreground, background, compact = false }: { fore
           </div>
         ))}
       </div>
+    </section>
+  );
+}
+
+const COLOR_VISION_STARTER_PALETTE = [
+  { name: "Orange", key: "orange", hex: "#E69F00", cue: "Circle", mark: "●" },
+  { name: "Sky blue", key: "sky-blue", hex: "#56B4E9", cue: "Square", mark: "■" },
+  { name: "Bluish green", key: "bluish-green", hex: "#009E73", cue: "Triangle", mark: "▲" },
+  { name: "Yellow", key: "yellow", hex: "#F0E442", cue: "Diamond", mark: "◆" },
+  { name: "Blue", key: "blue", hex: "#0072B2", cue: "Cross", mark: "✚" },
+  { name: "Vermilion", key: "vermilion", hex: "#D55E00", cue: "Plus", mark: "＋" },
+  { name: "Reddish purple", key: "reddish-purple", hex: "#CC79A7", cue: "X", mark: "×" },
+  { name: "Black", key: "black", hex: "#000000", cue: "Hollow circle", mark: "○" },
+] as const;
+
+function ColorVisionPaletteGenerator() {
+  const css = [
+    ":root {",
+    ...COLOR_VISION_STARTER_PALETTE.map((color) => `  --env-cvd-${color.key}: ${color.hex};`),
+    "}",
+    "",
+  ].join("\n");
+  const json = JSON.stringify(COLOR_VISION_STARTER_PALETTE.map(({ name, hex, cue, mark }) => ({ name, hex, cue, mark })), null, 2);
+  const transformations = [
+    { name: "Original", transform: (value: string) => value },
+    { name: "Protanopia", transform: (value: string) => simulateColor(value, "protanopia") ?? value },
+    { name: "Deuteranopia", transform: (value: string) => simulateColor(value, "deuteranopia") ?? value },
+    { name: "Tritanopia", transform: (value: string) => simulateColor(value, "tritanopia") ?? value },
+    { name: "Achromatopsia", transform: (value: string) => simulateColor(value, "achromatopsia") ?? value },
+  ];
+  return (
+    <section className="space-y-3 rounded-xl border border-border p-4" aria-labelledby="cvd-palette-heading">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="cvd-palette-heading" className="text-base font-semibold">Color-vision-aware starter palette</h2>
+          <p className="mt-1 max-w-3xl text-sm text-muted">A labelled categorical starter set with a different shape cue for each category. Compare the approximate transformations below, then verify your actual chart, status and component context.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <CopyButton text={css} />
+          <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={() => downloadText(css, "env-cvd-starter-palette.css", "text/css;charset=utf-8")}>Download CSS</Button>
+          <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={() => downloadText(json, "env-cvd-starter-palette.json", "application/json;charset=utf-8")}>Download JSON</Button>
+        </div>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {COLOR_VISION_STARTER_PALETTE.map((color) => (
+          <div key={color.key} className="flex items-center gap-3 rounded-lg border border-border p-2">
+            <span aria-hidden="true" className="size-10 shrink-0 rounded-md border border-black/15" style={{ backgroundColor: color.hex }} />
+            <span className="min-w-0">
+              <span className="block text-sm font-medium">{color.mark} {color.name}</span>
+              <span className="block font-mono text-xs text-muted">{color.hex}</span>
+              <span className="block text-xs text-muted">Cue: {color.cue}</span>
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-3 lg:grid-cols-2">
+        {transformations.map((mode) => (
+          <section key={mode.name} className="rounded-lg bg-surface-2 p-3" aria-label={mode.name + " palette preview"}>
+            <h3 className="text-sm font-semibold">{mode.name}</h3>
+            <ul className="mt-2 grid grid-cols-4 gap-2">
+              {COLOR_VISION_STARTER_PALETTE.map((color) => (
+                <li key={color.key} className="min-w-0">
+                  <span aria-hidden="true" className="block h-7 rounded border border-black/15" style={{ backgroundColor: mode.transform(color.hex) }} />
+                  <span className="mt-1 block truncate text-xs">{color.mark} {color.name}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <p className="text-xs leading-5 text-muted">These are approximate matrix previews, not clinical simulations or a universal guarantee that every pair will be distinguishable. Keep labels, markers, line styles or other non-color cues; check contrast separately and test with people who use the interface.</p>
+    </section>
+  );
+}
+
+function ColorVisionSafetyGuide() {
+  return (
+    <section className="rounded-xl border border-border p-4" aria-labelledby="color-safety-guidance">
+      <h2 id="color-safety-guidance" className="text-base font-semibold">Make meaning clear without color alone</h2>
+      <p className="mt-1 text-sm leading-6 text-muted">Pair status colors with visible text, icons, shapes or patterns. For charts, use direct labels or different line and marker styles; for form errors, add clear error text and field relationships. Recheck contrast for every foreground, background and state, and review the result in the color-vision previews.</p>
     </section>
   );
 }
@@ -838,33 +957,85 @@ function AccessibilityTreePreview({ html }: { html: string }) {
   return <section className="space-y-3 rounded-xl border border-border p-4" aria-labelledby="aria-tree-heading"><div><h2 id="aria-tree-heading" className="text-base font-semibold">Approximate accessibility tree</h2><p className="text-sm text-muted">DOM-based preview of likely controls, names, and authored states—not the browser's computed tree or a replacement for assistive-technology testing.</p></div>{nodes.length ? <ul className="space-y-2">{nodes.map((node, index) => <li key={`${node.tag}-${index}`} className="rounded-lg bg-surface-2 p-3"><div className="flex flex-wrap gap-2"><code className="text-xs">{node.role}</code><span className="text-sm font-medium">{node.name}</span></div><p className="mt-1 text-xs text-muted">&lt;{node.tag}&gt; · {node.state}</p></li>)}</ul> : <p className="text-sm text-muted">Paste HTML with a button, link, form field, or explicit role to inspect a sample tree.</p>}</section>;
 }
 
+function ReadabilityComparison({ original, comparison, onComparisonChange }: { original: string; comparison: string; onComparisonChange: (value: string) => void }) {
+  const left = calculateReadabilityMetrics(original);
+  const right = calculateReadabilityMetrics(comparison);
+  const rows = [
+    ["Flesch Reading Ease", (value: NonNullable<typeof left>) => value.ease.toFixed(1)],
+    ["Flesch-Kincaid grade", (value: NonNullable<typeof left>) => value.grade.toFixed(1)],
+    ["Approx. Gunning Fog", (value: NonNullable<typeof left>) => value.gunningFog.toFixed(1)],
+    ["Estimated 3+ syllable words", (value: NonNullable<typeof left>) => String(value.complexWords)],
+  ] as const;
+  return (
+    <section className="space-y-3 rounded-xl border border-border p-4" aria-labelledby="readability-compare-heading">
+      <div>
+        <h2 id="readability-compare-heading" className="text-base font-semibold">Compare two readability drafts</h2>
+        <p className="mt-1 text-sm text-muted">Paste an alternative English draft to compare the same heuristic estimates side by side. Lower grade and Fog estimates do not guarantee clearer meaning.</p>
+      </div>
+      <label className="block space-y-1.5">
+        <Label htmlFor="readability-comparison-text">Alternative draft</Label>
+        <Textarea id="readability-comparison-text" className="min-h-28 text-base" value={comparison} onChange={(event) => onComparisonChange(event.target.value)} placeholder="Paste a revised version to compare…" />
+      </label>
+      {left && right ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-lg bg-surface-2 p-3">
+            <h3 className="font-semibold">Original draft</h3>
+            {rows.map(([label, format]) => <p key={label} className="mt-2 flex justify-between gap-3 text-sm"><span>{label}</span><strong className="tabular-nums">{format(left)}</strong></p>)}
+          </div>
+          <div className="rounded-lg bg-surface-2 p-3">
+            <h3 className="font-semibold">Alternative draft</h3>
+            {rows.map(([label, format]) => <p key={label} className="mt-2 flex justify-between gap-3 text-sm"><span>{label}</span><strong className="tabular-nums">{format(right)}</strong></p>)}
+          </div>
+        </div>
+      ) : <p className="text-sm text-muted">Enter English text in both fields to compare the available estimates.</p>}
+      <p className="text-xs leading-5 text-muted">English-language formulas are directional editing signals, not a comprehension test or WCAG conformance verdict.</p>
+    </section>
+  );
+}
+
 function AccessibleFormPlayground() {
   const [email, setEmail] = useState(""); const [submitted, setSubmitted] = useState(false);
   const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()); const showError = submitted && !valid;
   return <form className="space-y-3 rounded-xl border border-border p-4" onSubmit={(event) => { event.preventDefault(); setSubmitted(true); }} aria-labelledby="form-playground-title" noValidate><h2 id="form-playground-title" className="text-base font-semibold">Accessible form walkthrough</h2><p className="text-sm text-muted">Try an empty or malformed email, then correct it. The error is associated with the field.</p><label htmlFor="form-playground-email" className="block text-sm font-medium">Email address</label><input id="form-playground-email" name="email" autoComplete="email" inputMode="email" className="min-h-11 w-full rounded-md border border-border bg-surface px-3" value={email} onChange={(event) => setEmail(event.target.value)} aria-invalid={showError} aria-describedby={showError ? "form-playground-error" : "form-playground-hint"} /><p id={showError ? "form-playground-error" : "form-playground-hint"} className={`text-sm ${showError ? "text-danger" : "text-muted"}`} role={showError ? "alert" : undefined}>{showError ? "Enter an email address in the format name@example.com." : "We will use this address to send your receipt."}</p><button type="submit" className="min-h-11 rounded-md bg-accent px-4 font-medium text-white">Continue</button>{submitted && valid ? <p role="status" className="text-sm font-medium">Email looks valid. This local demo did not send anything.</p> : null}</form>;
 }
 
-export function AccessibilityEngine({ toolId }: { toolId: string }) {
+export function AccessibilityEngine({ toolId, initialMode, initialOp }: { toolId: string; initialMode?: string; initialOp?: string }) {
   const parsed = parseToolId(toolId);
   const kind = accessibilityKindFromToolId(toolId) as Kind;
   const studio = accessibilityStudioForKind(kind);
+  const supportedActions = accessibilityModesForKind(kind);
+  const requestedAction = supportedActions.includes(initialMode as Action)
+    ? initialMode as Action
+    : supportedActions.includes(parsed.action as Action) ? parsed.action : "checker";
+  const colorModes: Record<Action, ColorStudioMode> = {
+    checker: "check", generator: "export", helper: "fix", preview: "preview", simulator: "vision",
+  };
+  const colorMode = ["check", "fix", "preview", "vision", "export"].includes(initialMode ?? "")
+    ? initialMode as ColorStudioMode
+    : colorModes[requestedAction];
   if (studio?.id === "contrast-checker") {
-    return <AccessibleColorChecker key={toolId} initialMode={colorStudioModeFromToolId(toolId)} />;
+    return <AccessibleColorChecker key={toolId + "-" + colorMode} initialMode={colorMode} />;
   }
-  return <AccessibilityStudioForm key={toolId} toolId={toolId} kind={kind} initialAction={parsed.action} studioName={studio?.name ?? `${titleCase(kind)} Studio`} />;
+  return <AccessibilityStudioForm key={toolId + "-" + requestedAction + "-" + (initialOp ?? "")} toolId={toolId} kind={kind} initialAction={requestedAction} initialOp={initialOp} studioName={studio?.name ?? `${titleCase(kind)} Studio`} />;
 }
 
-function AccessibilityStudioForm({ toolId, kind, initialAction, studioName }: { toolId: string; kind: Kind; initialAction: Action; studioName: string }) {
+function AccessibilityStudioForm({ toolId, kind, initialAction, initialOp, studioName }: { toolId: string; kind: Kind; initialAction: Action; initialOp?: string; studioName: string }) {
   const telemetry = useToolExecutionTelemetry();
   const [action, setAction] = useState<Action>(initialAction);
+  const [textOperation, setTextOperation] = useState<"plain-language" | "font-size" | "line-height">(
+    initialOp === "font-size" || initialOp === "line-height" ? initialOp : "plain-language",
+  );
   const [fg, setFg] = useState("#000000"); const [bg, setBg] = useState("#ffffff");
-  const [text, setText] = useState(""); const [size, setSize] = useState("16px"); const [lineHeight, setLineHeight] = useState("1.5");
+  const [text, setText] = useState(""); const [size, setSize] = useState("16px"); const [rootFontSize, setRootFontSize] = useState("16px"); const [lineHeight, setLineHeight] = useState("1.5");
   const [html, setHtml] = useState(""); const [role, setRole] = useState("button");
   const [focusWidth, setFocusWidth] = useState("3"); const [focusOffset, setFocusOffset] = useState("3");
   const [previewSize, setPreviewSize] = useState(18); const [previewLeading, setPreviewLeading] = useState(1.5);
+  const [previewNarrowViewport, setPreviewNarrowViewport] = useState(false);
+  const [comparisonText, setComparisonText] = useState("");
+  const [applySpacingOverrides, setApplySpacingOverrides] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [axeReport, setAxeReport] = useState(""); const [axeRunning, setAxeRunning] = useState(false);
-  const output = useMemo(() => buildOutput(kind, action, { fg, bg, text, size, lineHeight, html, role, focusWidth, focusOffset }), [action, bg, fg, focusOffset, focusWidth, html, kind, lineHeight, role, size, text]);
+  const output = useMemo(() => buildOutput(kind, action, { fg, bg, text, size, lineHeight, html, role, focusWidth, focusOffset, applySpacingOverrides, operation: textOperation, rootFontSize }), [action, applySpacingOverrides, bg, fg, focusOffset, focusWidth, html, kind, lineHeight, role, rootFontSize, size, text, textOperation]);
   const sampleHtml = kind === "alt-text" ? '<img src="logo.svg" alt="">\n<img src="event.jpg">' : kind === "aria" ? '<button aria-label="" aria-expanded="false">Open</button>' : kind === "focus-state" ? "button:focus { outline: none; }" : kind === "keyboard-navigation" ? '<div tabindex="4" onclick="openMenu()">Menu</div>' : kind === "form" ? '<form><input type="email"><button>Submit</button></form>' : kind === "motion" ? "button { animation: pulse 1s infinite; }" : "";
   const needsHtml = ["alt-text", "aria", "form", "keyboard-navigation", "focus-state", "motion"].includes(kind) && action !== "generator" && !(kind === "alt-text" && action === "helper");
   const structuredAudit = useMemo(() => action === "checker" && ["alt-text", "aria", "form", "keyboard-navigation", "focus-state", "motion"].includes(kind) && html.trim()
@@ -873,7 +1044,7 @@ function AccessibilityStudioForm({ toolId, kind, initialAction, studioName }: { 
   const actionModes: Array<{ id: Action; label: string }> = [
     { id: "checker", label: "Check" }, { id: "generator", label: "Generate" }, { id: "helper", label: "Coach / fix" },
     { id: "preview", label: "Preview" }, { id: "simulator", label: "Test" },
-  ];
+  ].filter((mode) => mode.id === "checker" || accessibilityModesForKind(kind).includes(mode.id));
   const runAxe = async () => {
     setAxeRunning(true);
     try {
@@ -890,16 +1061,16 @@ function AccessibilityStudioForm({ toolId, kind, initialAction, studioName }: { 
   const reset = () => {
     setFg("#000000");
     setBg("#ffffff");
-    setText("");
-    setSize("16px");
+    setText(""); setComparisonText("");
+    setSize("16px"); setRootFontSize("16px");
     setLineHeight("1.5");
     setHtml("");
     setRole("button");
-    setFocusWidth("3"); setFocusOffset("3"); setPreviewSize(18); setPreviewLeading(1.5); setReducedMotion(false);
+    setFocusWidth("3"); setFocusOffset("3"); setPreviewSize(18); setPreviewLeading(1.5); setPreviewNarrowViewport(false); setApplySpacingOverrides(false); setReducedMotion(false); setTextOperation("plain-language");
     setAxeReport("");
   };
   return <div className="accessibility-studio space-y-5">
-    <header><p className="text-xs font-semibold uppercase tracking-wide text-accent">Accessibility Studio</p><h2 className="mt-1 text-xl font-semibold">{studioName}</h2><p className="mt-1 text-sm text-muted">Choose a workflow below. Runs entirely on your device; nothing is uploaded. Results are guidance, not certification.</p></header>
+    <header><p className="text-xs font-semibold uppercase tracking-wide text-accent">Accessibility Studio</p><h2 className="mt-1 text-xl font-semibold">{studioName}</h2><p className="mt-1 text-sm text-muted">Choose a workflow below. This Studio processes the supplied snippet, text, or settings in your browser; its local reports are guidance, not certification. This describes the Studio inputs, not account or platform-wide data handling.</p></header>
     <StudioModeTabs modes={actionModes} value={action} onChange={setAction} label={`${studioName} workflow`} />
     <div className="grid gap-4 sm:grid-cols-2">
       {kind === "focus-state" && action === "generator" && <>
@@ -909,13 +1080,14 @@ function AccessibilityStudioForm({ toolId, kind, initialAction, studioName }: { 
         <label className="flex flex-col gap-1.5"><Label>Ring offset (px)</Label><Input type="number" min="1" max="10" value={focusOffset} onChange={(e) => setFocusOffset(e.target.value)} /></label>
       </>}
       {kind === "focus-state" && ["preview", "simulator"].includes(action) && <><ColorInput label="Light-surface focus ring" value={fg} onChange={setFg} parsed={parseCssColor(fg)} /><ColorInput label="Dark-surface focus ring" value={bg} onChange={setBg} parsed={parseCssColor(bg)} /></>}
-      {kind === "text-readability" && <><label className="flex flex-col gap-1.5"><Label>Font size (CSS px / rem)</Label><Input value={size} onChange={(e) => setSize(e.target.value)} placeholder="16px or 1rem" /></label><label className="flex flex-col gap-1.5"><Label>Line height</Label><Input value={lineHeight} onChange={(e) => setLineHeight(e.target.value)} placeholder="1.5" /></label></>}
-      {(kind === "text-readability" || kind === "alt-text" && action === "helper") && <label className="flex flex-col gap-1.5 sm:col-span-2"><Label>{kind === "alt-text" ? "Describe the image and its purpose" : "Text (English estimate)"}</Label><Textarea className="min-h-32 text-base" value={text} onChange={(e) => setText(e.target.value)} placeholder={kind === "alt-text" ? "What is in the image? Why is it included here?" : "Paste English text to analyze…"} /></label>}
+      {kind === "text-readability" && <><label className="flex flex-col gap-1.5"><Label>Font size (CSS px / rem)</Label><Input value={size} onChange={(e) => setSize(e.target.value)} placeholder="16px or 1rem" /></label><label className="flex flex-col gap-1.5"><Label>Root font size (px) for rem conversion</Label><Input value={rootFontSize} onChange={(e) => setRootFontSize(e.target.value)} placeholder="16px" /></label><label className="flex flex-col gap-1.5"><Label>Line height</Label><Input value={lineHeight} onChange={(e) => setLineHeight(e.target.value)} placeholder="1.5" /></label></>}
+      {(((kind === "text-readability" && (textOperation === "plain-language" || ["preview", "simulator"].includes(action))) || (kind === "alt-text" && action === "helper"))) && <label className="flex flex-col gap-1.5 sm:col-span-2"><Label>{kind === "alt-text" ? "Describe the image and its purpose" : "Text (English estimate or preview sample)"}</Label><Textarea className="min-h-32 text-base" value={text} onChange={(e) => setText(e.target.value)} placeholder={kind === "alt-text" ? "What is in the image? Why is it included here?" : "Paste English text to analyze or preview…"} /></label>}
+      {kind === "text-readability" && <label className="flex flex-col gap-1.5 sm:col-span-2"><Label>Text Studio task</Label><select className="min-h-11 rounded-md border border-border bg-surface px-3 text-base" value={textOperation} onChange={(event) => setTextOperation(event.target.value as "plain-language" | "font-size" | "line-height")}><option value="plain-language">Readability scores and plain-language drafts</option><option value="font-size">Font size, type scale and text resize</option><option value="line-height">Line height and text spacing</option></select></label>}
       {kind === "aria" && action === "generator" && <label className="flex flex-col gap-1.5"><Label>Pattern to generate</Label><select className="min-h-11 rounded-md border border-border bg-surface px-3 text-base" value={role} onChange={(e) => setRole(e.target.value)}><option value="button">Button</option><option value="dialog">Dialog</option><option value="disclosure">Disclosure</option><option value="tablist">Tabs</option><option value="checkbox">Checkbox</option><option value="link">Link</option></select></label>}
       {needsHtml && <label className="flex flex-col gap-1.5 sm:col-span-2"><Label>{kind === "alt-text" && action === "simulator" ? "Paste multiple image tags (up to 50)" : "HTML / CSS to inspect"}</Label><Textarea className="min-h-40 font-mono text-sm" value={html} onChange={(e) => setHtml(e.target.value)} placeholder={kind === "alt-text" && action === "simulator" ? '<img src="banner.jpg">\n<img src="avatar.png" alt="Profile photo">' : "Paste the relevant HTML or CSS…"} /></label>}
       {needsHtml && sampleHtml ? <Button type="button" variant="outline" className="min-h-11 sm:col-span-2" onClick={() => setHtml(sampleHtml)}>Load example snippet</Button> : null}
     </div>
-    <ResultPanel items={[{ label: "Studio mode", value: `${studioName} · ${action}` }, { label: "Processing", value: "On device · no upload", primary: true }]} />
+    <ResultPanel items={[{ label: "Studio mode", value: `${studioName} · ${action}${kind === "text-readability" ? " · " + textOperation : ""}` }, { label: "Processing", value: "Browser-side check", primary: true }]} />
     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap"><div className="flex flex-wrap gap-2"><CopyButton text={output} /><Button className="min-h-11" type="button" variant="outline" size="sm" onClick={() => downloadText(output, `env-${toolId}.txt`)}>Download</Button><Button className="min-h-11" type="button" variant="ghost" size="sm" onClick={reset}>Reset</Button></div></div>
     {structuredAudit ? <section className="space-y-2 rounded-xl border border-border p-3" aria-labelledby="structured-report-heading">
       <div><h2 id="structured-report-heading" className="text-sm font-semibold">Portable audit report</h2><p className="mt-1 text-xs text-muted">Export this local static-check report for developers and designers. Includes stable finding IDs, source-line evidence, related WCAG review areas, and limitations; axe-core results below are a separate scan.</p></div>
@@ -924,9 +1096,22 @@ function AccessibilityStudioForm({ toolId, kind, initialAction, studioName }: { 
         <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => downloadText(formatAccessibilityAuditCsv(structuredAudit), `env-${toolId}-report.csv`, "text/csv;charset=utf-8")}>Export CSV</Button>
       </div>
     </section> : null}
+    {kind === "text-readability" && action === "preview" && textOperation === "plain-language" ? <ReadabilityComparison original={text} comparison={comparisonText} onComparisonChange={setComparisonText} /> : null}
     {kind === "aria" && action === "preview" ? <AccessibilityTreePreview html={html} /> : null}
     {kind === "form" && action === "simulator" ? <AccessibleFormPlayground /> : null}
-    {kind === "text-readability" && ["preview", "simulator"].includes(action) && <section className="space-y-3 rounded-xl border border-border p-4"><div className="flex items-center justify-between"><Label htmlFor="accessibility-size-slider">Preview size</Label><output htmlFor="accessibility-size-slider">{previewSize}px</output></div><input id="accessibility-size-slider" className="min-h-11 w-full accent-accent" type="range" min="12" max="48" step="1" value={previewSize} onChange={(e) => setPreviewSize(Number(e.target.value))} aria-label="Preview text size" /><div className="flex items-center justify-between"><Label htmlFor="accessibility-leading-slider">Line height</Label><output htmlFor="accessibility-leading-slider">{previewLeading.toFixed(2)}</output><input id="accessibility-leading-slider" className="min-h-11 w-40 accent-accent" type="range" min="1" max="2.5" step="0.05" value={previewLeading} onChange={(e) => setPreviewLeading(Number(e.target.value))} aria-label="Preview line height" /></div><p className="rounded-lg bg-surface-2 p-4" style={{ fontSize: `${previewSize}px`, lineHeight: previewLeading }}>{text || "Accessible design gives people more than one way to understand and use content, across different screens and preferences."}</p></section>}
+    {kind === "text-readability" && ["preview", "simulator"].includes(action) && <section className="space-y-3 rounded-xl border border-border p-4" aria-labelledby="readability-preview-heading">
+      <h2 id="readability-preview-heading" className="text-base font-semibold">Text size, line height and spacing preview</h2>
+      <div className="flex items-center justify-between"><Label htmlFor="accessibility-size-slider">Preview size</Label><output htmlFor="accessibility-size-slider">{previewSize}px</output></div>
+      <input id="accessibility-size-slider" className="min-h-11 w-full accent-accent" type="range" min="12" max="48" step="1" value={previewSize} onChange={(e) => setPreviewSize(Number(e.target.value))} aria-label="Preview text size" />
+      <div className="flex items-center justify-between"><Label htmlFor="accessibility-leading-slider">Line height</Label><output htmlFor="accessibility-leading-slider">{(applySpacingOverrides ? 1.5 : previewLeading).toFixed(2)}</output></div>
+      <input id="accessibility-leading-slider" className="min-h-11 w-full accent-accent" type="range" min="1" max="2.5" step="0.05" value={previewLeading} onChange={(e) => setPreviewLeading(Number(e.target.value))} aria-label="Preview line height" disabled={applySpacingOverrides} />
+      <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="size-5 accent-accent" checked={applySpacingOverrides} onChange={(e) => setApplySpacingOverrides(e.target.checked)} />Apply WCAG 2.2 SC 1.4.12 text-spacing values</label>
+      {textOperation === "font-size" && <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="size-5 accent-accent" checked={previewNarrowViewport} onChange={(e) => setPreviewNarrowViewport(e.target.checked)} />Constrain sample to a 320 CSS-pixel viewport</label>}
+      <p className="text-xs leading-5 text-muted">When enabled, the sample uses 1.5 line height, 2em paragraph spacing, 0.12em letter spacing and 0.16em word spacing. Inspect wrapping, overlap and clipping; this preview does not test your full page.</p>
+      <div className="rounded-lg border border-border bg-surface-2 p-4" style={{ width: previewNarrowViewport ? "320px" : "100%", maxWidth: "100%", fontSize: previewSize + "px", lineHeight: applySpacingOverrides ? 1.5 : previewLeading, letterSpacing: applySpacingOverrides ? "0.12em" : undefined, wordSpacing: applySpacingOverrides ? "0.16em" : undefined }}>
+        {(text.trim() ? text.trim().split(/\n{2,}/) : ["Accessible design gives people more than one way to understand and use content, across different screens and preferences.", "Clear instructions and useful feedback help people complete tasks and recover from errors."]).map((paragraph, index) => <p key={index} style={{ marginTop: index === 0 ? 0 : applySpacingOverrides ? "2em" : "1em" }}>{paragraph}</p>)}
+      </div>
+    </section>}
     {(["focus-state", "keyboard-navigation"].includes(kind) && ["preview", "simulator", "generator", "checker"].includes(action)) ? (
       <FocusPlayground
         focusColor={fg || "#005fcc"}

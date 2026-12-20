@@ -11,7 +11,7 @@ import { SeeMoreLink } from "@/components/tools/see-more-link";
 import { UnderProductionDialog } from "@/components/tools/under-production";
 import { isToolUnderProduction } from "@/lib/production-notice";
 import { loadHomeTrendingTools } from "@/lib/analytics/trending.functions";
-import { seoPageHead, pageSchema } from "@/lib/seo-metadata";
+import { seoPageHead, pageSchema, OFFICIAL_BRAND_DESCRIPTION } from "@/lib/seo-metadata";
 import { homepageSocialCard } from "@/lib/seo-social-cards";
 import { getToolById, toolPath } from "@/lib/registry";
 import { rankMostUsedToolIds, usePrefs } from "@/lib/storage";
@@ -20,13 +20,13 @@ import type { ToolMeta } from "@/types/tool";
 export const Route = createFileRoute("/")({
   loader: () => loadHomeTrendingTools(),
   head: () => seoPageHead({
-    title: "enV | Professional Workspaces, Tools & Software",
-    description: "enV is a comprehensive tools and software platform for professional workspaces, development, design, business, commerce, creative production and everyday work.",
+    title: "enV",
+    description: "enV is a marketplace of workspaces and tools for any kind of work — development, design, audio, video, files, data, and more—available on web, Android, and iOS.",
     path: "/",
     ...homepageSocialCard(),
     structuredData: pageSchema(
       "enV",
-      "enV brings together specialist workspaces and studios, software development, design, business and commerce operations, creative and media production, productivity, communication, documents and data workflows, plus focused everyday tools across Web, Android and iOS.",
+      OFFICIAL_BRAND_DESCRIPTION,
       "/",
       "WebPage"
     )

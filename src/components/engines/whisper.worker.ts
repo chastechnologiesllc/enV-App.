@@ -59,6 +59,10 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     }
     if (message.type === "transcribe") {
       if (!whisper || busy) throw new Error("The local Whisper model is not ready.");
+      const maxAudioBytes = WHISPER_BASE_MODEL.chunkSeconds * 16_000 * Float32Array.BYTES_PER_ELEMENT;
+      if (message.audio.byteLength === 0 || message.audio.byteLength > maxAudioBytes) {
+        throw new Error("The audio segment is too large for low-memory transcription. Try the video again.");
+      }
       busy = true;
       const audio = new Float32Array(message.audio);
       try {

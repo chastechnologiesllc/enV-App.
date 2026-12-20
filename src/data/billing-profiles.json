@@ -17709,8 +17709,8 @@
     },
     {
       "toolId": "css-minifier-advanced",
-      "toolName": "Advanced CSS Minifier",
-      "category": "developer",
+      "toolName": "JSON to CSV",
+      "category": "files",
       "toolStatus": "active",
       "engineType": "text",
       "clientSide": true,

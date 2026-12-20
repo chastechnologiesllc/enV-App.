@@ -33,17 +33,28 @@ internal object NativeWhisperModel {
 
     suspend fun isInstalled(context: Context): Boolean = withContext(Dispatchers.IO) {
         val file = installedFile(context)
-        file.isFile && file.length() == MODEL_BYTES && sha256(file) == SHA256
+        val valid = file.isFile && file.length() == MODEL_BYTES && sha256(file) == SHA256
+        if (valid) File(file.parentFile, "ggml-tiny-q5_1.bin").delete()
+        valid
     }
 
     suspend fun install(context: Context, progress: (Int) -> Unit) = withContext(Dispatchers.IO) {
         val modelDir = installedFile(context).parentFile ?: error("Local model directory unavailable.")
         if (!modelDir.exists() && !modelDir.mkdirs()) error("Unable to create local model storage.")
-        val stat = StatFs(context.noBackupFilesDir.absolutePath)
-        val available = stat.availableBytes
-        require(available >= MODEL_BYTES * 2) { "Not enough free device storage. Whisper Base needs about 120 MB free for a safe install." }
-        if (installedFile(context).let { it.isFile && it.length() == MODEL_BYTES && sha256(it) == SHA256 }) {
+        val destination = installedFile(context)
+        if (destination.isFile && destination.length() == MODEL_BYTES && sha256(destination) == SHA256) {
+            File(modelDir, "ggml-tiny-q5_1.bin").delete()
             progress(100); return@withContext
+        }
+        val requiredBytes = MODEL_BYTES + 16L * 1024L * 1024L
+        var available = StatFs(context.noBackupFilesDir.absolutePath).availableBytes
+        if (available < requiredBytes) {
+            // Reclaim the older Tiny cache only when it prevents installing Base.
+            File(modelDir, "ggml-tiny-q5_1.bin").delete()
+            available = StatFs(context.noBackupFilesDir.absolutePath).availableBytes
+        }
+        require(available >= requiredBytes) {
+            "Not enough free storage. Free about 75 MB and try installing again."
         }
         val partial = File(modelDir, "$FILE_NAME.part")
         var lastReportedProgress = -1
@@ -87,6 +98,7 @@ internal object NativeWhisperModel {
             val destination = installedFile(context)
             if (destination.exists()) destination.delete()
             check(partial.renameTo(destination)) { "Verified model could not be moved into local storage." }
+            File(modelDir, "ggml-tiny-q5_1.bin").delete()
             progress(100)
         } catch (error: Throwable) {
             partial.delete()
@@ -123,7 +135,8 @@ internal object NativeWhisperBindings {
 
 internal object NativeWhisperVideoEngine {
     private const val TARGET_RATE = 16_000
-    private const val CHUNK_SAMPLES = TARGET_RATE * 30
+    private const val CHUNK_SECONDS = 10
+    private const val CHUNK_SAMPLES = TARGET_RATE * CHUNK_SECONDS
 
     suspend fun transcribe(
         context: Context,
@@ -133,13 +146,22 @@ internal object NativeWhisperVideoEngine {
         onProgress: (Float) -> Unit,
     ): String = withContext(Dispatchers.IO) {
         val model = NativeWhisperModel.installedFile(context)
-        require(model.isFile && model.length() == 59_707_625L) { "Install the Whisper model on this device first." }
+        require(model.isFile && model.length() == 59_707_625L) { "Install the offline speech model on this device first." }
         val memory = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val memoryInfo = ActivityManager.MemoryInfo()
         memory.getMemoryInfo(memoryInfo)
-        require(memoryInfo.totalMem >= 3_000_000_000L && memoryInfo.availMem >= 768_000_000L && !memoryInfo.lowMemory) {
-            "This device does not have enough available memory for Whisper Base. Close unused apps and try again on a device with at least 3 GB of RAM."
+        require(
+            memoryInfo.totalMem >= 768L * 1024L * 1024L &&
+                memoryInfo.availMem >= 160L * 1024L * 1024L &&
+                !memoryInfo.lowMemory
+        ) {
+            "Your phone is low on available memory. Close other apps and try again."
         }
+        // Keep inference single-threaded on 1–2 GB phones to cap working memory.
+        val inferenceThreads = if (
+            memoryInfo.totalMem <= 2_147_483_648L ||
+            memoryInfo.availMem < 512L * 1024L * 1024L
+        ) 1 else min(2, Runtime.getRuntime().availableProcessors().coerceAtLeast(1))
         require(NativeWhisperModel.isInstalled(context)) { "The local Whisper model failed its integrity check. Install it again." }
         val nativeContext = NativeWhisperBindings.initialize(model.absolutePath)
         check(nativeContext != 0L) { "Whisper could not load the local model." }
@@ -147,7 +169,7 @@ internal object NativeWhisperVideoEngine {
         try {
             decode(uri, context, onProgress) { samples, offset ->
                 try {
-                    val json = NativeWhisperBindings.transcribe(nativeContext, samples, language, translate, min(2, Runtime.getRuntime().availableProcessors().coerceAtLeast(1)))
+                    val json = NativeWhisperBindings.transcribe(nativeContext, samples, language, translate, inferenceThreads)
                     val items = JSONArray(json)
                     for (index in 0 until items.length()) {
                         val item = items.getJSONObject(index)

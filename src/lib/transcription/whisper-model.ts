@@ -44,12 +44,12 @@ async function writeStoredModel(model: StoredModel): Promise<void> {
   } finally { db.close(); }
 }
 
-async function removeStoredModel(): Promise<void> {
+async function removeStoredModel(id: string = WHISPER_BASE_MODEL.id): Promise<void> {
   const db = await openDatabase();
   try {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE, "readwrite");
-      tx.objectStore(STORE).delete(WHISPER_BASE_MODEL.id);
+      tx.objectStore(STORE).delete(id);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error("The invalid model cache could not be removed."));
     });
@@ -118,30 +118,37 @@ async function ensureServiceWorkerControlsPage(): Promise<void> {
   }
 }
 
-export async function isWhisperBaseInstalled(): Promise<boolean> {
+export async function isWhisperModelInstalled(): Promise<boolean> {
   if (!("indexedDB" in globalThis) || !("crypto" in globalThis) || !crypto.subtle) return false;
   const model = await getStoredAndVerify();
   if (!model) return false;
+  // Once Base is verified, reclaim the older Tiny cache left by an interrupted upgrade.
+  await removeStoredModel("whisper-tiny-q5_1").catch(() => undefined);
   try { return await isWhisperRuntimeCached(); }
   catch { return false; }
 }
 
-export async function installWhisperBase(options: { signal?: AbortSignal; onProgress?: (progress: number) => void } = {}): Promise<void> {
+export async function installWhisperModel(options: { signal?: AbortSignal; onProgress?: (progress: number) => void } = {}): Promise<void> {
   options.onProgress?.(0);
   if (!("indexedDB" in globalThis) || !("caches" in globalThis) || !crypto.subtle) {
     throw new Error("This browser does not support secure offline storage required for local transcription.");
   }
-  const deviceMemory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-  if (typeof deviceMemory === "number" && deviceMemory < 2) {
-    throw new Error("Whisper Base needs at least 2 GB of browser-reported device memory. Close other tabs and apps before installing.");
-  }
-  const estimate = await navigator.storage?.estimate?.();
-  const available = typeof estimate?.quota === "number" && typeof estimate?.usage === "number"
+  const existingModel = await getStoredAndVerify();
+  let estimate = await navigator.storage?.estimate?.();
+  let available = typeof estimate?.quota === "number" && typeof estimate?.usage === "number"
     ? estimate.quota - estimate.usage : undefined;
   const expectedRuntimeSizeBytes = Number.isSafeInteger(WHISPER_RUNTIME_MANIFEST.bytes) ? WHISPER_RUNTIME_MANIFEST.bytes : 0;
   const requiredInstallBytes = WHISPER_BASE_MODEL.bytes + Math.max(0, expectedRuntimeSizeBytes);
-  if (available !== undefined && available < requiredInstallBytes * 1.3) {
-    throw new Error("There is not enough available device storage for the Whisper model and local runtime.");
+  // Leave room for IndexedDB bookkeeping and browser-managed write overhead.
+  if (!existingModel && available !== undefined && available < requiredInstallBytes + 16 * 1024 * 1024) {
+    // Reclaim the older Tiny cache only when it prevents installing Base.
+    await removeStoredModel("whisper-tiny-q5_1").catch(() => undefined);
+    estimate = await navigator.storage?.estimate?.();
+    available = typeof estimate?.quota === "number" && typeof estimate?.usage === "number"
+      ? estimate.quota - estimate.usage : undefined;
+  }
+  if (!existingModel && available !== undefined && available < requiredInstallBytes + 16 * 1024 * 1024) {
+    throw new Error("Not enough free storage to install the offline speech model. Free about 75 MB and try again.");
   }
   if (navigator.storage?.persist) {
     try { await navigator.storage.persist(); } catch { /* Non-persistent storage can still be used. */ }
@@ -173,7 +180,11 @@ export async function installWhisperBase(options: { signal?: AbortSignal; onProg
 
   options.onProgress?.(15);
   const existing = await getStoredAndVerify();
-  if (existing) { options.onProgress?.(100); return; }
+  if (existing) {
+    await removeStoredModel("whisper-tiny-q5_1");
+    options.onProgress?.(100);
+    return;
+  }
   const response = await fetch(WHISPER_BASE_MODEL.url, {
     signal: options.signal, mode: "cors", credentials: "omit", redirect: "follow", cache: "no-store",
   });
@@ -229,16 +240,17 @@ export async function installWhisperBase(options: { signal?: AbortSignal; onProg
   const installedAt = Date.now();
   await writeStoredModel({ id: WHISPER_BASE_MODEL.id, blob, bytes: WHISPER_BASE_MODEL.bytes, sha256: digest, installedAt });
   verifiedInstalledAt = installedAt;
+  await removeStoredModel("whisper-tiny-q5_1");
   options.onProgress?.(100);
 }
 
-export async function loadWhisperBaseBytes(): Promise<ArrayBuffer> {
+export async function loadWhisperModelBytes(): Promise<ArrayBuffer> {
   const stored = await getStoredAndVerify();
   if (!stored) throw new Error("The local Whisper model is missing or failed verification. Install it again.");
   return stored.blob.arrayBuffer();
 }
 
-export async function clearWhisperBaseCache(): Promise<void> {
+export async function clearWhisperModelCache(): Promise<void> {
   verifiedInstalledAt = null;
   await removeStoredModel();
 }

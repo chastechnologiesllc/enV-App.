@@ -1,8 +1,8 @@
-# enV — A Comprehensive Tools & Software Platform
+# enV
 
+**All the tools and workspaces in one place.**
 
-
-**Useful tools. One place.** enV is a comprehensive cross-platform tools ecosystem at https://envtools.store, bringing together professional workspaces, software-development and design environments, business and commerce operations, creative and media production, productivity and communication systems, document and data workflows, and focused everyday utilities across Web, Android and iOS. It is built for people and teams working across disciplines and levels of complexity—not only for small online utilities. Each tool has an individual page and usage guide that explains its actual capabilities and processing requirements.
+enV is a marketplace of workspaces and online tools for any kind of work — technical, creative, business, everyday, and more. From development and design to audio, video, files, and data, it brings thousands of focused tools together in one simple, searchable place—available on web, Android, and iOS—with many tools processing your work directly on your device.
 
 **Official website:** [https://envtools.store](https://envtools.store)
 

@@ -193,7 +193,7 @@ export function buildSocialCardPng({ eyebrow = "TOOLS AND GUIDES", title, descri
   const titleHeight = drawText(pixels, title, 72, 262, 5, COLORS.white, 34, 3);
   drawText(pixels, description, 72, 276 + titleHeight, 3, COLORS.muted, 57, 3);
   drawText(pixels, "ENVTOOLS.STORE", 72, 566, 2, COLORS.muted, 30, 1);
-  drawText(pixels, "PRACTICAL TOOLS ACROSS WEB AND MOBILE", 690, 566, 1, COLORS.muted, 62, 1);
+  drawText(pixels, "ALL THE TOOLS AND WORKSPACES IN ONE PLACE.", 690, 566, 1, COLORS.muted, 62, 1);
 
   for (let y = 0; y < HEIGHT; y += 1) {
     const sourceOffset = y * WIDTH * 4;

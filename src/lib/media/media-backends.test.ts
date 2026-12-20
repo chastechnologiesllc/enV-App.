@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createFfmpegAdapter, isFfmpegConfigured, configureFfmpegRunner, createServerMediaAdapter } from "./media-backends.ts";
+import { createFfmpegAdapter, isFfmpegConfigured, configureFfmpegRunner, createServerMediaAdapter, readMediaAuthorizationJson } from "./media-backends.ts";
 
 test("FFmpeg adapter stays unavailable until a real runner is configured", async () => {
   configureFfmpegRunner(null);
@@ -83,4 +83,26 @@ test("server media adapter strips binary fields before serializing params", asyn
   } finally {
     globalThis.fetch = previousFetch;
   }
+});
+
+test("media authorization reader safely handles empty and malformed 2xx bodies", async () => {
+  assert.equal(await readMediaAuthorizationJson(new Response("", { status: 200 })), null);
+  assert.equal(await readMediaAuthorizationJson(new Response("<html>proxy error</html>", { status: 200 })), null);
+  assert.equal(await readMediaAuthorizationJson(new Response("{", { status: 200 })), null);
+});
+
+test("media authorization reader consumes valid and error JSON bodies only once", async () => {
+  const grant = new Response(JSON.stringify({ endpoint: "https://media.example/media", token: "one-time-token" }), {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  });
+  assert.deepEqual(await readMediaAuthorizationJson(grant), {
+    endpoint: "https://media.example/media",
+    token: "one-time-token",
+  });
+  const failure = new Response(JSON.stringify({ error: "Processor is not configured" }), {
+    status: 503,
+    headers: { "content-type": "application/json" },
+  });
+  assert.deepEqual(await readMediaAuthorizationJson(failure), { error: "Processor is not configured" });
 });

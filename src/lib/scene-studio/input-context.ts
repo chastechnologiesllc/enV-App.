@@ -108,6 +108,10 @@ export function attachUploadedMediaToScene(sceneText: string, uploadedNames: rea
     result.addedImages.push(asset);
   });
   if (newLayers.length > 0) scene.layers = [...newLayers, ...layers];
+  if (newLayers.length > 0) {
+    // say it plainly: a scene with solid layers in front hides photos laid behind it
+    result.notes.push(`${newLayers.length} photo${newLayers.length === 1 ? " was" : "s were"} placed behind the scene as a grid, because the scene does not say where to show ${newLayers.length === 1 ? "it" : "them"}. To show each photo where you want it, add a "sequence" with beats such as "photo 1", "photo 2" (the AI instructions explain it).`);
+  }
   if (imageNames.length > imagesToAdd.length) {
     result.notes.push(`${imageNames.length - imagesToAdd.length} image(s) were saved in the project but could not be added because the scene reached its 100-layer limit.`);
   }

@@ -1,11 +1,15 @@
 const ENV_WHISPER_SAMPLE_RATE = 16_000;
-const ENV_WHISPER_CHUNK_SECONDS = 30;
+const ENV_WHISPER_CHUNK_SECONDS = 10;
 
 class EnVWhisperCaptureProcessor extends AudioWorkletProcessor {
-  constructor() {
+  constructor(options) {
     super();
     this.ratio = sampleRate / ENV_WHISPER_SAMPLE_RATE;
-    this.capacity = ENV_WHISPER_SAMPLE_RATE * ENV_WHISPER_CHUNK_SECONDS;
+    const requestedSeconds = Number(options?.processorOptions?.chunkSeconds);
+    const chunkSeconds = Number.isInteger(requestedSeconds)
+      ? Math.min(10, Math.max(8, requestedSeconds))
+      : ENV_WHISPER_CHUNK_SECONDS;
+    this.capacity = ENV_WHISPER_SAMPLE_RATE * chunkSeconds;
     this.buffer = new Float32Array(this.capacity);
     this.offset = 0;
     this.sourceFrames = 0;
@@ -17,13 +21,13 @@ class EnVWhisperCaptureProcessor extends AudioWorkletProcessor {
     this.port.onmessage = ({ data }) => {
       if (data?.type === "resume") {
         // Preserve the tail of the AudioWorklet quantum that filled the previous
-        // 30-second block; never drop samples at a chunk boundary.
+        // 10-second block; never drop samples at a chunk boundary.
         for (const sample of this.pendingSamples) this.buffer[this.offset++] = sample;
         this.pendingSamples.length = 0;
         this.paused = false;
       }
       if (data?.type === "flush") {
-        // A 30-second boundary can pause capture midway through the final
+        // A 10-second boundary can pause capture midway through the final
         // AudioWorklet quantum. Preserve those remaining samples at EOF.
         for (const sample of this.pendingSamples) {
           if (this.offset < this.capacity) this.buffer[this.offset++] = sample;

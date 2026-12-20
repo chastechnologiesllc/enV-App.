@@ -24,17 +24,28 @@ private enum NativeWhisperBaseModel {
     static func isInstalled() -> Bool {
         guard let file = try? fileURL(),
               let attributes = try? FileManager.default.attributesOfItem(atPath: file.path),
-              (attributes[.size] as? NSNumber)?.int64Value == expectedBytes else { return false }
-        return (try? checksum(file)) == sha256
+              (attributes[.size] as? NSNumber)?.int64Value == expectedBytes,
+              (try? checksum(file)) == sha256 else { return false }
+        // Only remove the old Tiny cache after the restored Base file is verified.
+        let previousTiny = file.deletingLastPathComponent().appendingPathComponent("ggml-tiny-q5_1.bin")
+        try? FileManager.default.removeItem(at: previousTiny)
+        return true
     }
 
     static func install(progress: @escaping @Sendable (Double) -> Void) async throws {
         let destination = try fileURL()
-        let volume = try destination.deletingLastPathComponent().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        if let free = volume.volumeAvailableCapacityForImportantUsage, free < expectedBytes * 2 {
-            throw NativeWhisperError.message("Not enough free device storage. Whisper Base needs about 120 MB free for a safe installation.")
-        }
         if isInstalled() { progress(1); return }
+        let requiredBytes = expectedBytes + 16 * 1024 * 1024
+        var volume = try destination.deletingLastPathComponent().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        if let free = volume.volumeAvailableCapacityForImportantUsage, free < requiredBytes {
+            // Reclaim the older Tiny cache only when it prevents installing Base.
+            let previousTiny = destination.deletingLastPathComponent().appendingPathComponent("ggml-tiny-q5_1.bin")
+            try? FileManager.default.removeItem(at: previousTiny)
+            volume = try destination.deletingLastPathComponent().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        }
+        if let free = volume.volumeAvailableCapacityForImportantUsage, free < requiredBytes {
+            throw NativeWhisperError.message("Not enough free storage. Free about 75 MB and try again.")
+        }
 
         let (temporary, response) = try await URLSession.shared.download(from: url)
         defer { try? FileManager.default.removeItem(at: temporary) }
@@ -57,6 +68,8 @@ private enum NativeWhisperBaseModel {
         try FileManager.default.moveItem(at: temporary, to: partial)
         try? FileManager.default.removeItem(at: destination)
         try FileManager.default.moveItem(at: partial, to: destination)
+        let previousTiny = destination.deletingLastPathComponent().appendingPathComponent("ggml-tiny-q5_1.bin")
+        try? FileManager.default.removeItem(at: previousTiny)
         progress(1)
     }
 
@@ -99,8 +112,8 @@ private final class NativeWhisperContext {
     deinit { release() }
 
     func transcribe(_ samples: [Float], language: String, translate: Bool) throws -> [NativeWhisperSegment] {
-        guard let context, !samples.isEmpty, samples.count <= 30 * 16_000 else {
-            throw NativeWhisperError.message("Whisper audio segment is invalid or exceeds the 30-second memory limit.")
+        guard let context, !samples.isEmpty, samples.count <= 10 * 16_000 else {
+            throw NativeWhisperError.message("Whisper audio segment is invalid or exceeds the 10-second memory limit.")
         }
         var params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY)
         params.print_realtime = false
@@ -108,7 +121,7 @@ private final class NativeWhisperContext {
         params.print_timestamps = false
         params.print_special = false
         params.translate = translate
-        params.n_threads = 2
+        params.n_threads = 1
         params.no_context = true
         params.single_segment = false
         params.no_timestamps = false
@@ -153,12 +166,12 @@ private enum NativeWhisperVideoEngine {
         translate: Bool,
         progress: @escaping @Sendable (Double) -> Void
     ) async throws -> String {
-        guard ProcessInfo.processInfo.physicalMemory >= 3_000_000_000 else {
-            throw NativeWhisperError.message("This device has too little memory for Whisper Base. Use a device with at least 3 GB of RAM.")
+        guard ProcessInfo.processInfo.physicalMemory >= 1_000_000_000 else {
+            throw NativeWhisperError.message("This device has too little available memory for offline transcription.")
         }
         let model = try NativeWhisperBaseModel.fileURL()
         guard NativeWhisperBaseModel.isInstalled() else {
-            throw NativeWhisperError.message("Install Whisper Base on this device before transcribing.")
+            throw NativeWhisperError.message("Install the offline speech model on this device before transcribing.")
         }
         let asset = AVURLAsset(url: video)
         let tracks = try await asset.loadTracks(withMediaType: .audio)
@@ -189,10 +202,10 @@ private enum NativeWhisperVideoEngine {
         let whisper = try NativeWhisperContext(model: model)
         defer { whisper.release() }
         var chunk = [Float]()
-        chunk.reserveCapacity(30 * 16_000)
+        chunk.reserveCapacity(10 * 16_000)
         var lines = [String]()
         var samplesProcessed: Int64 = 0
-        let capacity = 30 * 16_000
+        let capacity = 10 * 16_000
 
         func consume(_ samples: inout [Float]) throws {
             guard !samples.isEmpty else { return }

@@ -15,6 +15,17 @@ test("Adsterra qualification includes ordinary active tools across eligible cate
     assert.equal(isAdsterraQualifiedTool(tool({ category })), true, category);
   }
 });
+test("Download Time Calculator is in the public Adsterra-eligible calculator cohort", () => {
+  const downloadTimeTool = tool({
+    id: "download-time-calculator",
+    name: "Download Time Calculator",
+    description: "Estimate download time from file size and speed.",
+    category: "calculators",
+    engine: { type: "calculator", id: "download-time-calculator" },
+  });
+  assert.equal(isAdsterraQualifiedTool(downloadTimeTool), true);
+});
+
 test("Adsterra excludes only Studio, Labs, AI and high-end tool identities", () => {
   for (const category of ["ai", "lab", "labs", "studio", "studios", "laboratory", "laboratories"]) {
     assert.equal(isAdsterraQualifiedTool(tool({ category })), false, category);

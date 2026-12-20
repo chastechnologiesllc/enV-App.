@@ -2,7 +2,7 @@ name: Video to Text — local Whisper integration
 
 on:
   push:
-    branches: [feat/video-to-text-local-whisper-base]
+    branches: [main, feat/video-to-text-local-whisper-base]
     paths:
       - ".github/workflows/whisper-local-integration.yml"
       - "scripts/gen-catalog.mjs"
@@ -55,10 +55,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - name: Check out the integration branch
+      - name: Check out the triggering branch
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: feat/video-to-text-local-whisper-base
+          ref: ${{ github.ref }}
           token: ${{ github.token }}
 
       - name: Set up Node.js 22
@@ -254,7 +254,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "${generated_paths[@]}"
           git commit -m "build(whisper): generate local runtime and catalogues"
-          git push origin "HEAD:feat/video-to-text-local-whisper-base"
+          git push origin "HEAD:${GITHUB_REF}"
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Dispatch authoritative Android and iOS build workflows
@@ -270,5 +270,5 @@ jobs:
               -H "Authorization: Bearer ${GH_TOKEN}" \
               -H "Accept: application/vnd.github+json" \
               -H "X-GitHub-Api-Version: 2022-11-28" \
-              -d '{"ref":"feat/video-to-text-local-whisper-base"}'
+              -d "{\"ref\":\"${GITHUB_REF_NAME}\"}"
           done

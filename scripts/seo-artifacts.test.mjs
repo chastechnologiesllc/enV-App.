@@ -62,6 +62,8 @@ test("homepage shares the official, compact enV brand card with complete image m
   assert.match(metadata, /og:image:type/);
   assert.match(metadata, /twitter:image:alt/);
   assert.ok(!generator.includes("public/og/cards/home.png"), "the build must not regenerate the rejected homepage card");
+  assert.ok(generator.includes("ALL THE TOOLS AND WORKSPACES IN ONE PLACE."), "generated social cards must use the official enV slogan.");
+  assert.ok(!generator.includes("PRACTICAL TOOLS ACROSS WEB AND MOBILE"), "generated social cards must not retain the retired slogan.");
 });
 
 
@@ -101,4 +103,42 @@ test("category pages and the full discovery crawl share one route-title rule", (
   assert.ok(metadata.includes("export function categoryRouteSeoTitle(categoryId: string, name: string): string"));
   assert.ok(categoryRoute.includes("title: categoryRouteSeoTitle(meta.id, meta.name)"));
   assert.ok(renderedAudit.includes("expectedTitle: categoryRouteSeoTitle(category.id, category.name)"));
+});
+
+
+test("Accessibility hub and Studio pages expose one canonical, server-rendered discovery structure", () => {
+  const generator = readFileSync(new URL("./generate-seo-artifacts.mjs", import.meta.url), "utf8");
+  const seoCheck = readFileSync(new URL("./check-seo-artifacts.mjs", import.meta.url), "utf8");
+  const metadata = readFileSync(new URL("../src/lib/seo-metadata.ts", import.meta.url), "utf8");
+  const hubRoute = readFileSync(new URL("../src/routes/tools/$category/index.tsx", import.meta.url), "utf8");
+  const toolRoute = readFileSync(new URL("../src/routes/tools/$category/$slug.tsx", import.meta.url), "utf8");
+  const discovery = readFileSync(new URL("../src/components/tools/accessibility-discovery.tsx", import.meta.url), "utf8");
+  const content = readFileSync(new URL("../src/lib/accessibility-discovery.ts", import.meta.url), "utf8");
+  const robots = readFileSync(new URL("../public/robots.txt", import.meta.url), "utf8");
+  const sitemap = readFileSync(new URL("../public/sitemap-accessibility.xml", import.meta.url), "utf8");
+
+  assert.ok(generator.includes('"public/sitemap-accessibility.xml", "accessibilitySitemap"'));
+  assert.ok(generator.includes('const accessibilityTools = tools.filter((tool) => tool.category === "accessibility")'));
+  assert.ok(generator.includes('"/tools/accessibility"'));
+  assert.ok(generator.includes('"/sitemap-accessibility.xml"'));
+  assert.ok(robots.includes("Sitemap: https://envtools.store/sitemap-accessibility.xml"));
+  assert.equal((sitemap.match(/<url>/g) ?? []).length, 9);
+  assert.ok(!sitemap.includes("-generator") && !sitemap.includes("-helper"));
+  assert.ok(hubRoute.includes("<AccessibilityCategoryDiscovery tools={tools} />"));
+  assert.ok(discovery.includes("ACCESSIBILITY_HUB_CONTENT.faqs.map"));
+  assert.ok(discovery.includes("ACCESSIBILITY_HUB_CLUSTERS.map"));
+  assert.ok(discovery.includes("ACCESSIBILITY_STUDIO_CONTENT[tool.id]") || discovery.includes("accessibilityStudioDiscoveryForId(tool.id)"));
+  assert.ok(toolRoute.includes("<AccessibilityStudioDiscovery tool={tool} />"));
+  assert.ok(toolRoute.includes("robots: " + '"noindex,follow"'));
+  assert.ok(metadata.includes('const faqs = [...(copy?.faqs ?? []), ...(guide?.faqs ?? [])];'), "Studio FAQ schema must combine the visible Studio and guide FAQ sets.");
+  assert.ok(metadata.includes('const schema = appendFaqPageSchema(toolSchema(tool), faqs);'), "Studio FAQ schema must be appended to the SoftwareApplication graph.");
+  assert.ok(metadata.includes('const schema = appendFaqPageSchema(base, ACCESSIBILITY_HUB_CONTENT.faqs);'), "Hub FAQ schema must mirror the visible hub FAQ set.");
+  assert.match(discovery, /A clean snippet is not proof of conformance/);
+  assert.match(content, /APCA is (?:an additional perceptual measure; it is not|supplementary perceptual guidance, not) a WCAG 2.2 success criterion/);
+  assert.ok(toolRoute.includes("mode ?? accessibilityRedirectModeFromToolId(slug)") && toolRoute.includes("op ?? accessibilityOperationFromToolId(slug)"), "Legacy accessibility routes must preserve the selected mode and operation when they resolve to the canonical Studio.");
+  assert.ok(toolRoute.includes("accessibilityRedirectModeFromToolId(slug)"), "Color-vision and other legacy aliases must preserve the intended workflow mode when redirecting to a canonical Studio.");
+  assert.ok(seoCheck.includes("expectedAccessibilitySitemapUrls"));
+  const fullAudit = readFileSync(new URL("./audit-full-public-discovery.mjs", import.meta.url), "utf8");
+  assert.ok(fullAudit.includes('["public/sitemap-accessibility.xml", artifacts.accessibilitySitemap]'), "The rendered discovery crawl must verify the dedicated sitemap file.");
+  assert.ok(fullAudit.includes("ACCESSIBILITY_STUDIO_CONTENT[tool.id]?.seoDescription"), "Rendered discovery audit must expect the canonical Studio description.");
 });

@@ -309,3 +309,36 @@ test("IndexNow chunks notifications at the protocol's 10,000 URL limit", () => {
   assert.throws(() => chunkIndexNowUrls(urls, 0), /between 1 and 10,000/);
 });
 
+
+test("Accessibility content and Studio implementation changes notify the canonical public inventory", () => {
+  const groups = {
+    all: [
+      "https://envtools.store/",
+      "https://envtools.store/tools",
+      "https://envtools.store/tools/accessibility",
+      "https://envtools.store/tools/accessibility/color-contrast-studio",
+    ],
+    tools: ["https://envtools.store/tools/accessibility/color-contrast-studio"],
+    guides: [],
+    categories: [
+      "https://envtools.store/tools",
+      "https://envtools.store/tools/accessibility",
+    ],
+    articles: [],
+  };
+  const expected = [...groups.all].sort();
+  const currentUrls = new Set(groups.all);
+  const changedPaths = [
+    "src/lib/accessibility-discovery.ts",
+    "src/lib/accessibility-studio-guides.ts",
+    "src/lib/accessibility-studios.ts",
+    "src/components/tools/accessibility-discovery.tsx",
+  ];
+  for (const path of changedPaths) {
+    assert.deepEqual(
+      selectChangedUrls([path], groups, currentUrls).sort(),
+      expected,
+      path + " must notify the full canonical public URL inventory",
+    );
+  }
+});
