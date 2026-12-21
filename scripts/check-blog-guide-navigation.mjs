@@ -62,8 +62,13 @@ try {
       `${categoryPath} must not render a duplicate Browse all accordion.`,
     );
     if (categoryPath === "/tools/video") {
-      assert.equal(await page.locator("#video-tools-search").count(), 1, "The Video hub must provide one searchable tool directory.");
-      assert.equal(await page.locator('a[id^="video-tool-"]').count(), 138, "The Video hub must retain direct entries for all 138 registered tools.");
+      assert.equal(await page.locator("#video-tools-search").count(), 0, "The Video category must not use a separate search-directory layout.");
+      const videoCards = page.locator("main a.group.flex.flex-col.rounded-xl");
+      assert.equal(await videoCards.count(), 6, "The Video category must begin with the shared six-card category grid.");
+      const seeMore = page.getByRole("button", { name: /see more tools/i });
+      assert.equal(await seeMore.count(), 1, "The Video category must use the shared See more control.");
+      await seeMore.click();
+      assert.equal(await videoCards.count(), 12, "See more must reveal the next six Video tool cards.");
       for (const hiddenCopy of ["Find the right video tool", "Processing and privacy", "Video export presets by platform", "Browse all video tools by task cluster", "Video tools: common questions"]) {
         assert.equal(await page.getByText(hiddenCopy, { exact: true }).count(), 0, "Video hub must not display SEO explainer copy: " + hiddenCopy);
       }

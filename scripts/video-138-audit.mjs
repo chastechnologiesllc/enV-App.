@@ -72,7 +72,7 @@ md += "\nNo individual video feature is marked COMPLETE by this SEO audit. That 
 md += "## Shared implementation surfaces\n\n";
 for (const path of [
   "src/lib/video-discovery.ts",
-  "src/components/tools/video-category-discovery.tsx",
+  "src/components/tools/tool-card.tsx",
   "src/routes/tools/$category/index.tsx",
   "src/routes/tools/$category/$slug.tsx",
   "src/lib/seo-metadata.ts",
