@@ -160,7 +160,7 @@ test("Accessibility discovery metadata stays separate from the product UI", () =
   assert.ok(hubRoute.includes('{meta?.blurb ? <p className="mt-2 text-sm font-medium text-accent">{meta.blurb}</p> : null}'), "Accessibility and AI category blurbs must use the shared visible header.");
   assert.ok(hubRoute.includes('<ToolCard key={tool.id} tool={tool} />'), "Accessibility and AI must retain the shared enV tool cards.");
   assert.ok(!hubRoute.includes("Accessibility Testing & WCAG 2.2 Studios"), "Accessibility must use the standard category title.");
-  assert.ok(hubRoute.includes("VIDEO_CATEGORY_VISIBLE_DESCRIPTION"), "Video must render its short UI description instead of the long SEO description.");
+  assert.ok(hubRoute.includes('<p className="mt-1 block text-sm leading-6 text-muted max-w-3xl">{meta?.description ?? "Tools in this category."}</p>'), "Video must use the shared category description in its visible header.");
   assert.ok(hubRoute.includes("VIDEO_CATEGORY_CONTENT.description"), "The full Video SEO description must remain available to page metadata.");
 
   assert.ok(hubRoute.includes('meta.description + " Browse available "'), "AI category description must remain available to search metadata.");
