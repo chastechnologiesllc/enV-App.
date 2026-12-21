@@ -97,24 +97,58 @@ async function isWhisperRuntimeCached(): Promise<boolean> {
   const cache = await caches.open(WHISPER_RUNTIME_MANIFEST.cacheName);
   const request = new Request(new URL(WHISPER_BASE_MODEL.runtimeUrl, location.origin).href);
   const response = await cache.match(request);
-  return Boolean(response && response.headers.get("x-env-whisper-runtime-sha256") === WHISPER_RUNTIME_MANIFEST.sha256 &&
+  const contentType = (response?.headers.get("content-type") ?? "").toLowerCase();
+  return Boolean(response?.ok && /javascript|ecmascript/.test(contentType) &&
+    response.headers.get("x-env-whisper-runtime-sha256") === WHISPER_RUNTIME_MANIFEST.sha256 &&
     Number(response.headers.get("x-env-whisper-runtime-bytes") ?? 0) === WHISPER_RUNTIME_MANIFEST.bytes);
+}
+
+function isCurrentEnVServiceWorker(worker: ServiceWorker | null, expectedBuild: string): boolean {
+  if (!worker) return false;
+  try {
+    const script = new URL(worker.scriptURL);
+    return script.origin === location.origin &&
+      script.pathname === "/env-sw.js" &&
+      script.searchParams.get("v") === expectedBuild;
+  } catch {
+    return false;
+  }
 }
 
 async function ensureServiceWorkerControlsPage(): Promise<void> {
   const registration = await registerEnVServiceWorker();
   if (!registration || !("serviceWorker" in navigator)) {
-    throw new Error("The secure offline installer is unavailable in this browser. Open enV in a supported browser and try again.");
+    throw new Error("The required files could not be prepared in this browser. Refresh this page and try again.");
   }
   await navigator.serviceWorker.ready;
-  if (!navigator.serviceWorker.controller) {
-    await Promise.race([
-      new Promise<void>(resolve => navigator.serviceWorker.addEventListener("controllerchange", () => resolve(), { once: true })),
-      new Promise<void>(resolve => window.setTimeout(resolve, 5_000)),
-    ]);
+  const expectedBuild = document.querySelector<HTMLMetaElement>('meta[name="env-build-sha"]')?.content?.trim() || "unknown-build";
+  const hasCurrentController = () => isCurrentEnVServiceWorker(navigator.serviceWorker.controller, expectedBuild);
+
+  // A previous enV service worker can still control an already-open tab after
+  // a new version has registered. It does not necessarily know the runtime URL.
+  // Wait for the matching build to take control before requesting dependencies.
+  if (!hasCurrentController()) {
+    await new Promise<void>((resolve) => {
+      let timer: number | undefined;
+      const cleanup = () => {
+        navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
+        if (timer !== undefined) window.clearTimeout(timer);
+      };
+      const onControllerChange = () => {
+        if (!hasCurrentController()) return;
+        cleanup();
+        resolve();
+      };
+      navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
+      timer = window.setTimeout(() => {
+        cleanup();
+        resolve();
+      }, 15_000);
+      onControllerChange();
+    });
   }
-  if (!navigator.serviceWorker.controller) {
-    throw new Error("The local installer could not activate. Refresh enV once, then install Whisper again.");
+  if (!hasCurrentController()) {
+    throw new Error("The latest enV update is still loading. Refresh this page, then install dependencies again.");
   }
 }
 
@@ -167,7 +201,18 @@ export async function installWhisperModel(options: { signal?: AbortSignal; onPro
   const reportedRuntimeBytes = Number(runtimeResponse.headers.get("x-env-whisper-runtime-bytes") ?? 0);
   if (!runtimeResponse.ok || !/javascript|ecmascript/.test(runtimeType) ||
       runtimeDigest !== WHISPER_RUNTIME_MANIFEST.sha256 || reportedRuntimeBytes !== WHISPER_RUNTIME_MANIFEST.bytes) {
-    throw new Error("The external Whisper runtime failed its version or integrity check.");
+    throw new Error("The required files could not be prepared. Refresh this page and try again.");
+  }
+  // Persist a verified runtime copy from the page context as well. This makes
+  // the installer resilient when the service worker can fetch the runtime but
+  // its own cache write was interrupted.
+  try {
+    const runtimeCache = await caches.open(WHISPER_RUNTIME_MANIFEST.cacheName);
+    if (!(await runtimeCache.match(runtimeRequest))) {
+      await runtimeCache.put(runtimeRequest, runtimeResponse.clone());
+    }
+  } catch {
+    throw new Error("Not enough available storage to install dependencies. Free some storage and try again.");
   }
   options.onProgress?.(10);
   const workletResponse = await fetch(new URL(WHISPER_BASE_MODEL.workletUrl, location.origin), {

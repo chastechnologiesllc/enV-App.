@@ -5,7 +5,6 @@ import { toolDocumentationSummary } from "@/lib/tool-documentation";
 import { developerStudioForLegacySlug } from "@/lib/developer-studios-catalog";
 import { ACCESSIBILITY_STUDIOS } from "@/lib/accessibility-studios";
 import { ACCESSIBILITY_HUB_CONTENT, ACCESSIBILITY_STUDIO_CONTENT } from "@/lib/accessibility-discovery";
-import { accessibilityStudioGuideForId } from "@/lib/accessibility-studio-guides";
 import { isGenericWorkflowPlaceholder } from "@/lib/generic-workflow-policy.mjs";
 import { VIDEO_CATEGORY_CONTENT, getVideoTier, isVideoIndexable, videoCanonicalPath, videoToolFaqs, videoToolSeoDescription, videoToolSeoTitle } from "@/lib/video-discovery";
 
@@ -448,9 +447,7 @@ export function toolSchema(tool: ToolMeta) {
     "@type": "SoftwareApplication",
     "@id": absoluteSiteUrl(path) + "#softwareapplication",
     name: tool.name,
-    description: tool.category === "accessibility"
-      ? ACCESSIBILITY_STUDIO_CONTENT[tool.id]?.seoDescription ?? tool.description
-      : tool.description,
+    description: tool.description,
     applicationCategory: tool.category === "accessibility" ? "DeveloperApplication" : category?.name ?? tool.category,
     applicationSubCategory: tool.category === "accessibility" ? "Accessibility" : category?.name ?? tool.category,
     ...(tool.category === "accessibility" && ACCESSIBILITY_STUDIO_CONTENT[tool.id]
@@ -543,6 +540,18 @@ function appendFaqPageSchema(
   };
 }
 
+/**
+ * Attach FAQ structured data only to a page that visibly renders the same
+ * questions and answers. Call this from the corresponding Blogs & Guides page,
+ * not from the focused tool interface when the FAQs live in its guide.
+ */
+export function withFaqPageSchema(
+  schema: { "@context"?: string; "@graph"?: unknown[] },
+  faqs: readonly { question: string; answer: string }[],
+) {
+  return appendFaqPageSchema(schema, faqs);
+}
+
 function appendAccessibilityPageEntities(
   schema: { "@context"?: string; "@graph"?: unknown[] },
   name: string,
@@ -572,15 +581,11 @@ function appendAccessibilityPageEntities(
 }
 
 export function accessibilityStudioSchema(tool: ToolMeta) {
-  const copy = ACCESSIBILITY_STUDIO_CONTENT[tool.id];
-  const guide = accessibilityStudioGuideForId(tool.id);
-  const faqs = [...(copy?.faqs ?? []), ...(guide?.faqs ?? [])];
-  const schema = appendFaqPageSchema(toolSchema(tool), faqs);
   const path = canonicalToolPath(tool);
   return appendAccessibilityPageEntities(
-    schema,
+    toolSchema(tool),
     tool.name,
-    copy?.seoDescription ?? tool.description,
+    tool.description,
     path,
     { "@id": absoluteSiteUrl(path) + "#softwareapplication" },
   );
@@ -589,8 +594,7 @@ export function accessibilityStudioSchema(tool: ToolMeta) {
 export function accessibilityHubSchema(description: string, tools: readonly ToolMeta[]) {
   const path = "/tools/accessibility";
   const base = categorySchema("Accessibility Testing & WCAG 2.2 Studios", description, path, tools);
-  const schema = appendFaqPageSchema(base, ACCESSIBILITY_HUB_CONTENT.faqs);
-  return appendAccessibilityPageEntities(schema, "Accessibility Testing & WCAG 2.2 Studios", description, path);
+  return appendAccessibilityPageEntities(base, "Accessibility Testing & WCAG 2.2 Studios", description, path);
 }
 
 export function articleSchema(title: string, description: string, path: string, articleSection?: string) {
@@ -631,12 +635,30 @@ export function technicalArticleSchema(tool: ToolMeta, description: string, path
 }
 
 export function isIndexableTool(tool: ToolMeta): boolean {
+  // Generated calculator exercises remain usable in the product, but they are
+  // not distinct search landing pages. The calculator SEO strategy calls for
+  // noindex,follow on these solve-for variants and exclusion from sitemaps so
+  // the canonical catalogue is made up of intent-distinct tools.
+  if (isCalculatorExerciseTool(tool)) return false;
   if (tool.category === "video" && !isVideoIndexable(tool)) return false;
   // The old Artboard route is a retired label; World Lab is not yet a production SEO landing page.
   if (tool.id === "artboard-studio" || tool.slug === "artboard-studio") return false;
   return !isGenericWorkflowPlaceholder(tool)
     && (tool.status === "active" || tool.status === "beta")
     && !isToolUnderProduction(tool);
+}
+
+/**
+ * Identify generated calculator exercise families without relying on a fixed
+ * record count. The source catalogue uses stable ID prefixes for expansion
+ * families and formula prefixes for a small number of legacy solve-for rows.
+ */
+export function isCalculatorExerciseTool(tool: ToolMeta): boolean {
+  if (tool.category !== "calculators" || tool.engine.type !== "calculator") return false;
+  const formula = String(tool.engine.formula ?? "");
+  return tool.id.startsWith("math-exp-")
+    || tool.id.startsWith("math-exercise-")
+    || formula.startsWith("exercise-");
 }
 
 function expansionSeoFingerprint(tool: ToolMeta): string | null {
@@ -741,4 +763,3 @@ export function canonicalSeoToolFor(tool: ToolMeta, canonicalTools: readonly Too
   }
   return resolve(tool);
 }
-

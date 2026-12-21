@@ -1,10 +1,124 @@
+import { CATEGORIES } from "@/data/categories";
+import {
+  ACCESSIBILITY_HUB_CLUSTERS,
+  ACCESSIBILITY_HUB_CONTENT,
+  ACCESSIBILITY_STUDIO_CONTENT,
+  accessibilityStudioDiscoveryForId,
+} from "@/lib/accessibility-discovery";
+import { getToolById, toolPath } from "@/lib/registry";
+
+export type BlogArticleLink = { label: string; href: string; description?: string };
+export type BlogArticleFaq = { question: string; answer: string };
 export type BlogArticle = {
   slug: string;
   title: string;
   summary: string;
   category: string;
   publishedLabel: string;
-  sections: { heading: string; paragraphs: string[]; bullets?: string[] }[];
+  kind?: "category-guide" | "article";
+  sections: {
+    heading: string;
+    paragraphs: string[];
+    bullets?: string[];
+    links?: BlogArticleLink[];
+    faqs?: BlogArticleFaq[];
+  }[];
+};
+
+function accessibilityStudioLinks(studioIds: readonly string[]): BlogArticleLink[] {
+  return studioIds.flatMap((id) => {
+    const tool = getToolById(id);
+    if (!tool) return [];
+    const description = accessibilityStudioDiscoveryForId(id)?.seoDescription ?? tool.description;
+    return [
+      { label: "Read the " + tool.name + " guide", href: "/blog/tool-" + tool.id, description },
+      { label: "Open " + tool.name, href: toolPath(tool) },
+    ];
+  });
+}
+
+const accessibilityGuide: BlogArticle = {
+  slug: "accessibility-studios-guide",
+  title: "Accessibility Studios: a practical WCAG 2.2 guide",
+  summary: ACCESSIBILITY_HUB_CONTENT.description,
+  category: "Accessibility",
+  publishedLabel: "Accessibility category guide",
+  kind: "category-guide",
+  sections: [
+    {
+      heading: "Eight focused Studios for practical accessibility work",
+      paragraphs: [ACCESSIBILITY_HUB_CONTENT.intro],
+    },
+    ...ACCESSIBILITY_HUB_CLUSTERS.map((cluster) => ({
+      heading: cluster.title,
+      paragraphs: [cluster.description],
+      links: accessibilityStudioLinks(cluster.studioIds),
+    })),
+    {
+      heading: "Start with a workflow",
+      paragraphs: ["Choose a focused workflow below, then review the matching Studio guide for its full instructions, capabilities, criteria, examples, limitations, and FAQs."],
+      links: [
+        { label: "Check — compare colors", href: "/tools/accessibility/color-contrast-studio?mode=checker" },
+        { label: "Generate — create focus CSS", href: "/tools/accessibility/focus-state-studio?mode=generator" },
+        { label: "Fix — review a suggested fix", href: "/tools/accessibility/focus-state-studio?mode=helper" },
+        { label: "Preview — inspect an ARIA pattern", href: "/tools/accessibility/aria-studio?mode=preview" },
+        { label: "Simulate — test reduced motion", href: "/tools/accessibility/motion-reduced-motion-studio?mode=simulator" },
+      ],
+    },
+    {
+      heading: "Accessibility questions",
+      paragraphs: [],
+      faqs: ACCESSIBILITY_HUB_CONTENT.faqs,
+    },
+    {
+      heading: "Related enV categories",
+      paragraphs: ["Continue with focused tools for design systems, CSS implementation, and clear writing."],
+      links: [
+        { label: "Design tools", href: "/tools/design" },
+        { label: "Developer tools", href: "/tools/developer" },
+        { label: "Text tools", href: "/tools/text" },
+      ],
+    },
+  ],
+};
+
+const aiCategory = CATEGORIES.find((category) => category.id === "ai");
+const aiGuide: BlogArticle = {
+  slug: "ai-micro-tools-guide",
+  title: "enV AI micro-tools: what they do and how to choose them",
+  summary: aiCategory?.description ?? "Draft and refine short-form content with enV AI micro-tools.",
+  category: "AI & writing",
+  publishedLabel: "AI category guide",
+  kind: "category-guide",
+  sections: [
+    {
+      heading: "What the AI micro-tools cover",
+      paragraphs: [
+        ...(aiCategory?.blurb ? [aiCategory.blurb] : []),
+      ],
+    },
+    {
+      heading: "Understand the processing path before you start",
+      paragraphs: [
+        "Each tool explains whether it uses local templates or optional AI assistance. Read the processing note on the selected tool before entering content; do not assume every tool in the category uses a remote AI provider or follows the same data path.",
+        "Choose the workflow that matches the task, and provide only the information needed to prepare the draft. Avoid entering confidential material or personal information unless the tool's stated processing path and your own requirements allow it.",
+      ],
+    },
+    {
+      heading: "Review and refine the result",
+      paragraphs: [
+        "Treat generated titles, bios, captions, and prompts as drafts. Check factual claims, names, tone, audience, rights, and context before publishing or sharing the result. Edit the output so it accurately reflects the person, product, or project it describes.",
+      ],
+    },
+    {
+      heading: "Explore the AI category",
+      paragraphs: ["Browse the live category for the current catalogue, then use the dedicated tool guides to check each workflow's inputs, controls, limits, and processing notes."],
+      links: [
+        { label: "Browse AI micro-tools", href: "/tools/ai" },
+        { label: "Browse all category and tool guides", href: "/blog/all-guides" },
+      ],
+    },
+  ],
 };
 
 export const BLOG_ARTICLES: BlogArticle[] = [
@@ -133,6 +247,8 @@ export const BLOG_ARTICLES: BlogArticle[] = [
       },
     ],
   },
+  accessibilityGuide,
+  aiGuide,
 ];
 
 export function getBlogArticle(slug: string): BlogArticle | undefined {

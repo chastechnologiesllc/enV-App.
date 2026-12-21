@@ -216,11 +216,22 @@ async function fetchWhisperRuntime(request) {
 }
 
 async function handleWhisperRuntimeRequest(request) {
-  const cache = await caches.open(WHISPER_RUNTIME_CACHE);
-  const cached = await cache.match(request);
-  if (cached) return cached;
+  // A Cache Storage write failure must not discard a valid online response.
+  // The page installer performs a second verified cache write and can show a
+  // useful storage message if the browser refuses to persist the runtime.
+  let cache = null;
+  try {
+    cache = await caches.open(WHISPER_RUNTIME_CACHE);
+    const cached = await cache.match(request);
+    if (cached) return cached;
+  } catch {
+    // Continue with the network response; the page will verify persistence.
+  }
   const response = await fetchWhisperRuntime(request);
-  await cache.put(request, stampedCacheResponse(response));
+  if (cache) {
+    try { await cache.put(request, stampedCacheResponse(response)); }
+    catch { /* The installer reports storage failure when it verifies the cache. */ }
+  }
   return response;
 }
 

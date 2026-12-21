@@ -9,7 +9,6 @@ import { ADSTERRA_TOKEN_FALLBACK_CHANGED_EVENT, getAdsterraTokenFallback, setAds
 import { recordAnalyticsEvent, recordToolExecutionResult } from "@/lib/analytics/client";
 import { toolDocumentationPath } from "@/lib/tool-documentation";
 import { getRelatedTools, getToolById, toolPath } from "@/lib/registry";
-import { ACCESSIBILITY_STUDIO_CONTENT } from "@/lib/accessibility-discovery";
 import { accessibilityPeerStudioIds } from "@/lib/accessibility-discovery";
 import { applyViewMode, usePrefs } from "@/lib/storage";
 import { CATEGORY_MAP } from "@/data/categories";
@@ -58,20 +57,14 @@ export function ToolShell({
     if (tool.category === "accessibility") {
       return accessibilityPeerStudioIds(tool.id)
         .map((id) => getToolById(id))
-        .filter((item): item is ToolMeta => Boolean(item))
-        .map((item) => ({
-          ...item,
-          description: ACCESSIBILITY_STUDIO_CONTENT[item.id]?.seoDescription ?? item.description,
-        }));
+        .filter((item): item is ToolMeta => Boolean(item));
     }
     return getRelatedTools(tool, Number.MAX_SAFE_INTEGER);
   }, [tool]);
   const [visibleRelatedCount, setVisibleRelatedCount] = useState(6);
   const [productionTool, setProductionTool] = useState<ToolMeta | null>(null);
   const note = disclaimerText(tool);
-  const discoveryDescription = tool.category === "accessibility"
-    ? ACCESSIBILITY_STUDIO_CONTENT[tool.id]?.seoDescription ?? offlineAwareToolDescription(tool)
-    : offlineAwareToolDescription(tool);
+  const discoveryDescription = offlineAwareToolDescription(tool);
   const toolAdEligible = isAdsterraQualifiedTool(tool);
   const adsterraQualified = import.meta.env.VITE_ADSTERRA_ENABLED === "true" && toolAdEligible;
   const [adsterraConsent, setAdsterraConsentState] = useState(getAdsterraConsent);
@@ -1116,19 +1109,19 @@ export function ToolShell({
         <>
       {(!toolAccessGateRequired || toolAccessCurrentlyUnlocked) ? <AiAssistPanel toolId={tool.id} /> : null}
 
-      <section className="mt-10" aria-labelledby="tool-guide-heading">
-        <h2 id="tool-guide-heading" className="text-lg font-semibold">What this tool does</h2>
-        <p className="mt-3 text-sm leading-6 text-muted">{discoveryDescription}</p>
-        <a
-          href={toolDocumentationPath(tool)}
-          className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-accent underline underline-offset-4"
-        >
-          <BookOpen className="size-4" aria-hidden="true" />
-          Read the full guide
-        </a>
-
-
-      </section>
+      {tool.category !== "video" ? (
+        <section className="mt-10" aria-labelledby="tool-guide-heading">
+          <h2 id="tool-guide-heading" className="text-lg font-semibold">What this tool does</h2>
+          <p className="mt-3 text-sm leading-6 text-muted">{discoveryDescription}</p>
+          <a
+            href={toolDocumentationPath(tool)}
+            className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-accent underline underline-offset-4"
+          >
+            <BookOpen className="size-4" aria-hidden="true" />
+            Read the full guide
+          </a>
+        </section>
+      ) : null}
 
 
       {related.length > 0 ? (
@@ -1146,7 +1139,7 @@ export function ToolShell({
                     className="group flex min-h-24 w-full flex-col rounded-lg bg-surface px-4 py-3 text-left text-sm shadow-[var(--shadow-border)] hover:text-accent"
                   >
                     <span className="flex items-center gap-2 font-medium"><ToolAppIcon tool={r} className="size-8" /><span>{r.name}</span></span>
-                    {tool.category !== "celebrations" ? <span className="mt-1 block text-xs text-muted">{r.description}</span> : null}
+                    {tool.category !== "celebrations" && tool.category !== "video" ? <span className="mt-1 block text-xs text-muted">{r.description}</span> : null}
                     <span className="mt-2 text-[10px] font-semibold uppercase tracking-wide text-subtle">Under production</span>
                     <ArrowRight className="mt-auto ml-auto size-4" aria-hidden="true" />
                   </button>
@@ -1156,7 +1149,7 @@ export function ToolShell({
                     className="group flex min-h-24 flex-col rounded-lg bg-surface px-4 py-3 text-sm shadow-[var(--shadow-border)] hover:text-accent"
                   >
                     <span className="flex items-center gap-2 font-medium"><ToolAppIcon tool={r} className="size-8" /><span>{r.name}</span></span>
-                    {tool.category !== "celebrations" ? <span className="mt-1 block text-xs text-muted">{r.description}</span> : null}
+                    {tool.category !== "celebrations" && tool.category !== "video" ? <span className="mt-1 block text-xs text-muted">{r.description}</span> : null}
                     <ArrowRight className="mt-auto ml-auto size-4" aria-hidden="true" />
                   </Link>
                 )}

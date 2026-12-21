@@ -97,7 +97,7 @@ export function articleSocialCard(article: { slug: string; title: string }): Soc
 export function blogIndexSocialCard(): SocialCardMetadata {
   return {
     image: SITE_ORIGIN + "/og/cards/blog-index.png",
-    imageAlt: "enV Blogs and Guides preview for individual tool documentation and product articles",
+    imageAlt: "enV Blogs and Guides preview for category guides, individual tool documentation, and product articles",
     imageWidth: SOCIAL_CARD_WIDTH,
     imageHeight: SOCIAL_CARD_HEIGHT,
   };

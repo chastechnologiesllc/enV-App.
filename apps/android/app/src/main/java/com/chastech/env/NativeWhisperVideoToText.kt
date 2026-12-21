@@ -67,7 +67,7 @@ internal object NativeWhisperModel {
         }
         try {
             connection.connect()
-            require(connection.responseCode in 200..299) { "Whisper model download failed (HTTP ${connection.responseCode})." }
+            require(connection.responseCode in 200..299) { "Could not install dependencies. Check your connection and try again." }
             val declared = connection.contentLengthLong
             require(declared <= 0 || declared == MODEL_BYTES) { "The model host returned an unexpected file size." }
             val digest = MessageDigest.getInstance("SHA-256")
@@ -90,11 +90,11 @@ internal object NativeWhisperModel {
                     } finally {
                         buffer.fill(0)
                     }
-                    require(received == MODEL_BYTES) { "The Whisper model download was incomplete." }
+                    require(received == MODEL_BYTES) { "Could not install dependencies. Check your connection and try again." }
                 }
             }
             val checksum = digest.digest().joinToString("") { "%02x".format(it) }
-            require(checksum == SHA256) { "Whisper model SHA-256 verification failed." }
+            require(checksum == SHA256) { "The downloaded dependencies could not be verified." }
             val destination = installedFile(context)
             if (destination.exists()) destination.delete()
             check(partial.renameTo(destination)) { "Verified model could not be moved into local storage." }
@@ -162,7 +162,7 @@ internal object NativeWhisperVideoEngine {
             memoryInfo.totalMem <= 2_147_483_648L ||
             memoryInfo.availMem < 512L * 1024L * 1024L
         ) 1 else min(2, Runtime.getRuntime().availableProcessors().coerceAtLeast(1))
-        require(NativeWhisperModel.isInstalled(context)) { "The local Whisper model failed its integrity check. Install it again." }
+        require(NativeWhisperModel.isInstalled(context)) { "The required files could not be verified. Install dependencies again." }
         val nativeContext = NativeWhisperBindings.initialize(model.absolutePath)
         check(nativeContext != 0L) { "Whisper could not load the local model." }
         val results = StringBuilder()

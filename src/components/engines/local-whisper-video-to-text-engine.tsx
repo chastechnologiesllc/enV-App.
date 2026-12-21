@@ -15,14 +15,20 @@ function friendlyTranscriptionError(cause: unknown, fallback: string): string {
   if (cause instanceof RangeError || /out of memory|cannot allocate|allocation failed|memory access out of bounds|webassembly.*memory|memory.*wasm/i.test(message)) {
     return "This phone ran out of working memory while processing the video. Close other apps and browser tabs, then try again.";
   }
-  if (/quota|storage|not enough free storage|not enough available device storage|indexeddb.*quota/i.test(message)) {
-    return "Not enough free storage to install the offline speech model. Free about 75 MB and try again.";
+  if (/quota|not enough free storage|not enough available device storage|indexeddb.*quota/i.test(message)) {
+    return "Not enough free storage to install dependencies. Free some space and try again.";
+  }
+  if (/does not support secure offline storage|required for local transcription/i.test(message)) {
+    return "This browser cannot install the required files. Update your browser and try again.";
   }
   if (/unsupported.*format|no decodable audio|no audio track/i.test(message)) {
     return "This video has no readable audio track or uses an unsupported format.";
   }
   if (/network|fetch|download|connection/i.test(message)) {
-    return "Download failed. Check your connection.";
+    return "Download failed. Check your connection and try again.";
+  }
+  if (/runtime|service worker|installer|dependency|integrity|activation|cache/i.test(message)) {
+    return "Could not prepare the required files. Refresh this page and try again.";
   }
   if (/video|decode|media/i.test(message)) {
     return "This video could not be opened.";
@@ -132,10 +138,11 @@ export function LocalWhisperVideoToTextEngine() {
       setInstallProgress(0);
       await installWhisperModel({ onProgress: setInstallProgress });
       setInstalled(true);
+      setError(null);
       setDialog(false);
     } catch (cause) {
       setError(friendlyTranscriptionError(cause, "Could not install dependencies. Please try again."));
-      setDialog(false);
+      setDialog(true);
     } finally {
       setInstalling(false);
     }
@@ -288,10 +295,10 @@ export function LocalWhisperVideoToTextEngine() {
   return <div className="relative isolate space-y-5">
     {dialog ? <div className="absolute inset-0 z-30 flex items-start justify-center rounded-2xl bg-black/35 px-3 py-4 backdrop-blur-[2px] sm:px-4" role="presentation">
       <section role="dialog" aria-modal="true" aria-labelledby="whisper-install-title" className="w-full max-w-sm rounded-2xl border border-border bg-surface p-4 shadow-xl">
-        <h2 id="whisper-install-title" className="text-base font-semibold">Prepare offline transcription</h2>
-        <p className="mt-2 text-sm text-muted">One-time download · 57 MiB multilingual model. Your video stays on this device.</p>
+        <h2 id="whisper-install-title" className="text-base font-semibold">Install dependencies</h2>
+        {error ? <div className="mt-3"><ErrorBanner message={error} /></div> : null}
         {installing ? <div className="mt-4" role="status" aria-live="polite">
-          <div className="mb-2 flex justify-between text-xs text-muted"><span>Installing offline model</span><span className="tabular-nums">{installProgress}%</span></div>
+          <div className="mb-2 flex justify-between text-xs text-muted"><span>Installing dependencies</span><span className="tabular-nums">{installProgress}%</span></div>
           <div className="h-2 overflow-hidden rounded-full bg-border"><div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${installProgress}%` }} /></div>
         </div> : null}
         <div className="mt-4 flex justify-end gap-2">
@@ -312,9 +319,9 @@ export function LocalWhisperVideoToTextEngine() {
         <label className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm"><input type="checkbox" checked={translate} onChange={event => setTranslate(event.target.checked)} disabled={transcribing} className="size-4 accent-[var(--accent)]" />Translate to English</label>
       </div>
     </section>
-    {transcribing ? <div className="rounded-xl border border-border bg-surface-2 p-3"><div className="flex items-center justify-between text-xs text-muted"><span>Transcribing locally</span><span className="tabular-nums">{progress}%</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-border"><div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${progress}%` }} /></div></div> : null}
-    <ErrorBanner message={error} />
-    <div className="flex flex-wrap gap-2"><Button onClick={() => void transcribe()} disabled={transcribing || !file || !installed}>{transcribing ? "Transcribing…" : "Transcribe video"}</Button>{resultBlob ? <Button variant="outline" onClick={() => downloadBlob(resultBlob, `${file?.name.replace(/\.[^.]+$/, "") || "transcript"}.txt`)}><Download aria-hidden="true" />Download TXT</Button> : null}<Button variant="ghost" onClick={reset} disabled={transcribing}><RotateCcw aria-hidden="true" />Reset</Button>{!installed ? <Button variant="outline" onClick={() => setDialog(true)}>Install offline model</Button> : null}</div>
+    {transcribing ? <div className="rounded-xl border border-border bg-surface-2 p-3"><div className="flex items-center justify-between text-xs text-muted"><span>Transcribing video</span><span className="tabular-nums">{progress}%</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-border"><div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${progress}%` }} /></div></div> : null}
+    <ErrorBanner message={dialog ? null : error} />
+    <div className="flex flex-wrap gap-2"><Button onClick={() => void transcribe()} disabled={transcribing || !file || !installed}>{transcribing ? "Transcribing…" : "Transcribe video"}</Button>{resultBlob ? <Button variant="outline" onClick={() => downloadBlob(resultBlob, `${file?.name.replace(/\.[^.]+$/, "") || "transcript"}.txt`)}><Download aria-hidden="true" />Download TXT</Button> : null}<Button variant="ghost" onClick={reset} disabled={transcribing}><RotateCcw aria-hidden="true" />Reset</Button>{!installed ? <Button variant="outline" onClick={() => setDialog(true)}>Install dependencies</Button> : null}</div>
     {output ? <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"><div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3"><div className="flex items-center gap-2"><FileText className="size-4 text-accent" aria-hidden="true" /><h2 className="text-sm font-semibold">Transcript</h2></div><span className="text-xs text-muted">TXT · timestamped</span></div><pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap p-4 text-sm leading-6">{output}</pre></section> : null}
   </div>;
 }

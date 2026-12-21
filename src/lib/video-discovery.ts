@@ -313,6 +313,8 @@ export function videoRelatedToolIds(toolId: string): string[] {
   return related;
 }
 
+export const VIDEO_CATEGORY_VISIBLE_DESCRIPTION = "Tools for editing, converting and working with video.";
+
 export const VIDEO_CATEGORY_CONTENT = {
   title: "Online Video Tools — Compress, Convert, Trim & Inspect | enV",
   description: "Use enV video tools to compress, convert, trim, crop, transcribe and inspect videos. Check each tool for local or server processing and access details.",

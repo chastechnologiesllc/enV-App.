@@ -7,6 +7,9 @@ import {
   FileText,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
+import { ACCESSIBILITY_STUDIO_CONTENT } from "@/lib/accessibility-discovery";
+import { accessibilityStudioGuideForId } from "@/lib/accessibility-studio-guides";
+import { AccessibilityStudioGuide } from "@/components/blog/accessibility-studio-guide";
 import { getBlogArticle, type BlogArticle } from "@/data/blog-articles";
 import {
   getRelatedTools,
@@ -24,7 +27,7 @@ import {
   toolStatusLabel,
 } from "@/lib/tool-documentation";
 import type { ToolMeta } from "@/types/tool";
-import { seoPageHead, articleSchema, technicalArticleSchema, isIndexableTool, articleSeoTitle, toolGuideSeoTitle, toolGuideSeoDescription, canonicalSeoTools, createCanonicalSeoToolResolver } from "@/lib/seo-metadata";
+import { seoPageHead, articleSchema, technicalArticleSchema, isIndexableTool, articleSeoTitle, toolGuideSeoTitle, toolGuideSeoDescription, canonicalSeoTools, createCanonicalSeoToolResolver, withFaqPageSchema } from "@/lib/seo-metadata";
 import { toolSocialCard, articleSocialCard } from "@/lib/seo-social-cards";
 
 const seoGuideCandidateMap = new Map(getSearchableTools().map((tool) => [tool.id, tool]));
@@ -67,7 +70,11 @@ export const Route = createFileRoute("/blog/$slug")({
         path,
         type: "article",
         ...articleSocialCard(loaderData.article),
-        structuredData: articleSchema(loaderData.article.title, loaderData.article.summary, path, loaderData.article.category)
+        structuredData: (() => {
+          const schema = articleSchema(loaderData.article.title, loaderData.article.summary, path, loaderData.article.category);
+          const visibleFaqs = loaderData.article.sections.flatMap((section) => section.faqs ?? []);
+          return visibleFaqs.length ? withFaqPageSchema(schema, visibleFaqs) : schema;
+        })()
       });
     }
     const path = "/blog/tool-" + loaderData.tool.id;
@@ -113,7 +120,15 @@ export const Route = createFileRoute("/blog/$slug")({
       path,
       type: "article",
       ...toolSocialCard(loaderData.tool, CANONICAL_SEO_GUIDES, "guides"),
-      structuredData: technicalArticleSchema(loaderData.tool, description, path)
+      structuredData: (() => {
+        const schema = technicalArticleSchema(loaderData.tool, description, path);
+        const studioCopy = ACCESSIBILITY_STUDIO_CONTENT[loaderData.tool.id];
+        const studioGuide = loaderData.tool.category === "accessibility"
+          ? accessibilityStudioGuideForId(loaderData.tool.id)
+          : undefined;
+        const visibleFaqs = [...(studioCopy?.faqs ?? []), ...(studioGuide?.faqs ?? [])];
+        return visibleFaqs.length ? withFaqPageSchema(schema, visibleFaqs) : schema;
+      })()
     });
   },
   component: BlogResourcePage,
@@ -155,6 +170,26 @@ function BlogArticlePage({ article }: { article: BlogArticle }) {
                 <ul className="list-disc space-y-2 pl-5 text-sm leading-6 text-muted">
                   {section.bullets.map((item) => <li key={item}>{item}</li>)}
                 </ul>
+              ) : null}
+              {section.links?.length ? (
+                <ul className="grid gap-3 sm:grid-cols-2">
+                  {section.links.map((item) => (
+                    <li key={item.href + item.label} className="rounded-xl border border-border bg-surface p-3">
+                      <a href={item.href} className="font-semibold text-accent underline-offset-4 hover:underline">{item.label}</a>
+                      {item.description ? <p className="mt-1 text-sm leading-6 text-muted">{item.description}</p> : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {section.faqs?.length ? (
+                <dl className="divide-y divide-border rounded-xl border border-border bg-surface px-4">
+                  {section.faqs.map((faq) => (
+                    <div key={faq.question} className="py-4">
+                      <dt className="font-semibold text-fg">{faq.question}</dt>
+                      <dd className="mt-2 text-sm leading-6 text-muted">{faq.answer}</dd>
+                    </div>
+                  ))}
+                </dl>
               ) : null}
             </section>
           ))}
@@ -227,6 +262,13 @@ function ToolGuidePage({ tool, related }: { tool: ToolMeta; related: ToolMeta[] 
                     </a>
                   </li>
                 ))}
+                {tool.category === "accessibility" ? (
+                  <li>
+                    <a href="#accessibility-studio-reference" className="block rounded-lg px-2 py-1.5 text-sm leading-5 text-muted hover:bg-surface-2 hover:text-fg">
+                      Accessibility Studio reference
+                    </a>
+                  </li>
+                ) : null}
               </ul>
             </nav>
             <div className="mt-5 border-t border-border pt-4">
@@ -257,6 +299,22 @@ function ToolGuidePage({ tool, related }: { tool: ToolMeta; related: ToolMeta[] 
                 </section>
               ))}
             </div>
+            {tool.category === "accessibility" ? <AccessibilityStudioGuide tool={tool} /> : null}
+            {tool.category === "ai" ? (
+              <section className="mt-10 rounded-xl border border-border bg-surface p-5" aria-labelledby="ai-category-guide-heading">
+                <h2 id="ai-category-guide-heading" className="font-semibold text-fg">Explore the AI category guide</h2>
+                <p className="mt-2 text-sm leading-6 text-muted">
+                  Read the category overview for practical guidance on choosing an AI micro-tool, checking its processing notes, and reviewing generated drafts.
+                </p>
+                <Link
+                  to="/blog/$slug"
+                  params={{ slug: "ai-micro-tools-guide" }}
+                  className="mt-3 inline-flex text-sm font-semibold text-accent underline underline-offset-4"
+                >
+                  Read the AI micro-tools category guide
+                </Link>
+              </section>
+            ) : null}
 
             <section className="mt-10 border-t border-border pt-7" aria-labelledby="related-tools-heading">
               <h2 id="related-tools-heading" className="text-xl font-semibold text-fg">Related tools and next steps</h2>

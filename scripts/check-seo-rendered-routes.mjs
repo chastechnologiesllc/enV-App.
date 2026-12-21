@@ -147,6 +147,7 @@ for (const tool of videoRuntimeTools) {
     } : {}),
     expectedCanonical: canonicalUrl,
     videoTier: policy.tier,
+    videoTool: true,
   });
 }
 for (const article of BLOG_ARTICLES) {
@@ -277,34 +278,32 @@ for (const route of renderedRoutes) {
     for (const path of tierCPaths) {
       if (!renderedVideoPaths.has(path)) failures.push(route.path + ": missing retained Tier C navigation link " + path);
     }
-    if (!html.includes("Processing and privacy")) failures.push(route.path + ": missing tool-specific processing disclosure.");
-    if (!html.includes("Browse all video tools by task cluster")) failures.push(route.path + ": missing the nine-cluster Video discovery directory.");
-    for (const clusterId of ["convert-format", "compress-bitrate", "edit-geometry", "audio", "speech-captions", "frames-thumbnails", "file-url-inspection", "browser-diagnostics", "platform-presets"]) {
-      if (!html.includes('id="video-cluster-' + clusterId + '"')) failures.push(route.path + ": missing intent cluster " + clusterId);
+    if (!html.includes('id="video-tools-search"')) failures.push(route.path + ": missing the searchable Video directory.");
+    for (const tool of videoRuntimeTools) {
+      if (!html.includes('id="video-tool-' + tool.id + '"')) failures.push(route.path + ": missing Video directory entry " + tool.id);
     }
-    for (const platform of ["Discord", "Facebook", "Instagram", "LinkedIn", "Pinterest", "Snapchat", "TikTok", "Twitch", "X", "YouTube"]) {
-      if (!html.includes(platform)) failures.push(route.path + ": missing platform preset group " + platform);
+    const visibleBody = html.slice(Math.max(0, html.toLowerCase().indexOf("<body")));
+    if (!visibleBody.includes("Tools for editing, converting and working with video.")) {
+      failures.push(route.path + ": missing the concise visible Video category description.");
+    }
+    for (const hiddenCopy of [
+      "Find the right video tool",
+      "Flagship video tools",
+      "Supporting video utilities",
+      "Video export presets by platform",
+      "Processing and privacy",
+      "Browse all video tools by task cluster",
+      "Related enV tools",
+      "Video tools: common questions",
+      "Platform upload and encoding references",
+      "Before you start",
+      "Processing disclosure",
+    ]) {
+      if (visibleBody.includes(hiddenCopy)) failures.push(route.path + ": visible SEO explainer copy must be hidden: " + hiddenCopy);
     }
     for (const preset of VIDEO_PLATFORM_PRESETS) {
       const tool = videoRuntimeTools.find((candidate) => candidate.slug === preset.slug || candidate.id === preset.slug);
-      if (!tool) {
-        failures.push(route.path + ": missing registered " + preset.name + " preset record " + preset.slug);
-        continue;
-      }
-      const policy = videoDiscoveryPolicy(tool.id);
-      const expectedPresetHref = policy.canonicalKind === "hub" ? "#video-tool-" + tool.id : toolPath(tool);
-      if (!hrefs.includes(expectedPresetHref)) failures.push(route.path + ": missing direct " + preset.name + " preset navigation to " + expectedPresetHref);
-      if (!html.includes('id="video-tool-' + tool.id + '"')) failures.push(route.path + ": missing grouped platform helper anchor for " + preset.name);
-    }
-    for (const reference of ["20 MB", "Nitro Basic", "Up to 1 GB", "35–45 Mbps", "53–68 Mbps", "6,000 kbps", "Platform upload and encoding references"]) {
-      if (!html.includes(reference)) failures.push(route.path + ": missing current platform reference " + reference);
-    }
-    for (const sourceUrl of [
-      "https://support.discord.com/hc/en-us/articles/25444343291031-File-Attachments-FAQ",
-      "https://support.google.com/youtube/answer/1722171",
-      "https://help.twitch.tv/s/article/broadcasting-guidelines",
-    ]) {
-      if (!hrefs.includes(sourceUrl)) failures.push(route.path + ": missing source link " + sourceUrl);
+      if (!tool) failures.push(route.path + ": missing registered " + preset.name + " preset record " + preset.slug);
     }
   }
   if (route.categoryDirectory) {
@@ -320,10 +319,14 @@ for (const route of renderedRoutes) {
     .map((match) => match[0])
     .filter((tag) => attribute(tag, "rel").toLowerCase().split(/\s+/).includes("canonical"));
   const canonical = canonicals[0] ? attribute(canonicals[0], "href") : "";
-
-  if (route.path === "/tools/video/video-to-subtitles" && !html.includes("Understanding Captions (Prerecorded)")) {
-    failures.push(route.path + ": missing W3C WCAG 2.2 prerecorded captions reference.");
+  if (route.videoTool) {
+    const visibleBody = html.slice(Math.max(0, html.toLowerCase().indexOf("<body")));
+    for (const hiddenCopy of ["How to use ", "Before you start", "Processing path:", "Processing disclosure", "Common questions about ", "What this tool does", "Read the full guide", "Caption accessibility"]) {
+      if (visibleBody.includes(hiddenCopy)) failures.push(route.path + ": Video tool page must not render SEO discovery copy: " + hiddenCopy);
+    }
   }
+
+
   if (route.expectedCanonical) {
     if (canonicals.length !== 1) failures.push(route.path + ": expected exactly one canonical link for its Video discovery policy, found " + canonicals.length);
     if (canonical !== route.expectedCanonical) {

@@ -971,7 +971,7 @@ add([
   ["facebook-video-downloader","Facebook Video Downloader","video","Download a supported public Facebook video URL through the enV media service.","custom","facebook-downloader","facebook video downloader",1,94,"p"],
   ["instagram-video-downloader","Instagram Video Downloader","video","Download supported public Instagram video media through the enV media service.","custom","instagram-downloader","instagram video downloader",0,91,"p"],
   ["x-video-downloader","X Video Downloader","video","Download supported public X video media through the enV media service.","custom","x-downloader","x twitter video downloader",0,86,"p"],
-  ["video-to-text","Video to Text","video","Transcribe speech from a video locally on this device using the multilingual Whisper Base Q5_1 model; no media upload is required.","custom","video-to-text","video transcription speech text whisper offline local",1,99,"p"],
+  ["video-to-text","Video to Text","video","Transcribe speech from a video into text.","custom","video-to-text","video transcription speech text",1,99,"p"],
   ["video-to-subtitles","Video to Subtitles","video","Create timed subtitles from video speech using a real transcription pipeline when configured.","custom","video-to-subtitles","video subtitles srt captions",1,96,"p"],
   ["video-compressor","Video Compressor","video","Compress video locally when the browser processing pipeline is available.","custom","vcompress","compress video",0,92,"p"],
   ["video-to-gif","Video to GIF","video","Convert a video segment to an animated GIF using the media processing pipeline.","custom","vtogif","gif video",0,90,"p"],
