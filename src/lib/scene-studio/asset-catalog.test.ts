@@ -5,6 +5,7 @@ import {
   SCENE_STUDIO_ASSET_COMMIT,
   SCENE_STUDIO_ASSET_COUNT,
   SCENE_STUDIO_ASSETS,
+  fetchSceneStudioAsset,
   getSceneStudioAsset,
   isValidSceneStudioGlb,
   sceneStudioAssetFile,
@@ -91,6 +92,40 @@ test("GLB validation rejects partial and non-binary content and accepts a comple
   assert.equal(isValidSceneStudioGlb(bytes), true);
   view.setUint32(8, 13, true);
   assert.equal(isValidSceneStudioGlb(bytes), false);
+});
+
+test("cancelling a model download aborts its request and leaves the next build free to retry", async () => {
+  const originalFetch = globalThis.fetch;
+  const id = "library/nature_batch2_0001_birchtree_1";
+  const bytes = new Uint8Array(12);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(0, 0x46546c67, true);
+  view.setUint32(4, 2, true);
+  view.setUint32(8, 12, true);
+  let calls = 0;
+  let cancelledRequestSignal: AbortSignal | null | undefined;
+  globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    calls += 1;
+    if (calls === 1) {
+      cancelledRequestSignal = init?.signal;
+      return new Promise<Response>((_resolve, reject) => {
+        cancelledRequestSignal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true });
+      });
+    }
+    return new Response(bytes, { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    const controller = new AbortController();
+    const pending = fetchSceneStudioAsset(id, controller.signal);
+    controller.abort();
+    await assert.rejects(pending, (error: unknown) => error instanceof Error && error.name === "AbortError");
+    assert.equal(cancelledRequestSignal?.aborted, true);
+    assert.deepEqual([...(await fetchSceneStudioAsset(id)) ?? []], [...bytes]);
+    assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("every catalogue model has a committed GLB 2.0 file within the renderer's per-model limit", () => {

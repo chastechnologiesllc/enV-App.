@@ -25,6 +25,10 @@ import type { PackageFile } from "@/lib/scene-studio/media-package";
 import { guessMediaKind, naturalCompare, sceneUsesMedia } from "@/lib/scene-studio/media-refs";
 import type { MediaInfoMap } from "@/lib/scene-studio/media-types";
 import { LIMITS } from "@/lib/scene-studio/constants";
+import { noticesFromFlash } from "@/lib/scene-studio/notice-groups";
+import { subscribeModelDownloads } from "@/lib/scene-studio/asset-catalog";
+import type { ModelDownloadProgress } from "@/lib/scene-studio/asset-catalog";
+import type { Notice } from "@/lib/scene-studio/notice-groups";
 import { effectiveMedia } from "@/lib/scene-studio/sequence-plan";
 import { analyseScene, downloadName, EXAMPLE_SCENES, extraNotes, fileSizeLabel, issueSummary, timeLabel } from "@/lib/scene-studio/studio-session";
 import type { SceneAnalysis } from "@/lib/scene-studio/studio-session";
@@ -36,6 +40,7 @@ import type { VoiceController, VoiceState } from "@/lib/scene-studio/voice-contr
 import { exportSceneVideo } from "./scene-studio-runtime";
 import { probeAll } from "./scene-studio-probe";
 import { MediaStrip } from "./scene-studio-strip";
+import { NOTICE_BAR_SLOT_REM, NoticeBar } from "./scene-studio-notices";
 import type { StripItem } from "./scene-studio-strip";
 import type { Probed } from "./scene-studio-probe";
 import type { MediaBlobs } from "./scene-studio-media";
@@ -187,6 +192,7 @@ function SceneBuildPanel({
   canStart,
   reviewStatus,
   reviewDetails,
+  fileNotices,
 }: {
   analysis: SceneAnalysis;
   files: ReadonlyMap<string, Uint8Array>;
@@ -199,6 +205,8 @@ function SceneBuildPanel({
   canStart: boolean;
   reviewStatus: string;
   reviewDetails: string[];
+  /** Notes about the person's files (not used, matched to another name, shown as a grid...). */
+  fileNotices: readonly string[];
 }) {
   const telemetry = useToolExecutionTelemetry();
   const scene = analysis.scene;
@@ -214,6 +222,9 @@ function SceneBuildPanel({
   const resultUrl = useRef<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const autoStarted = useRef(false);
+  const stageStarted = useRef(Date.now());
+  const [waited, setWaited] = useState(0);
+  const [models, setModels] = useState<ModelDownloadProgress>({ started: 0, finished: 0 });
 
   useEffect(() => {
     if (!voice) {
@@ -231,6 +242,22 @@ function SceneBuildPanel({
     },
     [],
   );
+
+  // a step that takes a while must show it is alive: seconds waited, and the 3D models as they download
+  const runningStage = running?.stage ?? null;
+  useEffect(() => {
+    if (runningStage === null || runningStage === VIDEO_BUILD_STAGES[3]) {
+      setWaited(0);
+      return;
+    }
+    const timer = window.setInterval(() => setWaited(Math.floor((Date.now() - stageStarted.current) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, [runningStage]);
+  const isRunning = runningStage !== null;
+  useEffect(() => {
+    if (!isRunning) return;
+    return subscribeModelDownloads(setModels);
+  }, [isRunning]);
 
   const start = useCallback(async () => {
     if (!scene || !analysis.ok || simulation.status === "baking" || running) return;
@@ -251,6 +278,7 @@ function SceneBuildPanel({
       URL.revokeObjectURL(resultUrl.current);
       resultUrl.current = null;
     }
+    stageStarted.current = Date.now();
     setRunning({ stage: VIDEO_BUILD_STAGES[0], done: 0, total: analysis.frameCount });
     try {
       let activeVoice: VoiceEngine | undefined;
@@ -282,7 +310,10 @@ function SceneBuildPanel({
         voice: activeVoice,
         sim: playbackOf(simulation) ?? undefined,
         signal: controller.signal,
-        onStage: (stage) => setRunning((state) => ({ stage, done: 0, total: state?.total ?? analysis.frameCount })),
+        onStage: (stage) => {
+          stageStarted.current = Date.now();
+          setRunning((state) => ({ stage, done: 0, total: state?.total ?? analysis.frameCount }));
+        },
         onProgress: (done, total) => setRunning((state) => ({ stage: state?.stage ?? VIDEO_BUILD_STAGES[3], done, total })),
         onVoiceProgress: (completed, total, speaker, text) => setVoiceProgress({
           phase: "speech",
@@ -362,6 +393,8 @@ function SceneBuildPanel({
         : running
           ? "Rendering"
           : "Preparing";
+  const downloadingModels = running?.stage === VIDEO_BUILD_STAGES[2] && models.finished < models.started;
+  const waitedSuffix = waited >= 10 ? " · " + waited + " s" : "";
   const voiceStageDetail = running?.stage === VIDEO_BUILD_STAGES[1]
     ? voiceProgress?.label ?? "Preparing spoken dialogue…"
     : null;
@@ -391,6 +424,20 @@ function SceneBuildPanel({
   const uniqueDetails = [...new Set(details.filter(Boolean))];
   // a photo or clip this device could not open shows as a grey card: say so where the person looks, not only in the details
   const pictureProblems = [...new Set((result?.notes ?? []).filter((note) => /^The (?:picture|clip) "/.test(note)))];
+  // a 3D model that could not be downloaded changes how the scene looks (a simpler shape is used): say so, with the reason
+  const modelProblems = [...new Set((result?.notes ?? []).filter((note) => /^3D models could not be downloaded/.test(note)))];
+  // everything the build has to say goes in one bar under the video, above the play / export row
+  const buildNotices: Notice[] = [
+    ...(!result && error
+      ? error === "Build cancelled."
+        ? [{ kind: "note", heading: "Build cancelled", text: "Nothing was saved. Tap Retry to build again." } satisfies Notice]
+        : noticesFromFlash("problem", error).map((notice): Notice => ({ ...notice, heading: "Build failed", dismissible: false }))
+      : []),
+    ...(voice?.state.status === "failed" ? [{ kind: "problem", heading: "Voice", text: voice.state.message } satisfies Notice] : []),
+    ...pictureProblems.map((text): Notice => ({ kind: "problem", heading: "Photos or clips", text })),
+    ...modelProblems.map((text): Notice => ({ kind: "problem", heading: "3D models", text })),
+    ...fileNotices.map((text): Notice => ({ kind: "note", heading: "About your files", text })),
+  ];
 
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-[var(--shadow-border)]" aria-label="Scene Studio build">
@@ -438,7 +485,7 @@ function SceneBuildPanel({
           <div className="env-scene-shimmer absolute inset-0 overflow-hidden bg-[linear-gradient(120deg,#080b10_0%,#171d27_42%,#202b39_50%,#101722_68%,#07090d_100%)]">
             <div className="absolute inset-0 animate-pulse bg-[radial-gradient(ellipse_at_25%_25%,rgba(255,255,255,.09),transparent_45%),radial-gradient(ellipse_at_75%_80%,rgba(31,190,159,.12),transparent_46%)]" />
             <div className="absolute bottom-3 left-3 max-w-[72%] truncate rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-white/75">
-              {error ? "Failed" : voiceStageDetail ?? stageLabel}
+              {error ? "Failed" : voiceStageDetail ?? (downloadingModels ? "Downloading 3D models…" : stageLabel) + waitedSuffix}
             </div>
             <div
               className="absolute bottom-3 right-3 rounded-full bg-black/75 px-3 py-1.5 text-sm font-semibold tabular-nums text-white"
@@ -448,7 +495,7 @@ function SceneBuildPanel({
               aria-valuemax={100}
               aria-valuenow={percent ?? undefined}
             >
-              {voiceStageCount ?? (percent === null ? "Preparing" : `${percent}%`)}
+              {voiceStageCount ?? (downloadingModels ? `${models.finished}/${models.started}` : percent === null ? "Preparing" : `${percent}%`)}
             </div>
             {running && (
               <Button
@@ -470,6 +517,12 @@ function SceneBuildPanel({
         )}
       </div>
 
+      {buildNotices.length > 0 && (
+        <div className="border-t border-border px-3 py-2 sm:px-4">
+          <NoticeBar placement="above" panelClassName="max-h-[min(18rem,45vh)]" notices={buildNotices} />
+        </div>
+      )}
+
       {result && (
         <>
           <div className="flex min-h-12 items-center gap-3 border-t border-border px-3 py-2 sm:px-4">
@@ -489,16 +542,6 @@ function SceneBuildPanel({
               </Button>
             </div>
           </div>
-
-          {pictureProblems.length > 0 && (
-            <section role="alert" aria-label="Photos or clips that could not be shown" className="space-y-1 border-t border-danger/40 bg-danger/5 px-4 py-3 text-xs text-danger">
-              <p className="font-medium">Some of your photos or clips could not be shown</p>
-              <ul className="list-disc space-y-1 pl-4">
-                {pictureProblems.slice(0, 6).map((note) => <li key={note}>{note}</li>)}
-                {pictureProblems.length > 6 && <li>{pictureProblems.length - 6} more in the details below.</li>}
-              </ul>
-            </section>
-          )}
 
           <div className="space-y-2 border-t border-border px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1348,6 +1391,16 @@ export function SceneStudioEngine() {
     ...(made?.notes ?? []).filter((note) => /placed behind the scene as a grid/.test(note)),
     ...shown.issues.filter((issue) => ["media-rebound", "missing-upload", "unknown-media", "unused-upload"].includes(issue.code)).map((issue) => issue.message),
   ])];
+  // every message for the composer goes into one fixed-height bar under the file strip, so the card never grows when one arrives
+  const composerNotices: Notice[] = [
+    ...(message ? noticesFromFlash(message.kind, message.text) : []),
+    ...(analysis && shown.errors > 0
+      ? [{ kind: "problem", heading: "Scene JSON", text: "The scene JSON has " + shown.errors + " error(s). Open the input preview or edit the JSON before building." } satisfies Notice]
+      : []),
+  ];
+  const composerHasNotices = composerNotices.length > 0;
+  // the bar takes its slot out of the text box, so the card stays the same height with or without a message
+  const textRowRem = looksLikeJsonText(text) ? 1.5 : 1.75;
 
   const reviewStatus = viewer
     ? viewerSummary(viewer).replace(/\.$/, "")
@@ -1371,15 +1424,6 @@ export function SceneStudioEngine() {
               <ChevronLeft className="size-5" />
             </Button>
           </header>
-          {fileNotices.length > 0 && (
-            <section aria-label="Notes about your files" className="space-y-1 rounded-lg border border-border px-3 py-2 text-xs text-muted">
-              <p className="font-medium text-fg">About your files</p>
-              <ul className="list-disc space-y-1 pl-4">
-                {fileNotices.slice(0, 6).map((notice) => <li key={notice}>{notice}</li>)}
-                {fileNotices.length > 6 && <li>{fileNotices.length - 6} more in the details below.</li>}
-              </ul>
-            </section>
-          )}
           <SceneBuildPanel
             key={buildAttempt}
             analysis={shown}
@@ -1392,6 +1436,7 @@ export function SceneStudioEngine() {
             canStart={buildCanStart}
             reviewStatus={reviewStatus}
             reviewDetails={reviewDetails}
+            fileNotices={fileNotices}
           />
         </>
       ) : (
@@ -1415,6 +1460,7 @@ export function SceneStudioEngine() {
               maxLength={1000000}
               className={"min-h-[18rem] w-full resize-none rounded-none bg-transparent px-0 py-2 shadow-none focus-visible:ring-0 " + (looksLikeJsonText(text) ? "font-mono text-[13px] leading-6 sm:text-sm" : "text-base leading-7")}
               placeholder="Describe or paste JSON…"
+              style={composerHasNotices ? { height: (13 * textRowRem + 1 - NOTICE_BAR_SLOT_REM) + "rem", minHeight: 0 } : undefined}
             />
             <MediaStrip
               items={stripItems}
@@ -1425,6 +1471,7 @@ export function SceneStudioEngine() {
               onClear={clearFiles}
               {...(hasVisuals ? { onArrange: () => { arrange(false); } } : {})}
             />
+            <NoticeBar notices={composerNotices} onDismiss={() => setMessage(null)} />
             <div className="flex items-center gap-2 pt-1">
               <Button size="sm" variant="ghost" className="h-12 w-12 shrink-0 rounded-xl p-0 [&_svg]:size-5"
                 aria-label="Add files, photos, examples or project settings"
@@ -1450,14 +1497,6 @@ export function SceneStudioEngine() {
                 </Button>
               </div>
             </div>
-
-            {message && (
-              <p role={message.kind === "problem" ? "alert" : "status"} aria-live={message.kind === "problem" ? "assertive" : "polite"}
-                className={"whitespace-pre-line rounded-lg border px-3 py-2 text-xs " + (message.kind === "problem" ? "border-danger/40 bg-danger/5 text-danger" : "border-border text-muted")}>
-                {message.text}
-              </p>
-            )}
-            {analysis && shown.errors > 0 && <p role="alert" className="text-xs text-danger">The scene JSON has {shown.errors} error(s). Open the input preview or edit the JSON before building.</p>}
 
             {voiceSetupStep !== null && (
               <div data-scene-studio-popup-area="true" className="absolute inset-x-3 top-3 bottom-28 z-30 flex items-center justify-center rounded-2xl bg-black/35 p-3" role="presentation" onPointerDown={(event) => event.stopPropagation()}>

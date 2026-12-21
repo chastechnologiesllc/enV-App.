@@ -35,12 +35,14 @@ function useAdsterraReady(): boolean {
     let requestVersion = 0;
     const refresh = async () => {
       const version = ++requestVersion;
-      if (!canRequestAdsterraAds(isAdsterraEnabled(), getAdsterraConsent(), navigator.onLine)) {
+      if (!isAdsterraEnabled() || getAdsterraConsent() !== "granted") {
         if (active && version === requestVersion) setReady(false);
         return;
       }
       const online = await isApplicationOnline();
-      if (active && version === requestVersion) setReady(online);
+      if (active && version === requestVersion) {
+        setReady(canRequestAdsterraAds(isAdsterraEnabled(), getAdsterraConsent(), online));
+      }
     };
     const onChange = () => { void refresh(); };
     const onVisibilityChange = () => {
@@ -77,9 +79,9 @@ function useAdsterraReady(): boolean {
  * Call this synchronously inside that click handler so browser popup protection
  * sees a real user gesture. This is a sponsored click-through, not a reward.
  */
-export function openAdsterraSmartlinkFromOutput(): void {
+export function openAdsterraSmartlinkFromOutput(applicationOnline: boolean): void {
   if (typeof window === "undefined" ||
-      !canRequestAdsterraAds(isAdsterraEnabled(), getAdsterraConsent(), navigator.onLine)) {
+      !canRequestAdsterraAds(isAdsterraEnabled(), getAdsterraConsent(), applicationOnline)) {
     return;
   }
   window.open(ADSTERRA_SMARTLINK_URL, "_blank", "noopener,noreferrer");
@@ -159,7 +161,7 @@ export function AdsterraBanner({ format }: { format: AdsterraBannerFormat }) {
     let active = true;
     let retryTriggered = false;
     const retryOnAvailability = () => {
-      if (!active || retryTriggered || !navigator.onLine || document.visibilityState !== "visible") return;
+      if (!active || retryTriggered || document.visibilityState !== "visible") return;
       retryTriggered = true;
       if (retryTimerRef.current !== null) {
         window.clearTimeout(retryTimerRef.current);
@@ -246,7 +248,7 @@ export function AdsterraNativeBanner() {
     let active = true;
     let retryTriggered = false;
     const retryOnAvailability = () => {
-      if (!active || retryTriggered || !navigator.onLine || document.visibilityState !== "visible") return;
+      if (!active || retryTriggered || document.visibilityState !== "visible") return;
       retryTriggered = true;
       if (retryTimerRef.current !== null) {
         window.clearTimeout(retryTimerRef.current);

@@ -50,7 +50,7 @@
     "build:game-studio:android-presets": "node --experimental-strip-types scripts/build-android-game-presets.mjs",
     "check:a-book-entry": "node scripts/check-a-book-entry-experience.mjs",
     "check:accessibility-parity": "node scripts/check-accessibility-parity.mjs",
-    "check:ads": "node --experimental-strip-types --test src/lib/ads/policy.test.ts src/lib/ads/page-units.test.ts src/lib/ads/adsterra.test.ts src/lib/ads/placement-access.test.ts src/lib/ads/access-mode.test.ts src/lib/billing/tool-execution-actions.test.ts && node scripts/check-ad-access.mjs",
+    "check:ads": "node --experimental-strip-types --test src/lib/ads/policy.test.ts src/lib/ads/application-online.test.ts src/lib/ads/adsterra.test.ts src/lib/ads/access-preference.test.ts src/lib/ads/placement-access.test.ts src/lib/ads/access-mode.test.ts src/lib/billing/tool-execution-actions.test.ts && node scripts/check-ad-access.mjs",
     "check:agent-auth-navigation": "node scripts/check-agent-auth-navigation.mjs",
     "check:ai": "node --experimental-strip-types scripts/check-ai.mjs",
     "check:audio-archive": "node --experimental-strip-types scripts/check-audio-archive.mjs",

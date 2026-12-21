@@ -85,23 +85,58 @@ export function isPaidHybridAccessToolId(toolId: string, env: AdEnvironment, too
 
 /** Same-origin reachability check: browser online hints alone are not authoritative. */
 export async function isApplicationOnline(): Promise<boolean> {
-  if (typeof window === "undefined" || typeof fetch !== "function" || !navigator.onLine) return false;
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 3000);
-  try {
+  if (typeof window === "undefined" || typeof window.fetch !== "function") return false;
+
+  const check = async (path: string, method: "HEAD" | "GET"): Promise<boolean> => {
+    const requestUrl = new URL(path, window.location.origin);
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 3000);
     try {
-      const response = await fetch(window.location.origin + "/", { method: "HEAD", cache: "no-store", credentials: "same-origin", signal: controller.signal });
-      if (response.ok && new URL(response.url).origin === window.location.origin) return true;
+      const response = await window.fetch(requestUrl.href, {
+        method,
+        cache: "no-store",
+        credentials: "same-origin",
+        signal: controller.signal,
+      });
+      const responseUrl = new URL(response.url || requestUrl.href, requestUrl);
+      return response.ok && responseUrl.origin === window.location.origin;
     } catch {
-      // Fall through to a small same-origin asset request when HEAD is unsupported.
+      return false;
+    } finally {
+      window.clearTimeout(timeout);
     }
-    const fallback = await fetch(window.location.origin + "/ads.txt", {
-      method: "GET", cache: "no-store", credentials: "same-origin", signal: controller.signal,
-    });
-    return fallback.ok && new URL(fallback.url).origin === window.location.origin;
-  } catch {
-    return false;
-  } finally {
-    window.clearTimeout(timeout);
-  }
+  };
+
+  if (await check("/", "HEAD")) return true;
+  // Give the fallback its own deadline so a timed-out/unsupported HEAD request
+  // cannot poison the signal used by the second same-origin check.
+  return check("/ads.txt", "GET");
+}
+
+/** Apply only the newest reachability result and ignore work after unmount. */
+export function createApplicationOnlineSynchronizer(
+  updateOnline: (online: boolean) => void,
+  probe: () => Promise<boolean> = isApplicationOnline,
+) {
+  let requestVersion = 0;
+  let active = true;
+
+  return {
+    async refresh(): Promise<boolean | null> {
+      const version = ++requestVersion;
+      let reachable = false;
+      try {
+        reachable = await probe();
+      } catch {
+        reachable = false;
+      }
+      if (!active || version !== requestVersion) return null;
+      updateOnline(reachable);
+      return reachable;
+    },
+    dispose(): void {
+      active = false;
+      requestVersion += 1;
+    },
+  };
 }

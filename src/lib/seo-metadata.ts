@@ -447,7 +447,9 @@ export function toolSchema(tool: ToolMeta) {
     "@type": "SoftwareApplication",
     "@id": absoluteSiteUrl(path) + "#softwareapplication",
     name: tool.name,
-    description: tool.description,
+    description: tool.category === "accessibility"
+      ? ACCESSIBILITY_STUDIO_CONTENT[tool.id]?.seoDescription ?? tool.description
+      : tool.description,
     applicationCategory: tool.category === "accessibility" ? "DeveloperApplication" : category?.name ?? tool.category,
     applicationSubCategory: tool.category === "accessibility" ? "Accessibility" : category?.name ?? tool.category,
     ...(tool.category === "accessibility" && ACCESSIBILITY_STUDIO_CONTENT[tool.id]

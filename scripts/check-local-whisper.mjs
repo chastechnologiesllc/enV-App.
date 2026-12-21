@@ -131,7 +131,7 @@ const videoRoute = read("src/routes/tools/$category/$slug.tsx");
 assert.doesNotMatch(videoRoute, /VideoToolDiscovery/);
 const videoToolShell = read("src/components/tools/tool-shell.tsx");
 assert.match(videoToolShell, /tool\.category !== "video" \? \(/);
-assert.match(videoToolShell, /tool\.category === "video"\s*\?\s*tool\.description/);
+assert.match(videoToolShell, /const discoveryDescription = offlineAwareToolDescription\(tool\)/);
 const videoDiscoverySource = read("src/lib/video-discovery.ts");
 assert.match(videoDiscoverySource, /multilingual Whisper Base Q5_1 model/);
 assert.match(videoDiscoverySource, /one-time model download requires an internet connection/);

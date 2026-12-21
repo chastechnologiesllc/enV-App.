@@ -25,7 +25,7 @@ import {
   AdsterraResponsiveBanner,
   openAdsterraSmartlinkFromOutput,
 } from "@/components/ads/adsterra-ad";
-import { hasApprovedToolAccessPrice, isAdsterraQualifiedTool, isApplicationOnline, isHybridAccessToolId } from "@/lib/ads/policy";
+import { createApplicationOnlineSynchronizer, hasApprovedToolAccessPrice, isAdsterraQualifiedTool, isHybridAccessToolId } from "@/lib/ads/policy";
 import { getSelectedWebOfflineAllowanceId } from "@/lib/billing/offline-client";
 import { ADSTERRA_CONSENT_STORAGE_KEY, getAdsterraConsent, setAdsterraConsent } from "@/lib/ads/adsterra";
 import type { PublicCommunityFeed } from "@/lib/community/public-feed.functions";
@@ -96,32 +96,35 @@ export function ToolShell({
   // Keep the first render identical between SSR and the browser. The effect
   // below reconciles the real connectivity state immediately after hydration.
   const [applicationOnline, setApplicationOnline] = useState(true);
-  useEffect(() => {
-    let active = true;
-    const syncOnline = () => {
-      if (!navigator.onLine) {
-        setApplicationOnline(false);
-        return;
-      }
-      // navigator.onLine can remain true behind captive portals or blocked routes.
-      // Verify enV itself so a signed offline allowance can take over when origin fails.
-      void isApplicationOnline().then((reachable) => {
-        if (active) setApplicationOnline(reachable);
-      });
-    };
-    syncOnline();
-    window.addEventListener("online", syncOnline);
-    window.addEventListener("offline", syncOnline);
-    return () => {
-      active = false;
-      window.removeEventListener("online", syncOnline);
-      window.removeEventListener("offline", syncOnline);
-    };
-  }, []);
   const tokenReservationRef = useRef<string | null>(null);
   const tokenReservationFinalizedRef = useRef(false);
   const lastOutputSmartlinkOpenedAtRef = useRef(0);
   const lastWalletAccessRefreshAtRef = useRef(0);
+  const applicationOnlineSyncRef = useRef<ReturnType<typeof createApplicationOnlineSynchronizer> | null>(null);
+
+  useEffect(() => {
+    const synchronizer = createApplicationOnlineSynchronizer((reachable) => setApplicationOnline(reachable));
+    applicationOnlineSyncRef.current = synchronizer;
+    const syncOnline = () => { void synchronizer.refresh(); };
+    const syncWhenVisible = () => {
+      if (document.visibilityState === "visible") syncOnline();
+    };
+    syncOnline();
+    const retryHandle = window.setInterval(syncWhenVisible, 15_000);
+    window.addEventListener("online", syncOnline);
+    window.addEventListener("offline", syncOnline);
+    window.addEventListener("focus", syncOnline);
+    document.addEventListener("visibilitychange", syncWhenVisible);
+    return () => {
+      synchronizer.dispose();
+      if (applicationOnlineSyncRef.current === synchronizer) applicationOnlineSyncRef.current = null;
+      window.clearInterval(retryHandle);
+      window.removeEventListener("online", syncOnline);
+      window.removeEventListener("offline", syncOnline);
+      window.removeEventListener("focus", syncOnline);
+      document.removeEventListener("visibilitychange", syncWhenVisible);
+    };
+  }, []);
 
   const openSmartlinkForOutputAction = () => {
     if (
@@ -134,7 +137,7 @@ export function ToolShell({
     const now = Date.now();
     if (now - lastOutputSmartlinkOpenedAtRef.current < 750) return;
     lastOutputSmartlinkOpenedAtRef.current = now;
-    openAdsterraSmartlinkFromOutput();
+    openAdsterraSmartlinkFromOutput(applicationOnline);
   };
   useEffect(() => {
     const syncAdsterraConsent = () => setAdsterraConsentState(getAdsterraConsent());
@@ -289,7 +292,7 @@ export function ToolShell({
   }, []);
 
   const accessBlockedMessage = () => {
-    if (!applicationOnline) return "You're offline. Reconnect to continue.";
+    if (!applicationOnline) return "enV can't be reached right now. Check your connection or retry.";
     if (accessAuthPending) return "Access is being checked. Try again shortly.";
     if (toolAccessFailure === "verification_failed") return "We couldn't verify access. Try again.";
     if (accessUser && tokenAccessAvailable && toolAccessFailure !== "insufficient_tokens") {
@@ -695,7 +698,7 @@ export function ToolShell({
     };
 
     if (!applicationOnline) {
-      return { ...base, title: "Connection needed", message: "You're offline. Reconnect to continue." };
+      return { ...base, title: "Connection needed", message: "enV can't be reached right now. Check your connection or retry." };
     }
     if (accessAuthPending) {
       return { ...base, loading: true, title: "Checking access", message: "Please wait." };
@@ -818,13 +821,7 @@ export function ToolShell({
   })();
 
   const retryAccessConnection = useCallback(() => {
-    if (!navigator.onLine) {
-      setApplicationOnline(false);
-      return;
-    }
-    void isApplicationOnline()
-      .then(setApplicationOnline)
-      .catch(() => setApplicationOnline(false));
+    void applicationOnlineSyncRef.current?.refresh();
   }, []);
 
   const showAccessGateDialog = toolAccessGateRequired &&
@@ -916,7 +913,9 @@ export function ToolShell({
         {tool.category !== "creators" ? <p className="col-start-2 col-span-2 row-start-2 text-sm leading-6 text-muted sm:hidden">{discoveryDescription}</p> : null}
       </header>
 
-      {!isFullscreen && adsterraAdsEnabled ? <AdsterraResponsiveBanner key={tool.id + "-responsive-" + adPlacementRetryNonce} /> : null}
+      {adsterraAdsEnabled && !isFullscreen ? (
+        <AdsterraResponsiveBanner key={tool.id + "-responsive-" + adPlacementRetryNonce} />
+      ) : null}
 
       {storageError ? <p className="mt-3 text-sm text-danger" role="status">{storageError}</p> : null}
 
@@ -1016,6 +1015,11 @@ export function ToolShell({
           startToolExecution("file_drop");
         }}
       >
+        {adsterraAdsEnabled && isFullscreen ? (
+          <div className="fixed inset-x-0 bottom-0 z-[1001] bg-surface/95">
+            <AdsterraResponsiveBanner key={tool.id + "-responsive-" + adPlacementRetryNonce} />
+          </div>
+        ) : null}
         {toolAccessGateRequired ? (
           <ToolAccessGate
             toolId={tool.id}

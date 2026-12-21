@@ -6059,7 +6059,7 @@
 - [Video to MP3 guide](https://envtools.store/blog/tool-video-to-mp3): How to use Video to MP3: Convert a local video to MP3 using the enV FFmpeg media processor when configured.
 - [Video to MP4 guide](https://envtools.store/blog/tool-video-to-mp4): How to use Video to MP4: Convert a local video to MP4 using the enV FFmpeg media processor when configured.
 - [Video to Subtitles guide](https://envtools.store/blog/tool-video-to-subtitles): How to use Video to Subtitles: Create timed subtitles from video speech using a real transcription pipeline when configured.
-- [Video to Text guide](https://envtools.store/blog/tool-video-to-text): How to use Video to Text: Transcribe speech from a video locally on this device using the multilingual Whisper Base Q5_1 model; no media upload is required.
+- [Video to Text guide](https://envtools.store/blog/tool-video-to-text): How to use Video to Text: Use Video to Text with the inputs and options available on the page. Review the result against your requirements before copying,…
 - [Video to WebM guide](https://envtools.store/blog/tool-video-to-webm): How to use Video to WebM: Convert a local video to WebM using the enV FFmpeg media processor when configured.
 - [Video Trimmer guide](https://envtools.store/blog/tool-video-trimmer): How to use Video Trimmer: Trim a video to a selected start and end time using the media processing pipeline.
 - [Voice Noise Gate guide](https://envtools.store/blog/tool-voice-noise-gate): How to use Voice Noise Gate: Suppress low-level room noise between spoken phrases using a local adaptive gate.

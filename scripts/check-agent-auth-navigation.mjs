@@ -161,7 +161,7 @@ const blogPage = requireText("src/routes/blog.index.tsx", [
   'to="/blog/$slug"',
   'params={{ slug: "tool-" + tool.id }}',
   "compareToolNames",
-  "Browse product articles",
+  "Browse articles and guides",
   "Back to tool guides",
 ], "Web Blogs & Guides");
 if (blogLayout.includes("Outlet") && !blogLayout.includes("<Outlet />")) errors.push("Blogs & Guides parent route must render the selected index or guide child.");
@@ -171,7 +171,7 @@ if (blogPage.includes('aria-label="Knowledge centre sections"')
   || blogPage.includes("Search by tool name, category, keyword, or purpose.")) {
   errors.push("Web Blogs & Guides must not show the removed tab row or tool-introduction block.");
 }
-if (!blogPage.includes("Browse product articles") || !blogPage.includes("Back to tool guides")) errors.push("Blogs & Guides must preserve a simple path between tool documentation and product articles.");
+if (!blogPage.includes("Browse articles and guides") || !blogPage.includes("Back to tool guides")) errors.push("Blogs & Guides must preserve a simple path between tool documentation and product articles.");
 if (blogPage.includes('aria-label="Knowledge centre contents"')
   || blogPage.includes("Practical instructions")
   || blogPage.includes("documented entries")

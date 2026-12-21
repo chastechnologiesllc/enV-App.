@@ -206,7 +206,7 @@ test("Video SEO copy remains available to metadata generation but is not rendere
   assert.doesNotMatch(page, /videoToolDirectAnswer|videoToolGuideSteps|videoToolFaqs|Processing and privacy|Video tools: common questions|How to use/);
   assert.doesNotMatch(toolRoute, /VideoToolDiscovery/);
   assert.match(shell, /tool\.category !== "video" \? \(/);
-  assert.match(shell, /tool\.category === "video"\s*\?\s*tool\.description/);
+  assert.match(shell, /const discoveryDescription = offlineAwareToolDescription\(tool\)/);
 });
 
 test("Video hub directory links all registered tools without showing SEO summaries", () => {

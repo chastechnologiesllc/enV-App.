@@ -19,6 +19,7 @@ import { paintsBackdrop, postForLook } from "./look-shader.ts";
 import type { ObjectPlan } from "./object-plan.ts";
 import { ambientFill, planLights, planPost, QUALITY_PLANS, SKY_PRESETS, skyColorAt } from "./render-look.ts";
 import type { PostPlan } from "./render-look.ts";
+import { abortable, abortError } from "./bounded-wait.ts";
 import type { Quality, Scene, Vec3 } from "./types.ts";
 
 const DEG = Math.PI / 180;
@@ -36,6 +37,8 @@ export interface RendererOptions {
   quality: Quality;
   /** The picture must be see-through because something is drawn behind it (the scene has back layers). */
   transparent: boolean;
+  /** Cancels asset downloads, object construction and readiness waits for this renderer. */
+  signal?: AbortSignal;
 }
 
 /** True when this browser can make a WebGL picture at all. */
@@ -97,7 +100,7 @@ export class SceneRenderer {
   static async create(options: RendererOptions): Promise<SceneRenderer> {
     const renderer = new SceneRenderer(options);
     try {
-      await renderer.setup();
+      await abortable(renderer.setup(), options.signal, () => renderer.dispose());
     } catch (error) {
       renderer.dispose();
       throw error;
@@ -105,11 +108,17 @@ export class SceneRenderer {
     return renderer;
   }
 
+  private assertNotAborted(): void {
+    if (this.options.signal?.aborted) throw abortError();
+  }
+
   private async setup(): Promise<void> {
     const { scene: def, quality } = this.options;
+    this.assertNotAborted();
     const qualityPlan = QUALITY_PLANS[quality];
     this.addLights(def, qualityPlan.shadowMapSize);
-    await this.addEnvironment(def);
+    await abortable(this.addEnvironment(def), this.options.signal);
+    this.assertNotAborted();
     this.addFog(def);
 
     const softSprite = makeSoftSprite(this.scene);
@@ -127,20 +136,30 @@ export class SceneRenderer {
       notes: this.notes,
     };
     for (let i = 0; i < def.objects.length; i++) {
+      this.assertNotAborted();
       const o = def.objects[i];
       const plan = this.options.plans[i];
       if (!plan) continue;
       try {
-        this.built.set(o.id, await buildObject(ctx, o, plan));
+        const built = await abortable(buildObject(ctx, o, plan), this.options.signal, (late) => late.dispose());
+        this.built.set(o.id, built);
       } catch (error) {
+        this.assertNotAborted();
         this.notes.push(`"${o.id}" could not be drawn (${error instanceof Error ? error.message : String(error)}), so a stand-in box is shown.`);
         try {
-          this.built.set(o.id, await buildObject(ctx, o, { ...plan, type: "box", standIn: true, asset: { kind: "none" } }));
+          const standIn = await abortable(
+            buildObject(ctx, o, { ...plan, type: "box", standIn: true, asset: { kind: "none" } }),
+            this.options.signal,
+            (late) => late.dispose(),
+          );
+          this.built.set(o.id, standIn);
         } catch {
+          this.assertNotAborted();
           // nothing more can be done for this object; the rest of the scene still draws
         }
       }
     }
+    this.assertNotAborted();
     this.linkParents();
     const styled = postForLook(planPost(def.post), this.lookPlan);
     this.notes.push(...styled.notes);
@@ -205,13 +224,16 @@ export class SceneRenderer {
   }
 
   private async addEnvironment(def: Scene): Promise<void> {
+    this.assertNotAborted();
     const env = def.environment;
     const lookHidesSky = this.lookPlan.paper || this.lookPlan.shading === "none" || this.lookPlan.orthographic;
     if (env.skybox && lookHidesSky && !this.options.transparent) this.notes.push(`The ${this.lookPlan.preset} look is drawn on a plain background, so the sky is not drawn.`);
-    const hdriBytes = env.hdri ? await this.options.assets.get(env.hdri) : null;
+    const hdriBytes = env.hdri ? await abortable(this.options.assets.get(env.hdri), this.options.signal) : null;
+    this.assertNotAborted();
     if (env.hdri && !hdriBytes) this.notes.push(`The lighting image "${env.hdri}" is not available, so the ${env.preset} sky colours are used instead.`);
     if (hdriBytes) {
-      const texture = await this.loadHdri(hdriBytes);
+      const texture = await abortable(this.loadHdri(hdriBytes), this.options.signal, (late) => late?.dispose());
+      this.assertNotAborted();
       if (texture) {
         if (env.skybox && !this.options.transparent && !lookHidesSky) {
           const sky = this.scene.createDefaultSkybox(texture, true, 1000, 0, true);
@@ -394,8 +416,10 @@ export class SceneRenderer {
 
   /** Renders a first frame and waits until every shader and texture is ready, so no frame is drawn half-finished. */
   async prepare(first: FrameState): Promise<void> {
+    this.assertNotAborted();
     this.renderFrame(first);
-    await this.scene.whenReadyAsync();
+    await abortable(this.scene.whenReadyAsync(), this.options.signal);
+    this.assertNotAborted();
     this.renderFrame(first);
   }
 
