@@ -265,26 +265,20 @@ for (const route of renderedRoutes) {
 
   if (route.videoHub) {
     const hrefs = [...html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>/gi)].map((match) => match[1]);
-    const expectedVideoPaths = videoRuntimeTools
-      .filter((tool) => videoDiscoveryPolicy(tool.id).indexable)
-      .map((tool) => toolPath(tool));
+    const expectedInitialVideoCards = videoRuntimeTools
+      .slice()
+      .sort((a, b) => b.popularity - a.popularity || a.name.localeCompare(b.name))
+      .slice(0, 6);
     const renderedVideoPaths = new Set(hrefs.filter((href) => href.startsWith("/tools/video/")));
-    for (const path of expectedVideoPaths) {
-      if (!renderedVideoPaths.has(path)) failures.push(route.path + ": missing crawlable Tier A/B link " + path);
+    for (const tool of expectedInitialVideoCards) {
+      if (!renderedVideoPaths.has(toolPath(tool))) failures.push(route.path + ": missing shared Video category card " + tool.id);
     }
-    const tierCPaths = videoRuntimeTools
-      .filter((tool) => videoDiscoveryPolicy(tool.id).tier === "C" && videoDiscoveryPolicy(tool.id).canonicalKind !== "redirect")
-      .map((tool) => toolPath(tool));
-    for (const path of tierCPaths) {
-      if (!renderedVideoPaths.has(path)) failures.push(route.path + ": missing retained Tier C navigation link " + path);
-    }
-    if (!html.includes('id="video-tools-search"')) failures.push(route.path + ": missing the searchable Video directory.");
-    for (const tool of videoRuntimeTools) {
-      if (!html.includes('id="video-tool-' + tool.id + '"')) failures.push(route.path + ": missing Video directory entry " + tool.id);
-    }
+    if (!html.includes("See more tools")) failures.push(route.path + ": missing the shared Video category See more control.");
+    if (html.includes('id="video-tools-search"')) failures.push(route.path + ": the Video category must not render a separate search directory.");
     const visibleBody = html.slice(Math.max(0, html.toLowerCase().indexOf("<body")));
-    if (!visibleBody.includes("Tools for editing, converting and working with video.")) {
-      failures.push(route.path + ": missing the concise visible Video category description.");
+    const videoCategory = CATEGORIES.find((category) => category.id === "video");
+    if (!videoCategory || !visibleBody.includes(videoCategory.description) || !visibleBody.includes(videoCategory.blurb)) {
+      failures.push(route.path + ": Video category heading must use the standard category description and blurb.");
     }
     for (const hiddenCopy of [
       "Find the right video tool",

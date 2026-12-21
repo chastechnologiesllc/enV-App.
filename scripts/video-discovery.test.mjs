@@ -119,23 +119,24 @@ test("every indexed video page exposes two or three workflow-adjacent video link
   assert.ok(source.includes("videoRelatedToolIds(tool.id)"), "The live ToolShell must render the selected Video cross-links.");
 });
 
-test("Video hub keeps preset metadata but renders a clean searchable tool directory", () => {
+test("Video hub keeps its SEO metadata while using the shared category-card presentation", () => {
   const videoTools = getToolsByCategory("video");
-  const component = readFileSync(new URL("../src/components/tools/video-category-discovery.tsx", import.meta.url), "utf8");
   const route = readFileSync(new URL("../src/routes/tools/$category/index.tsx", import.meta.url), "utf8");
+  const toolCard = readFileSync(new URL("../src/components/tools/tool-card.tsx", import.meta.url), "utf8");
   assert.equal(VIDEO_PLATFORM_PRESETS.length, 10);
   for (const preset of VIDEO_PLATFORM_PRESETS) {
     const tool = videoTools.find((candidate) => candidate.slug === preset.slug || candidate.id === preset.slug);
     assert.ok(tool, preset.name + " must remain in the SEO/discovery source data.");
   }
-  assert.ok(component.includes('id="video-tools-search"'));
-  assert.ok(component.includes('id={"video-tool-" + tool.id}'));
-  assert.ok(component.includes("videoDiscoveryPolicy(tool.id)"));
-  for (const hiddenCopy of ["Find the right video tool", "Processing and privacy", "Video export presets by platform", "Browse all video tools by task cluster", "Video tools: common questions", "Platform upload and encoding references"]) {
-    assert.ok(!component.includes(hiddenCopy), "The Video hub must not render SEO explainer copy: " + hiddenCopy);
-  }
-  assert.ok(route.includes("VIDEO_CATEGORY_CONTENT.description"), "Category SEO description must remain in the route head.");
-  assert.ok(route.includes("VIDEO_CATEGORY_VISIBLE_DESCRIPTION"), "The visible category intro must use its concise UI-only copy.");
+  assert.ok(route.includes("VIDEO_CATEGORY_CONTENT.description"), "Video SEO metadata must remain in the route head.");
+  assert.doesNotMatch(route, /VideoCategoryDiscovery|VIDEO_CATEGORY_VISIBLE_DESCRIPTION/);
+  assert.match(route, /<ToolCard key={tool\.id} tool={tool} \/>/);
+  assert.ok(route.includes("meta?.name ?? category"), "Video must use its normal category name.");
+  assert.ok(route.includes('meta?.description ?? "Tools in this category."'), "Video must use the shared category description.");
+  assert.ok(route.includes("meta?.blurb"), "Video must show the shared category blurb.");
+  assert.ok(toolCard.includes("group flex flex-col rounded-xl bg-surface p-4"), "Video cards must inherit the common ToolCard surface.");
+  assert.ok(toolCard.includes('<ToolAppIcon tool={tool} className="size-9" />'));
+  assert.ok(toolCard.includes("offlineAwareToolDescription(tool)"));
 });
 
 test("all eight PDF media/runtime diagnostics hide the video upload control", () => {
@@ -209,13 +210,15 @@ test("Video SEO copy remains available to metadata generation but is not rendere
   assert.match(shell, /const discoveryDescription = offlineAwareToolDescription\(tool\)/);
 });
 
-test("Video hub directory links all registered tools without showing SEO summaries", () => {
+test("Video hub uses shared cards and progressive See more for all 138 registered tools", () => {
   const videoTools = getToolsByCategory("video");
-  const component = readFileSync(new URL("../src/components/tools/video-category-discovery.tsx", import.meta.url), "utf8");
+  const route = readFileSync(new URL("../src/routes/tools/$category/index.tsx", import.meta.url), "utf8");
   assert.equal(videoTools.length, 138);
-  assert.ok(component.includes("filteredTools.map((tool)"));
-  assert.ok(component.includes("tool.name}</span>"));
-  assert.doesNotMatch(component, /videoToolSummary|videoProcessingLabel|VIDEO_CATEGORY_CONTENT|item\.note|cluster\.description/);
+  assert.ok(route.includes("visibleLegacyTools = legacyTools.slice(0, visibleCount)"));
+  assert.ok(route.includes("<ToolCard key={tool.id} tool={tool} />"));
+  assert.ok(route.includes("visibleCount < legacyTools.length"));
+  assert.ok(route.includes("count + 6"));
+  assert.doesNotMatch(route, /VideoCategoryDiscovery|video-tools-search|VIDEO_CATEGORY_VISIBLE_DESCRIPTION/);
 });
 
 test("browser diagnostics consolidate into the MediaRecorder support checker as specified by the PDF", () => {
