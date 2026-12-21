@@ -50,9 +50,17 @@ export function ToolShell({
 }) {
   const related = useMemo(() => {
     if (tool.category === "video") {
-      return videoRelatedToolIds(tool.id)
+      // Keep reviewed Video cross-links first, then include the shared recommendations.
+      const curated = videoRelatedToolIds(tool.id)
         .map((id) => getToolById(id))
         .filter((item): item is ToolMeta => Boolean(item));
+      const shared = getRelatedTools(tool, Number.MAX_SAFE_INTEGER);
+      const seen = new Set<string>([tool.id]);
+      return [...curated, ...shared].filter((item) => {
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+      });
     }
     if (tool.category === "accessibility") {
       return accessibilityPeerStudioIds(tool.id)
@@ -1109,19 +1117,17 @@ export function ToolShell({
         <>
       {(!toolAccessGateRequired || toolAccessCurrentlyUnlocked) ? <AiAssistPanel toolId={tool.id} /> : null}
 
-      {tool.category !== "video" ? (
-        <section className="mt-10" aria-labelledby="tool-guide-heading">
-          <h2 id="tool-guide-heading" className="text-lg font-semibold">What this tool does</h2>
-          <p className="mt-3 text-sm leading-6 text-muted">{discoveryDescription}</p>
-          <a
-            href={toolDocumentationPath(tool)}
-            className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-accent underline underline-offset-4"
-          >
-            <BookOpen className="size-4" aria-hidden="true" />
-            Read the full guide
-          </a>
-        </section>
-      ) : null}
+      <section className="mt-10" aria-labelledby="tool-guide-heading">
+        <h2 id="tool-guide-heading" className="text-lg font-semibold">What this tool does</h2>
+        <p className="mt-3 text-sm leading-6 text-muted">{discoveryDescription}</p>
+        <a
+          href={toolDocumentationPath(tool)}
+          className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-accent underline underline-offset-4"
+        >
+          <BookOpen className="size-4" aria-hidden="true" />
+          Read the full guide
+        </a>
+      </section>
 
 
       {related.length > 0 ? (
@@ -1139,7 +1145,7 @@ export function ToolShell({
                     className="group flex min-h-24 w-full flex-col rounded-lg bg-surface px-4 py-3 text-left text-sm shadow-[var(--shadow-border)] hover:text-accent"
                   >
                     <span className="flex items-center gap-2 font-medium"><ToolAppIcon tool={r} className="size-8" /><span>{r.name}</span></span>
-                    {tool.category !== "celebrations" && tool.category !== "video" ? <span className="mt-1 block text-xs text-muted">{r.description}</span> : null}
+                    {tool.category !== "celebrations" ? <span className="mt-1 block text-xs text-muted">{r.description}</span> : null}
                     <span className="mt-2 text-[10px] font-semibold uppercase tracking-wide text-subtle">Under production</span>
                     <ArrowRight className="mt-auto ml-auto size-4" aria-hidden="true" />
                   </button>
@@ -1149,7 +1155,7 @@ export function ToolShell({
                     className="group flex min-h-24 flex-col rounded-lg bg-surface px-4 py-3 text-sm shadow-[var(--shadow-border)] hover:text-accent"
                   >
                     <span className="flex items-center gap-2 font-medium"><ToolAppIcon tool={r} className="size-8" /><span>{r.name}</span></span>
-                    {tool.category !== "celebrations" && tool.category !== "video" ? <span className="mt-1 block text-xs text-muted">{r.description}</span> : null}
+                    {tool.category !== "celebrations" ? <span className="mt-1 block text-xs text-muted">{r.description}</span> : null}
                     <ArrowRight className="mt-auto ml-auto size-4" aria-hidden="true" />
                   </Link>
                 )}

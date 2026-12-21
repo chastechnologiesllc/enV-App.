@@ -190,7 +190,7 @@ test("Video guides describe the real editing and subtitle controls", () => {
   assert.ok(videoToolGuideSteps(subtitle).some((step) => step.includes("SRT file")));
 });
 
-test("Video SEO copy remains available to metadata generation but is not rendered in tool pages", () => {
+test("Video SEO copy stays in metadata while Video tools use shared detail sections", () => {
   const tools = getToolsByCategory("video");
   const transcription = tools.find((tool) => tool.id === "video-to-text");
   const compressor = tools.find((tool) => tool.id === "video-compressor");
@@ -206,8 +206,12 @@ test("Video SEO copy remains available to metadata generation but is not rendere
   assert.ok(seoSource.includes("one-time model download requires an internet connection"), "The source FAQ answer must be retained.");
   assert.doesNotMatch(page, /videoToolDirectAnswer|videoToolGuideSteps|videoToolFaqs|Processing and privacy|Video tools: common questions|How to use/);
   assert.doesNotMatch(toolRoute, /VideoToolDiscovery/);
-  assert.match(shell, /tool\.category !== "video" \? \(/);
-  assert.match(shell, /tool\.category === "video"\s*\?\s*tool\.description/);
+  assert.doesNotMatch(shell, /tool\.category !== "video"/, "Video pages must not hide the standard tool description section.");
+  assert.match(shell, /aria-labelledby="tool-guide-heading"/, "Video pages must render the shared tool description section.");
+  assert.match(shell, /href=\{toolDocumentationPath\(tool\)\}/, "Video pages must expose the shared full-guide link.");
+  assert.match(shell, /const curated = videoRelatedToolIds\(tool\.id\)/, "Reviewed Video cross-links must remain first in recommendations.");
+  assert.match(shell, /const shared = getRelatedTools\(tool, Number\.MAX_SAFE_INTEGER\)/, "Video recommendations must also include the shared related-tools system.");
+  assert.doesNotMatch(shell, /tool\.category !== "celebrations" && tool\.category !== "video"/, "Video related cards must show their descriptions.");
 });
 
 test("Video hub uses shared cards and progressive See more for all 138 registered tools", () => {
