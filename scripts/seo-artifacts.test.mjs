@@ -155,8 +155,11 @@ test("Accessibility discovery metadata stays separate from the product UI", () =
   assert.ok(hubRoute.includes("accessibilityHubSchema(description, publicTools)"), "Accessibility CollectionPage metadata must remain enabled.");
   assert.ok(!hubRoute.includes("AccessibilityCategoryDiscovery") && !hubRoute.includes("AiCategoryDiscovery"), "Accessibility and AI categories must use the standard tool-card UI without discovery panels.");
   assert.ok(!hubRoute.includes("components/tools/accessibility-discovery") && !hubRoute.includes("components/tools/ai-category-discovery"), "Category routes must not import long-form discovery panels.");
-  assert.ok(hubRoute.includes('{category !== "accessibility" && category !== "ai" ? <p className="mt-1 block'), "Accessibility and AI SEO descriptions must not render in the category header.");
-  assert.ok(hubRoute.includes('{category !== "accessibility" && category !== "ai" && meta?.blurb && category !== "video" ?'), "Accessibility, AI and Video discovery blurbs must not render in the category header.");
+  assert.ok(hubRoute.includes('<h1 className="text-3xl font-bold text-accent">{meta?.name ?? category}</h1>'), "Accessibility and AI must use the normal category name.");
+  assert.ok(hubRoute.includes('<p className="mt-1 block text-sm leading-6 text-muted max-w-3xl">{meta?.description ?? "Tools in this category."}</p>'), "Accessibility and AI category descriptions must be visible like other categories.");
+  assert.ok(hubRoute.includes('{meta?.blurb ? <p className="mt-2 text-sm font-medium text-accent">{meta.blurb}</p> : null}'), "Accessibility and AI category blurbs must use the shared visible header.");
+  assert.ok(hubRoute.includes('<ToolCard key={tool.id} tool={tool} />'), "Accessibility and AI must retain the shared enV tool cards.");
+  assert.ok(!hubRoute.includes("Accessibility Testing & WCAG 2.2 Studios"), "Accessibility must use the standard category title.");
   assert.ok(hubRoute.includes("VIDEO_CATEGORY_VISIBLE_DESCRIPTION"), "Video must render its short UI description instead of the long SEO description.");
   assert.ok(hubRoute.includes("VIDEO_CATEGORY_CONTENT.description"), "The full Video SEO description must remain available to page metadata.");
 
