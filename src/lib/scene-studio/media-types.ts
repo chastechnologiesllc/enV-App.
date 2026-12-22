@@ -27,6 +27,49 @@ export type MediaTransition = (typeof MEDIA_TRANSITIONS)[number];
 export type CaptionPosition = (typeof CAPTION_POSITIONS)[number];
 export type SequencePlane = (typeof SEQUENCE_PLANES)[number];
 
+/**
+ * How a photo or clip is redrawn on the device (the `restyle` field). `none` keeps the picture as it is. `line` is the 1D
+ * look (outlines only), `flat` and `cartoon` are the 2D looks, `pencil` and `ink` are hand-drawn on paper, `comic` is
+ * colour with ink lines and printed dots. Plain per-pixel drawing: no AI model, nothing to download.
+ */
+export const RESTYLE_NAMES = ["none", "cartoon", "flat", "pencil", "ink", "line", "comic"] as const;
+export type RestyleName = (typeof RESTYLE_NAMES)[number];
+
+/** Other words a person or a small model may write for a restyle; the validator reads them as the name on the right. */
+export const RESTYLE_ALIASES: Readonly<Record<string, RestyleName>> = {
+  sketch: "pencil",
+  graphite: "pencil",
+  "pencil drawing": "pencil",
+  toon: "cartoon",
+  anime: "cartoon",
+  outline: "line",
+  outlines: "line",
+  lines: "line",
+  "line art": "line",
+  "1d": "line",
+  "2d": "flat",
+  poster: "flat",
+  halftone: "comic",
+  off: "none",
+  normal: "none",
+  original: "none",
+  photo: "none",
+  realistic: "none",
+};
+
+/** The tunes of a restyle. Each is 0..1; left out, the style's own value is used. */
+export interface SceneRestyle {
+  style: RestyleName;
+  /** How strong and how many outlines (0 = none). */
+  lines?: number;
+  /** How much of the small detail stays (0 = broad flat shapes, 1 = fine). */
+  detail?: number;
+  /** Hand-drawn shake of the lines, redrawn on twos (0 = steady). */
+  wobble?: number;
+  /** The paper the drawing sits on. */
+  paper?: "none" | "white" | "cream" | "grey" | "kraft";
+}
+
 /** One file the scene may use, with the short name the rest of the scene calls it by. */
 export interface SceneMedia {
   /** Letters, digits, `-` and `_`. What a beat's `media` points at. */
@@ -46,6 +89,8 @@ export interface SceneMedia {
   volume?: number;
   /** Music: start again when it ends. */
   loop?: boolean;
+  /** Pictures and clips: redraw it as a drawing (see `RESTYLE_NAMES`) wherever a beat uses it, unless the beat says otherwise. */
+  restyle?: SceneRestyle;
 }
 
 /** One step of the sequence: a picture, a clip, or a title card, with its words, sound and the move into it. */
@@ -82,6 +127,8 @@ export interface SceneBeat {
   color?: string;
   /** Seconds from the start of the scene. Left out, the beat follows the one before it. */
   at?: number;
+  /** Pictures and clips: redraw this beat's picture as a drawing. `{ "style": "none" }` turns off a default for this beat. */
+  restyle?: SceneRestyle;
 }
 
 export interface SequenceCaptionStyle {
@@ -113,6 +160,8 @@ export interface SceneSequence {
   /** Seconds of nothing before the first beat, and after the last. */
   startAt: number;
   tail: number;
+  /** Every picture and clip is redrawn this way unless its media entry or its beat says otherwise. */
+  restyle?: SceneRestyle;
 }
 
 /** What the browser found out about a file (sizes from the file's header, durations from the media itself). */
@@ -140,6 +189,7 @@ export const MEDIA_RANGES = {
   musicVolume: [0, 1] as const,
   startAt: [0, 60] as const,
   tail: [0, 60] as const,
+  restyleTune: [0, 1] as const,
 } as const;
 
 export const SEQUENCE_DEFAULTS = {

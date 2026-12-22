@@ -15,7 +15,8 @@ import type { FrameSource } from "@/lib/scene-studio/export-video";
 import { createFrameSampler } from "@/lib/scene-studio/frame-state";
 import type { FrameState } from "@/lib/scene-studio/frame-state";
 import { LOW_MEMORY_PHONE_ASSET_PROFILE, ReusableAssetCache } from "@/lib/scene-studio/asset-cache";
-import { fetchSceneStudioAsset } from "@/lib/scene-studio/asset-catalog";
+import { fetchSceneStudioAsset, takeModelDownloadProblems } from "@/lib/scene-studio/asset-catalog";
+import { abortable, withTimeout, withTimeoutOr } from "@/lib/scene-studio/bounded-wait";
 import { planLook } from "@/lib/scene-studio/look-plan";
 import { estimateVisemes, mouthsAt, speakerForObject } from "@/lib/scene-studio/lip-sync";
 import type { MouthTrack } from "@/lib/scene-studio/lip-sync";
@@ -109,7 +110,7 @@ export class FramePainter {
 
   private async setup(): Promise<void> {
     const { scene, plans, files, width, height, quality, plan, blobs } = this.options;
-    if (plan && blobs && plan.beats.length > 0) this.loader = new MediaLoader({ blobs, plan, frame: { width, height }, lowMemory: this.options.lowMemory });
+    if (plan && blobs && plan.beats.length > 0) this.loader = new MediaLoader({ blobs, plan, frame: { width, height }, lowMemory: this.options.lowMemory, fps: scene.settings.fps, seed: scene.settings.seed, quality });
     // pictures used by 2D layers
     for (const layer of scene.layers) {
       if (layer.type !== "image" || !layer.asset || this.images.has(layer.asset)) continue;
@@ -129,8 +130,11 @@ export class FramePainter {
       this.notes.push("This browser cannot draw 3D (WebGL is switched off or missing), so only the flat layers and captions are shown.");
       return;
     }
+    takeModelDownloadProblems(); // anything left over from an earlier build is not about this one
     this.renderer = await SceneRenderer.create({ scene, plans, assets: filesAsBytes(files), width, height, quality, transparent: behind });
     await this.renderer.prepare(this.sampler(0));
+    const downloadProblems = takeModelDownloadProblems();
+    if (downloadProblems.length > 0) this.notes.push("3D models could not be downloaded (" + downloadProblems.join("; ") + "), so simpler shapes were used in their place. Check the connection and build again to get the full models.");
     // The user-facing canvas is a 2D composite (3D picture + layers + captions).
     // Record diagnostics from the separate Babylon canvas that actually renders the 3D objects.
     const glCanvas = this.renderer.canvas;
@@ -214,7 +218,8 @@ const SOUND_RATE = 48000;
 async function decodeAudioFile(bytes: Uint8Array): Promise<Float32Array | null> {
   try {
     const context = new OfflineAudioContext(1, 1, SOUND_RATE);
-    const buffer = await context.decodeAudioData(bytes.slice().buffer as ArrayBuffer);
+    // some browsers never answer for a file they cannot read: after two minutes it counts as unreadable
+    const buffer = await withTimeout(context.decodeAudioData(bytes.slice().buffer as ArrayBuffer), 120_000, "This browser did not finish reading the sound file.");
     const mono = new Float32Array(buffer.length);
     for (let c = 0; c < buffer.numberOfChannels; c++) {
       const channel = buffer.getChannelData(c);
@@ -272,8 +277,9 @@ export async function exportSceneVideo(options: VideoExportOptions): Promise<Vid
   let h264: boolean | null = null;
   try {
     if (g.VideoEncoder) {
-      const result = await g.VideoEncoder.isConfigSupported({ codec: avcCodecString(width, height, fps), width, height, bitrate: bitrateFor(scene.export.quality, width, height, fps), framerate: fps, avc: { format: "avc" } });
-      h264 = result.supported === true;
+      // a browser that never answers must not stop the build: "no answer" is treated as "not known"
+      const result = await withTimeoutOr(g.VideoEncoder.isConfigSupported({ codec: avcCodecString(width, height, fps), width, height, bitrate: bitrateFor(scene.export.quality, width, height, fps), framerate: fps, avc: { format: "avc" } }), 10_000, null);
+      h264 = result === null ? null : result.supported === true;
     }
   } catch {
     h264 = null;
@@ -345,7 +351,12 @@ export async function exportSceneVideo(options: VideoExportOptions): Promise<Vid
   if (!sound) notes.push(options.voice ? "The scene did not produce an audio track." : "The scene has no sound files and Voice is off.");
 
   options.onStage("Getting the scene ready");
-  const painter = await FramePainter.create({ scene, plans, files, width, height, quality: scene.export.quality, lines: spokenLines, mouths, sim: options.sim, plan: options.plan, blobs: options.blobs, lowMemory: options.lowMemory });
+  // downloading the 3D models and opening the pictures can take a while on a slow connection: Cancel must still work
+  const painter = await abortable(
+    FramePainter.create({ scene, plans, files, width, height, quality: scene.export.quality, lines: spokenLines, mouths, sim: options.sim, plan: options.plan, blobs: options.blobs, lowMemory: options.lowMemory }),
+    signal,
+    (late) => late.dispose(),
+  );
   notes.push(...painter.notes);
   try {
     await painter.prepare(0, "export");

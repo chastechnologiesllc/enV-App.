@@ -1102,6 +1102,9 @@
           },
           "loop": {
             "type": "boolean"
+          },
+          "restyle": {
+            "$ref": "#/$defs/restyle"
           }
         }
       }
@@ -1232,6 +1235,9 @@
                     "type": "number",
                     "minimum": 0,
                     "maximum": 300
+                  },
+                  "restyle": {
+                    "$ref": "#/$defs/restyle"
                   }
                 }
               },
@@ -1340,11 +1346,73 @@
           "type": "number",
           "minimum": 0,
           "maximum": 60
+        },
+        "restyle": {
+          "$ref": "#/$defs/restyle"
         }
       }
     }
   },
   "$defs": {
+    "restyleName": {
+      "type": "string",
+      "enum": [
+        "none",
+        "cartoon",
+        "flat",
+        "pencil",
+        "ink",
+        "line",
+        "comic"
+      ]
+    },
+    "restyle": {
+      "description": "Redraws a photo or clip as a drawing, on the device (no AI model). A name, or a name with tunes from 0 to 1.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/restyleName"
+        },
+        {
+          "type": "object",
+          "required": [
+            "style"
+          ],
+          "properties": {
+            "style": {
+              "$ref": "#/$defs/restyleName"
+            },
+            "lines": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "How strong and how many outlines."
+            },
+            "detail": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "How much small detail stays."
+            },
+            "wobble": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Hand-drawn shake of the lines, redrawn on twos."
+            },
+            "paper": {
+              "type": "string",
+              "enum": [
+                "none",
+                "white",
+                "cream",
+                "grey",
+                "kraft"
+              ]
+            }
+          }
+        }
+      ]
+    },
     "color": {
       "type": "string",
       "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"

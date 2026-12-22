@@ -31,8 +31,8 @@ import {
   TONE_MAPPINGS,
   VISEMES,
 } from "./constants.ts";
-import { CAPTION_POSITIONS, MEDIA_FITS, MEDIA_KINDS, MEDIA_MOTIONS, MEDIA_RANGES, MEDIA_TRANSITIONS, SEQUENCE_DEFAULTS, SEQUENCE_PLANES } from "./media-types.ts";
-import type { SceneBeat, SceneMedia, SceneSequence } from "./media-types.ts";
+import { CAPTION_POSITIONS, MEDIA_FITS, MEDIA_KINDS, MEDIA_MOTIONS, MEDIA_RANGES, MEDIA_TRANSITIONS, RESTYLE_ALIASES, RESTYLE_NAMES, SEQUENCE_DEFAULTS, SEQUENCE_PLANES } from "./media-types.ts";
+import type { RestyleName, SceneBeat, SceneMedia, SceneRestyle, SceneSequence } from "./media-types.ts";
 import { fitSvg, parseSvg } from "./svg-subset.ts";
 import type { SvgDoc } from "./svg-subset.ts";
 import type {
@@ -1047,6 +1047,43 @@ function readSim(ctx: Ctx, input: unknown): SimReference | undefined {
 
 const MEDIA_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
+/** A restyle name, or another word for one ("sketch" is "pencil"). Undefined (with an error) when it is neither. */
+function restyleName(ctx: Ctx, value: unknown, path: string): RestyleName | undefined {
+  const word = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if ((RESTYLE_NAMES as readonly string[]).includes(word)) return word as RestyleName;
+  if (Object.prototype.hasOwnProperty.call(RESTYLE_ALIASES, word)) return RESTYLE_ALIASES[word];
+  ctx.error("bad-choice", path, `"restyle" is ${describe(value)}, which is not an option.`, `Use one of: ${RESTYLE_NAMES.map((n) => `"${n}"`).join(", ")}.`);
+  return undefined;
+}
+
+/** `restyle`: just the name ("pencil"), or the name with its tunes. "none" is kept, because it switches a default off. */
+function readRestyle(ctx: Ctx, o: Rec, path: string): SceneRestyle | undefined {
+  const value = o.restyle;
+  if (value === undefined) return undefined;
+  const at = `${path}.restyle`;
+  if (typeof value === "string") {
+    const style = restyleName(ctx, value, at);
+    return style ? { style } : undefined;
+  }
+  if (!isRec(value)) {
+    ctx.error("wrong-type", at, `"restyle" must be a name (or an object with a "style") but ${describe(value)} was given.`, `Write "restyle": "pencil".`);
+    return undefined;
+  }
+  checkKnown(ctx, value, at, ["style", "lines", "detail", "wobble", "paper"]);
+  if (value.style === undefined) {
+    ctx.error("missing-field", `${at}.style`, `This "restyle" has no "style".`, `Set "style" to one of: ${RESTYLE_NAMES.map((n) => `"${n}"`).join(", ")}.`);
+    return undefined;
+  }
+  const style = restyleName(ctx, value.style, `${at}.style`);
+  if (!style) return undefined;
+  const out: SceneRestyle = { style };
+  const [lo, hi] = MEDIA_RANGES.restyleTune;
+  for (const key of ["lines", "detail", "wobble"] as const) if (value[key] !== undefined) out[key] = num(ctx, value, key, at, 0.5, lo, hi);
+  const paper = optionalOneOf(ctx, value, "paper", at, PAPER_PRESETS);
+  if (paper !== undefined) out.paper = paper;
+  return out;
+}
+
 function focusPoint(ctx: Ctx, o: Rec, path: string): [number, number] | undefined {
   if (!has(o, "focus") || o.focus === undefined) return undefined;
   const v = o.focus;
@@ -1075,7 +1112,7 @@ function readMedia(ctx: Ctx, input: unknown): SceneMedia[] | undefined {
       ctx.error("wrong-type", path, `Each media entry must be an object but ${describe(item)} was given.`, `Write an entry as { "id": "p1", "file": "IMG_001.jpg", "kind": "image" }.`);
       return;
     }
-    checkKnown(ctx, item, path, ["id", "file", "kind", "caption", "focus", "in", "out", "volume", "loop"]);
+    checkKnown(ctx, item, path, ["id", "file", "kind", "caption", "focus", "in", "out", "volume", "loop", "restyle"]);
     const file = str(ctx, item, "file", path, 200);
     if (file === undefined) {
       if (!has(item, "file")) ctx.error("missing-field", `${path}.file`, `This media entry has no "file".`, `Set "file" to the name of a file the person added, such as "IMG_001.jpg".`);
@@ -1118,6 +1155,8 @@ function readMedia(ctx: Ctx, input: unknown): SceneMedia[] | undefined {
     }
     if (has(item, "volume")) entry.volume = num(ctx, item, "volume", path, 1, MEDIA_RANGES.volume[0], MEDIA_RANGES.volume[1]);
     if (has(item, "loop")) entry.loop = bool(ctx, item, "loop", path, false);
+    const restyle = readRestyle(ctx, item, path);
+    if (restyle) entry.restyle = restyle;
     out.push(entry);
   });
   return out;
@@ -1130,7 +1169,7 @@ function readBeat(ctx: Ctx, item: unknown, path: string): SceneBeat | undefined 
     ctx.error("wrong-type", path, `Each beat must be an object (or the name of a file) but ${describe(item)} was given.`, `Write a beat as { "media": "p1", "caption": "The first day" }.`);
     return undefined;
   }
-  checkKnown(ctx, item, path, ["media", "title", "duration", "caption", "captionPosition", "say", "speaker", "motion", "fit", "transition", "transitionTime", "in", "out", "volume", "sound", "soundVolume", "focus", "color", "at"]);
+  checkKnown(ctx, item, path, ["media", "title", "duration", "caption", "captionPosition", "say", "speaker", "motion", "fit", "transition", "transitionTime", "in", "out", "volume", "sound", "soundVolume", "focus", "color", "at", "restyle"]);
   const beat: SceneBeat = {};
   const media = str(ctx, item, "media", path, 200);
   if (media !== undefined && media.trim() !== "") beat.media = media.trim();
@@ -1164,6 +1203,8 @@ function readBeat(ctx: Ctx, item: unknown, path: string): SceneBeat | undefined 
   const colour = color(ctx, item, "color", path, undefined);
   if (colour !== undefined) beat.color = colour;
   if (has(item, "at")) beat.at = num(ctx, item, "at", path, 0, 0, LIMITS.maxDurationSeconds);
+  const restyle = readRestyle(ctx, item, path);
+  if (restyle) beat.restyle = restyle;
   if (beat.media === undefined && beat.title === undefined && beat.caption === undefined && beat.say === undefined) {
     ctx.warn("empty-beat", path, `This beat has no "media", "title", "caption" or "say", so it shows nothing.`, `Give it a "media" (such as "p1") or a "title".`);
     return undefined;
@@ -1179,7 +1220,7 @@ function readSequence(ctx: Ctx, input: unknown): SceneSequence | undefined {
     ctx.error("wrong-type", "$.sequence", `"sequence" must be an object (or a list of beats) but ${describe(input)} was given.`, `Write sequence as { "beats": [{ "media": "p1", "caption": "The first day" }] }.`);
     return undefined;
   }
-  checkKnown(ctx, o, "$.sequence", ["beats", "plane", "fit", "motion", "transition", "transitionTime", "photoSeconds", "captions", "music", "musicVolume", "duck", "startAt", "tail"]);
+  checkKnown(ctx, o, "$.sequence", ["beats", "plane", "fit", "motion", "transition", "transitionTime", "photoSeconds", "captions", "music", "musicVolume", "duck", "startAt", "tail", "restyle"]);
   const raw = o.beats;
   if (raw !== undefined && !Array.isArray(raw)) {
     ctx.error("wrong-type", "$.sequence.beats", `"beats" must be a list but ${describe(raw)} was given.`, `Write beats as [{ "media": "p1" }, { "media": "p2" }].`);
@@ -1220,6 +1261,8 @@ function readSequence(ctx: Ctx, input: unknown): SceneSequence | undefined {
     tail: num(ctx, o, "tail", "$.sequence", d.tail, MEDIA_RANGES.tail[0], MEDIA_RANGES.tail[1]),
   };
   if (music !== undefined && music.trim() !== "") sequence.music = music.trim();
+  const restyle = readRestyle(ctx, o, "$.sequence");
+  if (restyle) sequence.restyle = restyle;
   return sequence;
 }
 

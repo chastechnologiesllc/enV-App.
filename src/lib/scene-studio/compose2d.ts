@@ -18,6 +18,7 @@ import { captionAt } from "./captions.ts";
 import type { CaptionDraw, CaptionGroup, CaptionOptions } from "./captions.ts";
 import { wrapWords } from "./captions.ts";
 import type { LayerState } from "./frame-state.ts";
+import { restyleKey } from "./restyle-plan.ts";
 import type { MediaDraw } from "./sequence-plan.ts";
 import { drawSvg } from "./svg-draw.ts";
 import type { SvgCtx } from "./svg-draw.ts";
@@ -476,5 +477,10 @@ export function drawMediaItem(ctx: Ctx2D, m: MediaDraw, width: number, height: n
 /** Paint the draws of one plane in order (later beats over earlier ones). */
 export function drawMedia(ctx: Ctx2D, media: readonly MediaDraw[] | undefined, plane: "front" | "back", frame: { width: number; height: number }, assets: LayerAssets): void {
   if (!media) return;
-  for (const m of media) if (m.plane === plane) drawMediaItem(ctx, m, frame.width, frame.height, m.kind === "card" ? undefined : assets.images.get(m.key));
+  for (const m of media) {
+    if (m.plane !== plane) continue;
+    // a restyled picture is drawn from its redrawn copy; if there is none (the redraw failed) the picture itself is shown
+    const redrawn = m.restyle ? assets.images.get(restyleKey(m.key, m.restyle)) : undefined;
+    drawMediaItem(ctx, m, frame.width, frame.height, m.kind === "card" ? undefined : redrawn ?? assets.images.get(m.key));
+  }
 }

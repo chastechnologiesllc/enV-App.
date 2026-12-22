@@ -13,8 +13,9 @@ import { LIMITS } from "./constants.ts";
 import { captionFromName, parseSubtitles, parseTable, sectionTitle } from "./media-text.ts";
 import { looksLikeScript, parseMediaScript } from "./media-script.ts";
 import { guessMediaKind, naturalCompare, resolveMediaRef } from "./media-refs.ts";
+import { requestedLook } from "./restyle-words.ts";
 import { CAPTION_POSITIONS, MEDIA_FITS, MEDIA_MOTIONS, MEDIA_RANGES, MEDIA_TRANSITIONS, SEQUENCE_DEFAULTS } from "./media-types.ts";
-import type { MediaInfo, MediaInfoMap, MediaKind, SceneBeat, SceneMedia } from "./media-types.ts";
+import type { MediaInfo, MediaInfoMap, MediaKind, RestyleName, SceneBeat, SceneMedia } from "./media-types.ts";
 import { effectiveMedia, planSequence, withMusic } from "./sequence-plan.ts";
 import { validateScene } from "./validate.ts";
 
@@ -33,6 +34,8 @@ export interface ArrangeInput {
   /** What the person typed: it may describe the story ("Photo 1: ..., 4 seconds"), or be free words that are only kept for the AI Director. */
   prompt?: string;
   title?: string;
+  /** A drawn look chosen from the menu, for all the photos and clips. It wins over one asked for in words. */
+  look?: RestyleName;
 }
 
 export interface Arranged {
@@ -167,7 +170,10 @@ export function arrangePackage(input: ArrangeInput): Arranged {
   if (input.prompt && looksLikeScript(input.prompt)) scriptTexts.push(input.prompt);
   const script = parseMediaScript(scriptTexts.join("\n"));
   for (const message of script.problems) problems.push(message);
-  if (script.ignored.length > 0) notes.push(`These lines of your description were not used as instructions: ${script.ignored.slice(0, 3).map((l) => `"${l}"`).join(", ")}${script.ignored.length > 3 ? ` and ${script.ignored.length - 3} more` : ""}.`);
+  // a look asked for in ordinary words ("make my photos pencil drawings") counts even when the rest is not a script
+  const asked = requestedLook([...scriptTexts, input.prompt && !scriptTexts.includes(input.prompt) ? input.prompt : ""].join("\n"));
+  const unused = script.ignored.filter((l) => !requestedLook(l).look && !requestedLook(l).notYet);
+  if (unused.length > 0) notes.push(`These lines of your description were not used as instructions: ${unused.slice(0, 3).map((l) => `"${l}"`).join(", ")}${unused.length > 3 ? ` and ${unused.length - 3} more` : ""}.`);
   if (leftOut.length > 0) notes.push(`${leftOut.slice(0, 3).join(", ")} ${leftOut.length === 1 ? "was" : "were"} not used (a text file with no matching picture and no instructions in it).`);
 
   // ---- the beats
@@ -261,6 +267,13 @@ export function arrangePackage(input: ArrangeInput): Arranged {
     sequence[key] = value;
   }
   if (photoSeconds !== undefined) sequence.photoSeconds = clampNumber(photoSeconds, MEDIA_RANGES.photoSeconds);
+  const look = input.look ?? (sequence.restyle ? undefined : asked.look);
+  if (look) {
+    sequence.restyle = { style: look };
+    notes.push(look === "none" ? "Your photos and clips are shown as they are." : `Drawn look: ${look}, for your photos and clips. You can change it in the + menu.`);
+  }
+  // said out loud rather than quietly swapped for something else
+  if (asked.notYet && !look) problems.push(`${asked.notYet} is not possible for photos and clips yet, so no look was added. The drawn looks in the + menu are cartoon, 2D flat colour, pencil, ink, 1D line art and comic.`);
   if (script.sequence.captions && Object.keys(script.sequence.captions).length > 0) sequence.captions = script.sequence.captions;
   if (script.noCaptions) {
     for (const b of beats) delete b.caption;

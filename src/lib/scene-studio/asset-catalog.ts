@@ -1,4 +1,6 @@
 import assetLibraryIndex from "../../../apps/shared/scene-studio/asset-library-index.json" with { type: "json" };
+import { ConnectionGate, fetchBytesBounded } from "./bounded-wait.ts";
+import type { FetchLimits } from "./bounded-wait.ts";
 
 interface RawAsset {
   id: string; group: string; kind: string; words: string[]; pack: string;
@@ -188,16 +190,78 @@ export function isValidSceneStudioGlb(bytes: Uint8Array): boolean {
   return view.getUint32(0,true) === 0x46546c67 && view.getUint32(4,true) === 2 && view.getUint32(8,true) === bytes.byteLength;
 }
 
+// ---- downloading the models a scene uses -----------------------------------------------------
+
+/** Every stage of a model download has a limit: a phone on a bad connection must get a message, not an endless wait. */
+const MODEL_DOWNLOAD_LIMITS: FetchLimits = { connectMs: 20_000, stallMs: 20_000, totalMs: 180_000, maxBytes: 64 * 1024 * 1024 };
+/** After a failed connection, the models still queued give up at once for this long instead of each waiting out the limit. */
+const MODEL_RETRY_AFTER_MS = 45_000;
+const modelGate = new ConnectionGate();
+
+export interface ModelDownloadProgress {
+  /** Models asked for since the screen started watching. */
+  started: number;
+  /** Of those, finished (downloaded or failed). */
+  finished: number;
+}
+let modelProgress: ModelDownloadProgress = { started: 0, finished: 0 };
+const modelListeners = new Set<(progress: ModelDownloadProgress) => void>();
+const modelProblems = new Set<string>();
+
+const publishModelProgress = (): void => {
+  const snapshot = { ...modelProgress };
+  for (const listener of modelListeners) listener(snapshot);
+};
+
+/** Watch the model downloads (the build screen shows "models 2/6"). Returns the function that stops watching. */
+export function subscribeModelDownloads(listener: (progress: ModelDownloadProgress) => void): () => void {
+  // a new build starts counting from zero; during a build the count only grows, so the screen never goes backwards
+  if (modelListeners.size === 0 && modelProgress.started === modelProgress.finished) modelProgress = { started: 0, finished: 0 };
+  modelListeners.add(listener);
+  listener({ ...modelProgress });
+  return () => { modelListeners.delete(listener); };
+}
+
+/** The reasons models could not be downloaded since the last call (each once), in plain words. Empties the list. */
+export function takeModelDownloadProblems(): string[] {
+  const out = [...modelProblems];
+  modelProblems.clear();
+  return out;
+}
+
+const downloadFailureReason = (error: unknown): string => {
+  if (error instanceof Error && error.name === "TimeoutError") return error.message;
+  if (error instanceof TypeError) return "the connection to the model server failed";
+  return error instanceof Error ? error.message.replace(/\.$/, "") : String(error);
+};
+
 /** Only the model referenced by the scene is transferred. The existing renderer cache retains at most 64 MB / 8 assets. */
 export async function fetchSceneStudioAsset(id: string): Promise<Uint8Array | null> {
   const url = sceneStudioAssetUrl(id);
   if (!url) return null;
-  const response = await fetch(url,{mode:"cors",credentials:"omit",cache:"force-cache"});
-  if (!response.ok) throw new Error("The model download returned HTTP " + response.status + ".");
-  const cap = 64 * 1024 * 1024;
-  if (Number(response.headers.get("content-length") ?? 0) > cap) throw new Error("This model is larger than the 64 MB per-file limit.");
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.byteLength > cap) throw new Error("This model is larger than the 64 MB per-file limit.");
-  if (!isValidSceneStudioGlb(bytes)) throw new Error("The downloaded file is not a complete glTF Binary 2.0 model.");
-  return bytes;
+  const waitFor = modelGate.blocked(Date.now());
+  if (waitFor !== null) {
+    modelProblems.add(waitFor);
+    throw new Error("Not tried again yet: " + waitFor + ".");
+  }
+  modelProgress = { ...modelProgress, started: modelProgress.started + 1 };
+  publishModelProgress();
+  try {
+    const bytes = await fetchBytesBounded(url, { mode: "cors", credentials: "omit", cache: "force-cache" }, MODEL_DOWNLOAD_LIMITS, (response) => {
+      if (!response.ok) throw new Error("The model download returned HTTP " + response.status + ".");
+      if (Number(response.headers.get("content-length") ?? 0) > MODEL_DOWNLOAD_LIMITS.maxBytes) throw new Error("This model is larger than the 64 MB per-file limit.");
+    });
+    if (!isValidSceneStudioGlb(bytes)) throw new Error("The downloaded file is not a complete glTF Binary 2.0 model.");
+    modelGate.reset();
+    return bytes;
+  } catch (error) {
+    const reason = downloadFailureReason(error);
+    modelProblems.add(reason);
+    // a stalled or missing connection is the same for every model: do not make each one wait it out
+    if ((error instanceof Error && error.name === "TimeoutError") || error instanceof TypeError) modelGate.trip(reason, Date.now(), MODEL_RETRY_AFTER_MS);
+    throw error;
+  } finally {
+    modelProgress = { ...modelProgress, finished: modelProgress.finished + 1 };
+    publishModelProgress();
+  }
 }

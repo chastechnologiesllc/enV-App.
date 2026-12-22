@@ -257,7 +257,7 @@ function BlogIndex() {
                 <p className="mt-1 text-sm text-muted">Explore product notes alongside Accessibility and AI category guides.</p>
               </div>
               <a href="/blog?view=articles" className="text-sm font-semibold text-accent underline underline-offset-4">
-                Browse articles and guides
+                Browse product articles
               </a>
             </div>
             <ul className="mt-4 grid gap-2 sm:grid-cols-2">

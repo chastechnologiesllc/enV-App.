@@ -3,7 +3,7 @@ import { SCENE_STUDIO_ASSET_COUNT, searchSceneStudioAssets, sceneStudioAssetLabe
 import type { AssetManifest } from "./assets.ts";
 import { CAMERA_PROPERTIES, CAPTION_PLACEMENTS, CAPTION_STYLES, EASINGS, ENVIRONMENT_PRESETS, FONTS, LAYER_PROPERTIES, LAYER_TYPES, LIMITS, LOOK_DIMENSIONS, LOOK_LINE_WEIGHT, LOOK_PRESET_DEFAULTS, LOOK_PRESETS, MOTION_PRESETS, OBJECT_PROPERTIES, PAPER_PRESETS, PHYSICS_BODIES, ROTATION_ORDERS, SCENE_FORMAT_VERSION, TONE_MAPPINGS } from "./constants.ts";
 import type { LookPresetName } from "./constants.ts";
-import { CAPTION_POSITIONS, MEDIA_FITS, MEDIA_MOTIONS, MEDIA_RANGES, MEDIA_TRANSITIONS, SEQUENCE_DEFAULTS } from "./media-types.ts";
+import { CAPTION_POSITIONS, MEDIA_FITS, MEDIA_MOTIONS, MEDIA_RANGES, MEDIA_TRANSITIONS, RESTYLE_NAMES, SEQUENCE_DEFAULTS } from "./media-types.ts";
 import { effectiveMedia } from "./sequence-plan.ts";
 import { MATERIAL_NAMES } from "./physics-materials.ts";
 import { PHYSICS_TYPES } from "./physics-shapes.ts";
@@ -201,8 +201,8 @@ function mediaInstructions(tier: "full" | "short", uploads: readonly string[] | 
     return `PHOTOS AND VIDEOS THE PERSON ADDED (any number; also music, sounds and voice recordings)
 Show them with a "sequence". Name a file as "photo 1", "photo 2" (in file-name order), "video 1", "music 1", "sound 1", "voice 1". One beat per photo or clip, in the order they should appear.
 ${code(EXAMPLE_SEQUENCE)}
-- A beat can have: "media", "caption" (words on screen), "say" (words a voice speaks), "title" (big words; a title card when there is no media), "duration" (seconds; leave it out unless asked, it is worked out), "motion" (${list(MEDIA_MOTIONS.filter((m) => m !== "auto"))}), "transition" (${list(MEDIA_TRANSITIONS)}), "in" and "out" (seconds of a video), "sound" ("sound 1").
-- In "sequence": "music": "music 1", "captions": { "position": ${list(CAPTION_POSITIONS)} }, "photoSeconds": ${SEQUENCE_DEFAULTS.photoSeconds}. Write a small "duration" in "settings" (like 1): the scene is made as long as the story needs.
+- A beat can have: "media", "caption" (words on screen), "say" (words a voice speaks), "title" (big words; a title card when there is no media), "duration" (seconds; leave it out unless asked, it is worked out), "motion" (${list(MEDIA_MOTIONS.filter((m) => m !== "auto"))}), "transition" (${list(MEDIA_TRANSITIONS)}), "in" and "out" (seconds of a video), "sound" ("sound 1"), "restyle" (redraw it as a drawing: ${list(RESTYLE_NAMES.filter((n) => n !== "none"))}).
+- In "sequence": "music": "music 1", "captions": { "position": ${list(CAPTION_POSITIONS)} }, "photoSeconds": ${SEQUENCE_DEFAULTS.photoSeconds}, "restyle": "pencil" (only if they ask for a drawn look; it redraws all their photos and videos). Write a small "duration" in "settings" (like 1): the scene is made as long as the story needs.
 - Never write a file's contents, base64 or a web address. Only use the files below.
 ${files}`;
   }
@@ -214,7 +214,7 @@ HOW TO NAME A FILE (in a beat's "media" or "sound", and in "music")
 - In words: "photo 3", "the third picture", "last photo", "video 2", "music 1", "voice 1". Or the exact file name, or the name without its extension.
 - Never invent a file, and never write file contents, base64 or web addresses.
 "media" (optional): [ { "id": "p1", "file": "IMG_0042.jpg", "kind": "image", "caption": "words shown with it", "focus": [0.5, 0.4] } ]. Only needed to give a file a caption, a point to keep in view (a face), a start and stop ("in", "out") or a volume. Files you do not list are still numbered and usable.
-"sequence": { "beats": [...], "plane": "back" or "front" (back = behind the 3D picture; default "${SEQUENCE_DEFAULTS.plane}"), "fit": ${list(MEDIA_FITS)}, "motion": ${list(MEDIA_MOTIONS)}, "transition": ${list(MEDIA_TRANSITIONS)}, "transitionTime": ${r.transitionTime[0]} to ${r.transitionTime[1]}, "photoSeconds": ${r.photoSeconds[0]} to ${r.photoSeconds[1]} (default ${SEQUENCE_DEFAULTS.photoSeconds}), "captions": { "position": ${list(CAPTION_POSITIONS)}, "size": ${r.captionSize[0]} to ${r.captionSize[1]}, "color": "#ffffff", "box": true }, "music": "music 1", "musicVolume": 0 to 1, "duck": true (music gets quieter while someone speaks), "startAt": seconds, "tail": seconds }
+"sequence": { "beats": [...], "plane": "back" or "front" (back = behind the 3D picture; default "${SEQUENCE_DEFAULTS.plane}"), "fit": ${list(MEDIA_FITS)}, "motion": ${list(MEDIA_MOTIONS)}, "transition": ${list(MEDIA_TRANSITIONS)}, "transitionTime": ${r.transitionTime[0]} to ${r.transitionTime[1]}, "photoSeconds": ${r.photoSeconds[0]} to ${r.photoSeconds[1]} (default ${SEQUENCE_DEFAULTS.photoSeconds}), "captions": { "position": ${list(CAPTION_POSITIONS)}, "size": ${r.captionSize[0]} to ${r.captionSize[1]}, "color": "#ffffff", "box": true }, "music": "music 1", "musicVolume": 0 to 1, "duck": true (music gets quieter while someone speaks), "startAt": seconds, "tail": seconds, "restyle": see DRAWN LOOKS }
 A beat is one photo or clip with its words and movement (or just the text "photo 3"). Beats play in order, each arriving over the one before it. Beat fields, all optional:
 - "media": the file. Leave it out for a title card.  "title": big words (on a plain "color" card, or over the picture).
 - "duration": seconds (${r.duration[0]} to ${r.duration[1]}). Leave it out: it is worked out from the caption's reading time, the narration, a clip's length or a recorded voice's length.
@@ -223,6 +223,12 @@ A beat is one photo or clip with its words and movement (or just the text "photo
 - "transition": how it arrives, ${list(MEDIA_TRANSITIONS)}; "transitionTime" in seconds.
 - Clips: "in" and "out" are seconds of the file; "volume" ${r.volume[0]} to ${r.volume[1]} is the clip's own sound (0 mutes it).  "sound": a sound or voice recording (id or words) that starts with the beat; "soundVolume".
 - "at": seconds from the start, to place a beat exactly; otherwise it follows the one before.
+- "restyle": redraw this photo or clip as a drawing (see DRAWN LOOKS).
+DRAWN LOOKS FOR THEIR PHOTOS AND VIDEOS ("restyle")
+- Names: ${list(RESTYLE_NAMES)}. "line" is outlines only (1D), "flat" and "cartoon" are 2D, "pencil" and "ink" are hand-drawn on paper, "comic" has ink lines and printed dots, "none" keeps the picture as it is.
+- Put it in "sequence" for every photo and video, on a "media" entry for one file, or on a beat for one moment. The beat wins, then the file, then the sequence.
+- Or tune it (each 0 to 1): { "style": "pencil", "lines": 0.7, "detail": 0.4, "wobble": 0.3, "paper": "cream" }. "paper": "none", "white", "cream", "grey" or "kraft".
+- It redraws the pixels of the person's own photos and videos. It does not turn them into 3D characters or change what they show. The "look" block changes only 3D objects and drawn layers, never their files.
 RULES FOR A STORY MADE OF THE PERSON'S FILES
 - One beat for each photo or clip, in the order the person describes. Follow their order, their captions and their timing exactly; do not drop files unless they say so.
 - Write the person's own words as "caption" (or "say" if they should be spoken). Do not invent captions about people or places you cannot see.

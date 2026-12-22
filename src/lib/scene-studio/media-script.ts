@@ -6,6 +6,7 @@
  *   Photos 3 to 5, 2 seconds each
  *   Video 1 from 3s to 9s, muted
  *   Title: Class of 2014
+ *   Video 2 as a pencil drawing        (or "Style: cartoon" for every photo and video)
  *   Music 1 quiet
  *   Captions at the top, big. Vertical.
  *
@@ -13,7 +14,8 @@
  * understand is reported, never fatal. The result is the same `beats` and `sequence` settings the JSON uses, so
  * "typed it" and "wrote JSON" end up in one place. Plain data in, plain data out.
  */
-import type { CaptionPosition, MediaFit, MediaMotion, MediaTransition, SceneBeat, SceneSequence } from "./media-types.ts";
+import { RESTYLE_ALIASES, RESTYLE_NAMES } from "./media-types.ts";
+import type { CaptionPosition, MediaFit, MediaMotion, MediaTransition, RestyleName, SceneBeat, SceneSequence } from "./media-types.ts";
 
 export interface ScriptResult {
   beats: SceneBeat[];
@@ -72,6 +74,25 @@ const seconds = (token: string): number | undefined => {
 
 type Patch = Partial<SceneBeat>;
 
+/** A drawn look by name ("sketch" is pencil), or undefined: the caller only asks when the words say it is a look. */
+const restyleWord = (word: string): RestyleName | undefined => {
+  const w = word.trim().toLowerCase().replace(/[\s-]+/g, " ");
+  if ((RESTYLE_NAMES as readonly string[]).includes(w)) return w as RestyleName;
+  return Object.prototype.hasOwnProperty.call(RESTYLE_ALIASES, w) ? RESTYLE_ALIASES[w] : undefined;
+};
+
+/**
+ * "style: pencil", "drawn as a cartoon", "as a sketch", "pencil style", "comic look". The words must clearly name a look
+ * ("style", "as a ...", or a look word such as "drawing"), so a caption that merely says "line" or "ink" stays a caption.
+ */
+function lookClause(low: string): RestyleName | undefined {
+  const m =
+    low.match(/^(?:restyle|style|look|drawn\s+(?:as|in)|draw(?:\s+(?:it|them))?\s+(?:as|in))\s*[:=\-]?\s*(?:an?\s+)?(.+?)(?:\s+(?:style|look|drawing|sketch|art|effect|filter)s?)?$/) ??
+    low.match(/^(?:(?:as|in)\s+(?:an?\s+)?)?(cartoon|toon|flat|pencil|ink|comic|line[\s-]art)\s+(?:style|look|drawing|sketch|art|effect|filter)s?$/) ??
+    low.match(/^as\s+(?:an?\s+)?(cartoon|sketch|comic)(?:e?s)?$/);
+  return m ? restyleWord(m[1]) : undefined;
+}
+
 /** One comma-separated piece of a beat line, when it says something other than words to show. */
 function clausePatch(raw: string): Patch | null {
   const c = raw.trim().replace(/^(?:and|with|then|also|plus)\s+/i, "").replace(/[.!]+$/, "");
@@ -127,6 +148,8 @@ function clausePatch(raw: string): Patch | null {
   if ((m = low.match(/^(?:caption(?:s)?\s+)?(?:at|on|in)\s+(?:the\s+)?(top|bottom|centre|center|middle)$/))) {
     return { captionPosition: ((m[1] === "centre" || m[1] === "middle" ? "center" : m[1]) as CaptionPosition) };
   }
+  const look = lookClause(low);
+  if (look) return { restyle: { style: look } };
   if (/^(?:mute|muted|no\s+sound|silent|without\s+sound|sound\s+off)$/.test(low)) return { volume: 0 };
   if ((m = low.match(/^(?:(quiet|soft|low)|(loud|full))(?:\s+(?:sound|volume))?$/))) return { volume: m[1] ? 0.5 : 1 };
   if ((m = low.match(new RegExp(`^(?:play\\s+)?(${KINDS.sound}|${KINDS.voice})\\s*(?:no\\.?\\s*|number\\s*|#\\s*)?(${NUM})?$`)))) return { sound: `${m[1].replace(/s$/, "")}${m[2] ? ` ${m[2]}` : ""}` };
@@ -229,6 +252,21 @@ export function parseMediaScript(text: string): ScriptResult {
     if (/\b(?:only|just)\s+(?:use\s+)?(?:the\s+|these\s+)?(?:photos?|pictures?|files?|ones?|these|mentioned|listed|those)\b|\bnothing\s+else\b|\bleave\s+(?:the\s+)?(?:rest|others?)\s+out\b/.test(low) && low.split(/\s+/).length <= 8) {
       out.onlyMentioned = true;
       return;
+    }
+    // "Style: pencil", "All photos as cartoons", "Make everything a comic": one look for every picture and clip
+    if ((m = low.match(/^(?:(?:make|draw|turn)\s+)?(?:(?:them\s+)?(?:all|every|each|everything)|them)\s*(?:(?:of\s+)?(?:the\s+)?(?:photos?|pictures?|videos?|clips?|files?)(?:\s+and\s+(?:videos?|clips?))?)?\s*(?:into|as|in|:)?\s+(?:an?\s+)?(cartoon|toon|flat|pencil|ink|comic|line[\s-]art|sketch)(?:e?s)?(?:\s+(?:style|look|drawing|sketch|art|effect|filter)s?)?[.!]?$/))) {
+      const style = restyleWord(m[1]);
+      if (style) {
+        out.sequence.restyle = { style };
+        return;
+      }
+    }
+    if (/^(?:restyle|style|look|drawn\s+(?:as|in))\b/.test(low)) {
+      const style = lookClause(low.replace(/[.!]+$/, ""));
+      if (style) {
+        out.sequence.restyle = { style };
+        return;
+      }
     }
     if ((m = low.match(/^(?:each|every|all)\s+(?:of\s+the\s+)?(?:photos?|pictures?|slides?|images?|screenshots?)s?\s*(?:for|lasts?|stays?|is|takes?)?\s*(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)/)) || (m = low.match(/^(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)\s*(?:per|for\s+each|each|a)\s+(?:photo|picture|slide|image|screenshot)/))) {
       out.sequence.photoSeconds = Number(m[1]);
