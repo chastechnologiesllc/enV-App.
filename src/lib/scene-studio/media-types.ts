@@ -57,6 +57,35 @@ export const RESTYLE_ALIASES: Readonly<Record<string, RestyleName>> = {
   realistic: "none",
 };
 
+/**
+ * 2.5D (the `depth` field): a small on-device model estimates how near each part of a photo or clip is, and a camera
+ * moves a little, so near things shift more than far ones. The person's own pixels, not a 3D model.
+ */
+export const DEPTH_MOVES = ["none", "orbit", "sway", "push", "rise"] as const;
+export type DepthMove = (typeof DEPTH_MOVES)[number];
+
+export const DEPTH_ALIASES: Readonly<Record<string, DepthMove>> = {
+  "2.5d": "orbit",
+  "3d photo": "orbit",
+  parallax: "orbit",
+  depth: "orbit",
+  on: "orbit",
+  circle: "orbit",
+  pan: "sway",
+  "side to side": "sway",
+  dolly: "push",
+  zoom: "push",
+  "push in": "push",
+  up: "rise",
+  off: "none",
+};
+
+export interface SceneDepth {
+  move: DepthMove;
+  /** How far the camera goes, 0..1. Left out: 0.5. */
+  amount?: number;
+}
+
 /** The tunes of a restyle. Each is 0..1; left out, the style's own value is used. */
 export interface SceneRestyle {
   style: RestyleName;
@@ -91,6 +120,8 @@ export interface SceneMedia {
   loop?: boolean;
   /** Pictures and clips: redraw it as a drawing (see `RESTYLE_NAMES`) wherever a beat uses it, unless the beat says otherwise. */
   restyle?: SceneRestyle;
+  /** Pictures and clips: the 2.5D camera wherever a beat uses it, unless the beat says otherwise. */
+  depth?: SceneDepth;
 }
 
 /** One step of the sequence: a picture, a clip, or a title card, with its words, sound and the move into it. */
@@ -129,6 +160,8 @@ export interface SceneBeat {
   at?: number;
   /** Pictures and clips: redraw this beat's picture as a drawing. `{ "style": "none" }` turns off a default for this beat. */
   restyle?: SceneRestyle;
+  /** Pictures and clips: the 2.5D camera for this beat. `{ "move": "none" }` turns off a default for this beat. */
+  depth?: SceneDepth;
 }
 
 export interface SequenceCaptionStyle {
@@ -162,6 +195,8 @@ export interface SceneSequence {
   tail: number;
   /** Every picture and clip is redrawn this way unless its media entry or its beat says otherwise. */
   restyle?: SceneRestyle;
+  /** Every picture and clip gets this 2.5D camera unless its media entry or its beat says otherwise. */
+  depth?: SceneDepth;
 }
 
 /** What the browser found out about a file (sizes from the file's header, durations from the media itself). */

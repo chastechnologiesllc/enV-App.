@@ -31,8 +31,8 @@ import {
   TONE_MAPPINGS,
   VISEMES,
 } from "./constants.ts";
-import { CAPTION_POSITIONS, MEDIA_FITS, MEDIA_KINDS, MEDIA_MOTIONS, MEDIA_RANGES, MEDIA_TRANSITIONS, RESTYLE_ALIASES, RESTYLE_NAMES, SEQUENCE_DEFAULTS, SEQUENCE_PLANES } from "./media-types.ts";
-import type { RestyleName, SceneBeat, SceneMedia, SceneRestyle, SceneSequence } from "./media-types.ts";
+import { DEPTH_ALIASES, DEPTH_MOVES, CAPTION_POSITIONS, MEDIA_FITS, MEDIA_KINDS, MEDIA_MOTIONS, MEDIA_RANGES, MEDIA_TRANSITIONS, RESTYLE_ALIASES, RESTYLE_NAMES, SEQUENCE_DEFAULTS, SEQUENCE_PLANES } from "./media-types.ts";
+import type { DepthMove, RestyleName, SceneBeat, SceneDepth, SceneMedia, SceneRestyle, SceneSequence } from "./media-types.ts";
 import { fitSvg, parseSvg } from "./svg-subset.ts";
 import type { SvgDoc } from "./svg-subset.ts";
 import type {
@@ -1084,6 +1084,40 @@ function readRestyle(ctx: Ctx, o: Rec, path: string): SceneRestyle | undefined {
   return out;
 }
 
+/** `depth`: the camera move ("orbit", or "2.5d" for the usual one), or `{ move, amount }`. "none" switches a default off. */
+function readDepth(ctx: Ctx, o: Rec, path: string): SceneDepth | undefined {
+  const value = o.depth;
+  if (value === undefined) return undefined;
+  const at = `${path}.depth`;
+  if (value === true || value === false) return { move: value ? "orbit" : "none" };
+  const move = (raw: unknown, where: string): DepthMove | undefined => {
+    const word = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+    if ((DEPTH_MOVES as readonly string[]).includes(word)) return word as DepthMove;
+    if (Object.prototype.hasOwnProperty.call(DEPTH_ALIASES, word)) return DEPTH_ALIASES[word];
+    ctx.error("bad-choice", where, `"depth" is ${describe(raw)}, which is not an option.`, `Use one of: ${DEPTH_MOVES.map((n) => `"${n}"`).join(", ")}, or "2.5d".`);
+    return undefined;
+  };
+  if (typeof value === "string") {
+    const m = move(value, at);
+    return m ? { move: m } : undefined;
+  }
+  if (!isRec(value)) {
+    ctx.error("wrong-type", at, `"depth" must be a camera move (or an object with a "move") but ${describe(value)} was given.`, `Write "depth": "orbit".`);
+    return undefined;
+  }
+  checkKnown(ctx, value, at, ["move", "amount"]);
+  if (value.move === undefined) {
+    ctx.error("missing-field", `${at}.move`, `This "depth" has no "move".`, `Set "move" to one of: ${DEPTH_MOVES.map((n) => `"${n}"`).join(", ")}.`);
+    return undefined;
+  }
+  const m = move(value.move, `${at}.move`);
+  if (!m) return undefined;
+  const out: SceneDepth = { move: m };
+  const [lo, hi] = MEDIA_RANGES.restyleTune;
+  if (value.amount !== undefined) out.amount = num(ctx, value, "amount", at, 0.5, lo, hi);
+  return out;
+}
+
 function focusPoint(ctx: Ctx, o: Rec, path: string): [number, number] | undefined {
   if (!has(o, "focus") || o.focus === undefined) return undefined;
   const v = o.focus;
@@ -1112,7 +1146,7 @@ function readMedia(ctx: Ctx, input: unknown): SceneMedia[] | undefined {
       ctx.error("wrong-type", path, `Each media entry must be an object but ${describe(item)} was given.`, `Write an entry as { "id": "p1", "file": "IMG_001.jpg", "kind": "image" }.`);
       return;
     }
-    checkKnown(ctx, item, path, ["id", "file", "kind", "caption", "focus", "in", "out", "volume", "loop", "restyle"]);
+    checkKnown(ctx, item, path, ["id", "file", "kind", "caption", "focus", "in", "out", "volume", "loop", "restyle", "depth"]);
     const file = str(ctx, item, "file", path, 200);
     if (file === undefined) {
       if (!has(item, "file")) ctx.error("missing-field", `${path}.file`, `This media entry has no "file".`, `Set "file" to the name of a file the person added, such as "IMG_001.jpg".`);
@@ -1157,6 +1191,8 @@ function readMedia(ctx: Ctx, input: unknown): SceneMedia[] | undefined {
     if (has(item, "loop")) entry.loop = bool(ctx, item, "loop", path, false);
     const restyle = readRestyle(ctx, item, path);
     if (restyle) entry.restyle = restyle;
+    const depth = readDepth(ctx, item, path);
+    if (depth) entry.depth = depth;
     out.push(entry);
   });
   return out;
@@ -1169,7 +1205,7 @@ function readBeat(ctx: Ctx, item: unknown, path: string): SceneBeat | undefined 
     ctx.error("wrong-type", path, `Each beat must be an object (or the name of a file) but ${describe(item)} was given.`, `Write a beat as { "media": "p1", "caption": "The first day" }.`);
     return undefined;
   }
-  checkKnown(ctx, item, path, ["media", "title", "duration", "caption", "captionPosition", "say", "speaker", "motion", "fit", "transition", "transitionTime", "in", "out", "volume", "sound", "soundVolume", "focus", "color", "at", "restyle"]);
+  checkKnown(ctx, item, path, ["media", "title", "duration", "caption", "captionPosition", "say", "speaker", "motion", "fit", "transition", "transitionTime", "in", "out", "volume", "sound", "soundVolume", "focus", "color", "at", "restyle", "depth"]);
   const beat: SceneBeat = {};
   const media = str(ctx, item, "media", path, 200);
   if (media !== undefined && media.trim() !== "") beat.media = media.trim();
@@ -1205,6 +1241,8 @@ function readBeat(ctx: Ctx, item: unknown, path: string): SceneBeat | undefined 
   if (has(item, "at")) beat.at = num(ctx, item, "at", path, 0, 0, LIMITS.maxDurationSeconds);
   const restyle = readRestyle(ctx, item, path);
   if (restyle) beat.restyle = restyle;
+  const depth = readDepth(ctx, item, path);
+  if (depth) beat.depth = depth;
   if (beat.media === undefined && beat.title === undefined && beat.caption === undefined && beat.say === undefined) {
     ctx.warn("empty-beat", path, `This beat has no "media", "title", "caption" or "say", so it shows nothing.`, `Give it a "media" (such as "p1") or a "title".`);
     return undefined;
@@ -1220,7 +1258,7 @@ function readSequence(ctx: Ctx, input: unknown): SceneSequence | undefined {
     ctx.error("wrong-type", "$.sequence", `"sequence" must be an object (or a list of beats) but ${describe(input)} was given.`, `Write sequence as { "beats": [{ "media": "p1", "caption": "The first day" }] }.`);
     return undefined;
   }
-  checkKnown(ctx, o, "$.sequence", ["beats", "plane", "fit", "motion", "transition", "transitionTime", "photoSeconds", "captions", "music", "musicVolume", "duck", "startAt", "tail", "restyle"]);
+  checkKnown(ctx, o, "$.sequence", ["beats", "plane", "fit", "motion", "transition", "transitionTime", "photoSeconds", "captions", "music", "musicVolume", "duck", "startAt", "tail", "restyle", "depth"]);
   const raw = o.beats;
   if (raw !== undefined && !Array.isArray(raw)) {
     ctx.error("wrong-type", "$.sequence.beats", `"beats" must be a list but ${describe(raw)} was given.`, `Write beats as [{ "media": "p1" }, { "media": "p2" }].`);
@@ -1263,6 +1301,8 @@ function readSequence(ctx: Ctx, input: unknown): SceneSequence | undefined {
   if (music !== undefined && music.trim() !== "") sequence.music = music.trim();
   const restyle = readRestyle(ctx, o, "$.sequence");
   if (restyle) sequence.restyle = restyle;
+  const depth = readDepth(ctx, o, "$.sequence");
+  if (depth) sequence.depth = depth;
   return sequence;
 }
 

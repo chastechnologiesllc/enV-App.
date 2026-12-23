@@ -13,9 +13,10 @@ import { LIMITS } from "./constants.ts";
 import { captionFromName, parseSubtitles, parseTable, sectionTitle } from "./media-text.ts";
 import { looksLikeScript, parseMediaScript } from "./media-script.ts";
 import { guessMediaKind, naturalCompare, resolveMediaRef } from "./media-refs.ts";
+import { requestedDepth } from "./depth-request.ts";
 import { requestedLook } from "./restyle-words.ts";
 import { CAPTION_POSITIONS, MEDIA_FITS, MEDIA_MOTIONS, MEDIA_RANGES, MEDIA_TRANSITIONS, SEQUENCE_DEFAULTS } from "./media-types.ts";
-import type { MediaInfo, MediaInfoMap, MediaKind, RestyleName, SceneBeat, SceneMedia } from "./media-types.ts";
+import type { MediaInfo, MediaInfoMap, MediaKind, DepthMove, RestyleName, SceneBeat, SceneMedia } from "./media-types.ts";
 import { effectiveMedia, planSequence, withMusic } from "./sequence-plan.ts";
 import { validateScene } from "./validate.ts";
 
@@ -36,6 +37,8 @@ export interface ArrangeInput {
   title?: string;
   /** A drawn look chosen from the menu, for all the photos and clips. It wins over one asked for in words. */
   look?: RestyleName;
+  /** A 2.5D camera move chosen from the menu, for all the photos and clips. It wins over one asked for in words. */
+  depth?: DepthMove;
 }
 
 export interface Arranged {
@@ -171,8 +174,10 @@ export function arrangePackage(input: ArrangeInput): Arranged {
   const script = parseMediaScript(scriptTexts.join("\n"));
   for (const message of script.problems) problems.push(message);
   // a look asked for in ordinary words ("make my photos pencil drawings") counts even when the rest is not a script
-  const asked = requestedLook([...scriptTexts, input.prompt && !scriptTexts.includes(input.prompt) ? input.prompt : ""].join("\n"));
-  const unused = script.ignored.filter((l) => !requestedLook(l).look && !requestedLook(l).notYet);
+  const allWords = [...scriptTexts, input.prompt && !scriptTexts.includes(input.prompt) ? input.prompt : ""].join("\n");
+  const asked = requestedLook(allWords);
+  const askedDepth = requestedDepth(allWords);
+  const unused = script.ignored.filter((l) => !requestedLook(l).look && !requestedLook(l).notYet && !requestedDepth(l));
   if (unused.length > 0) notes.push(`These lines of your description were not used as instructions: ${unused.slice(0, 3).map((l) => `"${l}"`).join(", ")}${unused.length > 3 ? ` and ${unused.length - 3} more` : ""}.`);
   if (leftOut.length > 0) notes.push(`${leftOut.slice(0, 3).join(", ")} ${leftOut.length === 1 ? "was" : "were"} not used (a text file with no matching picture and no instructions in it).`);
 
@@ -272,6 +277,13 @@ export function arrangePackage(input: ArrangeInput): Arranged {
     sequence.restyle = { style: look };
     notes.push(look === "none" ? "Your photos and clips are shown as they are." : `Drawn look: ${look}, for your photos and clips. You can change it in the + menu.`);
   }
+  const depth = input.depth ?? (sequence.depth ? undefined : askedDepth);
+  if (depth && depth !== "none") sequence.depth = { move: depth };
+  const moved = [sequence, ...beats].some((b) => {
+    const d = (b as { depth?: { move?: string } }).depth;
+    return d !== undefined && d.move !== "none";
+  });
+  if (moved) notes.push("2.5D camera: it moves through your photos and clips. The first video that uses it downloads about 30 MB (the depth model and what runs it). You can change it in the + menu.");
   // said out loud rather than quietly swapped for something else
   if (asked.notYet && !look) problems.push(`${asked.notYet} is not possible for photos and clips yet, so no look was added. The drawn looks in the + menu are cartoon, 2D flat colour, pencil, ink, 1D line art and comic.`);
   if (script.sequence.captions && Object.keys(script.sequence.captions).length > 0) sequence.captions = script.sequence.captions;

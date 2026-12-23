@@ -299,9 +299,10 @@ test("captions, beat lines, refusals and passing mentions are not read as a look
   for (const text of not) assert.deepEqual(requestedLook(text), {}, text);
 });
 
-test("3D and 2.5D are reported as not possible yet instead of being swapped for another look", () => {
+test("3D is reported as not possible yet, and 2.5D is a camera move rather than a look", () => {
   assert.deepEqual(requestedLook("turn my photos into 3d"), { notYet: "3D" });
-  assert.deepEqual(requestedLook("make my video 2.5d"), { notYet: "2.5D" });
+  assert.deepEqual(requestedLook("make my video 2.5d"), {});
+  assert.deepEqual(requestedLook("2.5d cartoon"), { look: "cartoon" });
   assert.deepEqual(requestedLook("turn these into 3d animation"), { notYet: "3D" });
 });
 

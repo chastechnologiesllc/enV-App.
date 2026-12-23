@@ -100,6 +100,7 @@ export async function fetchBytesBounded(
   limits: FetchLimits,
   check?: (response: Response) => void,
   fetchFn: FetchFn = (input, options) => fetch(input, options),
+  onProgress?: (received: number) => void,
 ): Promise<Uint8Array> {
   const controller = new AbortController();
   // fetch and its body reader normally reject when aborted; racing them against this makes sure the wait ends even where they do not
@@ -140,6 +141,7 @@ export async function fetchBytesBounded(
         length += value.byteLength;
         if (length > limits.maxBytes) { void reader.cancel().catch(() => undefined); throw tooBig(); }
         chunks.push(value);
+        onProgress?.(length);
       }
     } else {
       const whole = new Uint8Array(await Promise.race([response.arrayBuffer(), aborted]));

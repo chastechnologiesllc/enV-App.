@@ -14,6 +14,7 @@
  * understand is reported, never fatal. The result is the same `beats` and `sequence` settings the JSON uses, so
  * "typed it" and "wrote JSON" end up in one place. Plain data in, plain data out.
  */
+import { depthClause, wholeStoryDepth } from "./depth-words.ts";
 import { RESTYLE_ALIASES, RESTYLE_NAMES } from "./media-types.ts";
 import type { CaptionPosition, MediaFit, MediaMotion, MediaTransition, RestyleName, SceneBeat, SceneSequence } from "./media-types.ts";
 
@@ -150,6 +151,8 @@ function clausePatch(raw: string): Patch | null {
   }
   const look = lookClause(low);
   if (look) return { restyle: { style: look } };
+  const move = depthClause(low);
+  if (move) return { depth: { move } };
   if (/^(?:mute|muted|no\s+sound|silent|without\s+sound|sound\s+off)$/.test(low)) return { volume: 0 };
   if ((m = low.match(/^(?:(quiet|soft|low)|(loud|full))(?:\s+(?:sound|volume))?$/))) return { volume: m[1] ? 0.5 : 1 };
   if ((m = low.match(new RegExp(`^(?:play\\s+)?(${KINDS.sound}|${KINDS.voice})\\s*(?:no\\.?\\s*|number\\s*|#\\s*)?(${NUM})?$`)))) return { sound: `${m[1].replace(/s$/, "")}${m[2] ? ` ${m[2]}` : ""}` };
@@ -267,6 +270,12 @@ export function parseMediaScript(text: string): ScriptResult {
         out.sequence.restyle = { style };
         return;
       }
+    }
+    // "2.5D", "Depth: orbit", "All photos in 2.5d": the camera move for every picture and clip
+    const move = wholeStoryDepth(low);
+    if (move) {
+      out.sequence.depth = { move };
+      return;
     }
     if ((m = low.match(/^(?:each|every|all)\s+(?:of\s+the\s+)?(?:photos?|pictures?|slides?|images?|screenshots?)s?\s*(?:for|lasts?|stays?|is|takes?)?\s*(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)/)) || (m = low.match(/^(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)\s*(?:per|for\s+each|each|a)\s+(?:photo|picture|slide|image|screenshot)/))) {
       out.sequence.photoSeconds = Number(m[1]);

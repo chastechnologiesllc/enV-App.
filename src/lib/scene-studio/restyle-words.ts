@@ -11,12 +11,11 @@ import type { RestyleName } from "./media-types.ts";
 export interface RequestedLook {
   look?: RestyleName;
   /** Asked for something that cannot be done to a photo or clip yet. */
-  notYet?: "3D" | "2.5D";
+  notYet?: "3D";
 }
 
 // The first match wins, so the more exact names come first ("line art" before "cartoon", "cartoon" before "drawing").
-const TARGETS: ReadonlyArray<readonly [RegExp, RestyleName | "2.5D" | "3D"]> = [
-  [/(?<![\w.])2\.5[\s-]?d\b/, "2.5D"],
+const TARGETS: ReadonlyArray<readonly [RegExp, RestyleName | "3D"]> = [
   [/(?<![\w.])3[\s-]?d\b|\bthree[\s-]dimensional\b/, "3D"],
   [/\bline[\s-]?(?:art|drawings?)\b|\boutline drawings?\b|\boutlines only\b|(?<![\w.])1[\s-]?d\b/, "line"],
   [/\bpen[\s-]and[\s-]ink\b|\binked\b|\bink\b/, "ink"],
@@ -41,7 +40,9 @@ const hasObject = (text: string): boolean => new RegExp(OBJECT.source).test(text
 const words = (s: string): number => s.split(/\s+/).filter(Boolean).length;
 
 /** The look one sentence asks for, if it clearly asks. */
-function fromSentence(sentence: string): RequestedLook {
+function fromSentence(said: string): RequestedLook {
+  // "2.5D" is a camera move, not a look (depth-words.ts reads it), so "2.5D cartoon" still asks for a cartoon
+  const sentence = said.replace(/(?<![\w.])2\.5[\s-]?d\b/g, " ").replace(/\s+/g, " ").trim();
   for (const [pattern, name] of TARGETS) {
     const m = sentence.match(pattern);
     if (!m) continue;
@@ -63,7 +64,7 @@ function fromSentence(sentence: string): RequestedLook {
       // "my photos should look like comics"
       (hasObject(before) && /\b(?:look(?:ing)?\s+like|as|into)\s+(?:an?\s+)?$/.test(`${before} `) && words(before) <= 7);
     if (!asked) continue;
-    return name === "3D" || name === "2.5D" ? { notYet: name } : { look: name };
+    return name === "3D" ? { notYet: name } : { look: name };
   }
   return {};
 }
@@ -103,7 +104,7 @@ const lookName = (value: unknown): RestyleName | "" => {
 type Story = { sequence: Record<string, unknown> };
 
 /** The parsed scene and the part of it that holds the story, when the text is a story written as JSON. */
-function readStory(sceneText: string): { root: unknown; story: Story } | null {
+export function readStory(sceneText: string): { root: unknown; story: Story } | null {
   if (!sceneText.trimStart().startsWith("{")) return null;
   let root: unknown;
   try {
