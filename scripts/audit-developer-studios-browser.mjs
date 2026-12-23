@@ -78,6 +78,24 @@ try {
     try {
       await page.setViewportSize(report.viewport);
       await page.goto(`${baseUrl}${route.path}`, { waitUntil: 'domcontentloaded', timeout });
+      await page.waitForFunction(() => {
+        const panel = document.querySelector('[role="dialog"][aria-label="Cookie preferences"]');
+        try { return panel !== null || localStorage.getItem('env.cookie-preferences.seen.v3') === '1'; }
+        catch { return panel !== null; }
+      }, null, { timeout: Math.min(timeout, 10000) });
+      const cookiePreferences = page.getByRole('dialog', { name: 'Cookie preferences' });
+      if (await cookiePreferences.count()) {
+        await cookiePreferences.getByRole('button', { name: 'Reject optional', exact: true }).click();
+        await cookiePreferences.waitFor({ state: 'hidden', timeout: Math.min(timeout, 5000) });
+      }
+      const toolId = route.path.split('/').at(-1);
+      await page.waitForFunction((id) =>
+        document.documentElement.dataset.envToolHydrated === id ||
+        document.querySelector('[aria-label="Tool access required"]') !== null,
+      toolId, { timeout });
+      if (await page.getByRole('dialog', { name: 'Tool access required' }).count()) {
+        throw new Error('The mandatory Tool access required dialog is active. Developer Studio execution was not tested; configure a legitimate authorized CI session and billing fixture instead of bypassing the production gate.');
+      }
       if (route.kind === 'ux-ui') {
         // Wait for the real React tool effect before clicking SSR markup; a pre-hydration click can be dropped.
         await page.waitForFunction(() => document.documentElement.dataset.envToolHydrated === 'ux-ui-studio', null, { timeout });

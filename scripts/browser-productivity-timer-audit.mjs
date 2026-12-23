@@ -51,7 +51,17 @@ async function audit(toolId, run) {
     }
   });
   try {
-    await run(page);
+    const gated = await run(page);
+    if (gated === "access-gated") {
+      results.push({
+        toolId,
+        tool: toolId,
+        status: "blocked",
+        blockedChecks: ["interactionExecution", "outputValidation"],
+        notes: "The route rendered, but the mandatory Tool access required dialog prevented timer interaction. Execution was not tested and is not reported as passed.",
+      });
+      return;
+    }
     if (browserErrors.length) {
       throw new Error(`Browser runtime errors: ${browserErrors.join(" | ")}`);
     }
@@ -78,7 +88,7 @@ async function audit(toolId, run) {
 
 try {
   await audit("focus-timer", async (page) => {
-    if (await openTool(page, "focus-timer")) return;
+    if (await openTool(page, "focus-timer")) return "access-gated";
     await page.getByLabel(/Focus minutes/).fill("2");
     await page.getByLabel(/Break minutes/).fill("1");
     await page.getByText("02:00", { exact: true }).waitFor();
@@ -91,7 +101,7 @@ try {
   });
 
   await audit("pomodoro-timer", async (page) => {
-    if (await openTool(page, "pomodoro-timer")) return;
+    if (await openTool(page, "pomodoro-timer")) return "access-gated";
     await page.getByText("Round 1 · Focus", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Skip" }).click();
     await page.getByText("Round 1 · Break", { exact: true }).waitFor();
@@ -102,7 +112,7 @@ try {
   });
 
   await audit("stopwatch", async (page) => {
-    if (await openTool(page, "stopwatch")) return;
+    if (await openTool(page, "stopwatch")) return "access-gated";
     await page.getByRole("button", { name: "Start" }).click();
     await page.getByText(/^00:01\.\d{2}$/).waitFor({ timeout: 3_000 });
     await page.getByRole("button", { name: "Lap" }).click();

@@ -15,7 +15,9 @@ import type { LayerState } from "./frame-state.ts";
 import { bindDeclaredMedia } from "./media-bind.ts";
 import { guessMediaKind, isMediaFile, mediaIdFor, naturalCompare, resolveMediaRef } from "./media-refs.ts";
 import { MEDIA_RANGES, SEQUENCE_DEFAULTS } from "./media-types.ts";
-import type { CaptionPosition, MediaFit, MediaInfoMap, MediaKind, MediaMotion, MediaTransition, SceneBeat, SceneMedia, SceneSequence, SequenceCaptionStyle, SequencePlane } from "./media-types.ts";
+import type { CaptionPosition, MediaFit, MediaInfoMap, MediaKind, MediaMotion, MediaTransition, SceneBeat, SceneDepth, SceneMedia, SceneRestyle, SceneSequence, SequenceCaptionStyle, SequencePlane } from "./media-types.ts";
+import { pickRestyle } from "./restyle-plan.ts";
+import { pickDepth } from "./depth-plan.ts";
 import type { DialogueLine, Scene, SceneIssue, VoiceSetting } from "./types.ts";
 import { LIMITS } from "./constants.ts";
 
@@ -50,6 +52,12 @@ export interface PlannedBeat {
   /** A sound or recorded voice that starts with the beat. */
   sound?: SceneMedia;
   soundVolume: number;
+  /** Pictures and clips: how the picture is redrawn (absent = as it is). The beat's own, else its file's, else the sequence's. */
+  restyle?: SceneRestyle;
+  /** Pictures and clips: the 2.5D camera move. The beat's own, else its file's, else the sequence's. */
+  depth?: SceneDepth;
+  /** The automatic drift was switched off because the 2.5D camera moves instead. */
+  stillForDepth?: boolean;
   /** The last beat fades out at the end. */
   last: boolean;
   /** When the next beat has started arriving (the words leave before that). */
@@ -220,12 +228,16 @@ export function planSequence(input: PlanInput): SequencePlan {
     prevEnd = end;
     prevDuration = duration;
 
+    const depth = asCard ? undefined : pickDepth(beat.depth, m?.depth, seq.depth);
     let motion: PlannedMotion;
+    const autoMotion = (beat.motion === undefined || beat.motion === "auto") && seq.motion === "auto";
     if (beat.motion !== undefined && beat.motion !== "auto") motion = beat.motion;
     else if (seq.motion !== "auto") motion = seq.motion;
-    else motion = kind === "image" ? AUTO_MOTIONS[imageCount % AUTO_MOTIONS.length] : "none";
+    // the 2.5D camera is the movement, so no automatic drift is added on top of it
+    else motion = kind === "image" && !depth ? AUTO_MOTIONS[imageCount % AUTO_MOTIONS.length] : "none";
     if (kind === "image") imageCount++;
     const speaker = beat.speaker ?? "narrator";
+    const restyle = asCard ? undefined : pickRestyle(beat.restyle, m?.restyle, seq.restyle);
     const pb: PlannedBeat = {
       index: raw.index, kind, ...(m && !asCard ? { media: m } : {}), start, end, enter: round3(enter), transition,
       fit: resolveFit(beat.fit ?? seq.fit, probe?.width, probe?.height, input.frame ?? { width: 1080, height: 1920 }),
@@ -242,6 +254,8 @@ export function planSequence(input: PlanInput): SequencePlan {
       volume: beat.volume ?? (kind === "video" ? m?.volume ?? 1 : 1),
       ...(raw.sound ? { sound: raw.sound } : {}),
       soundVolume: beat.soundVolume ?? raw.sound?.volume ?? 1,
+      ...(restyle ? { restyle } : {}),
+      ...(depth ? { depth, ...(autoMotion && kind === "image" ? { stillForDepth: true } : {}) } : {}),
       last: false,
       holdEnd: end,
     };
@@ -354,6 +368,12 @@ export interface MediaDraw {
   color?: string;
   /** Clips: the second of the file to show. */
   mediaTime?: number;
+  /** Redraw the picture this way; the loader keeps the redrawn copy under `restyleKey(key, restyle)`. */
+  restyle?: SceneRestyle;
+  /** Move a camera through the picture; the loader keeps the moved copy under `depthViewKey(...)`. */
+  depth?: SceneDepth;
+  /** How far through its beat this draw is, 0..1 (set with `depth`). */
+  progress?: number;
 }
 
 export interface SequenceFrame {
@@ -443,6 +463,11 @@ export function drawAt(plan: SequencePlan, time: number, frame: { width: number;
     else if (b.media) {
       const draw: MediaDraw = { beat: b.index, kind: b.kind, key: b.media.file, plane: plan.plane, fit: b.fit, opacity, zoom, panX, panY, slideX, slideY, focus: b.focus };
       if (b.kind === "video") draw.mediaTime = b.out !== undefined ? Math.min(b.out, b.in + (time - b.start)) : b.in + Math.max(0, time - b.start);
+      if (b.restyle) draw.restyle = b.restyle;
+      if (b.depth) {
+        draw.depth = b.depth;
+        draw.progress = u;
+      }
       out.draws.push(draw);
     }
     out.layers.push(...textLayers(b, time, opacity, plan.captions, W, H));

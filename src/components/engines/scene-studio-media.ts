@@ -6,15 +6,24 @@
  * - A clip is one detached <video> element while its beat is alive; each frame is copied into a canvas the size of the
  *   frame. Exporting waits for every seek, so the video is exact; previewing never waits.
  * - Sounds are decoded one file at a time while the export mixes them, and released.
+ * - A beat with a `restyle` gets a redrawn copy of its picture or clip frame (scene-studio-restyle.ts), kept only while it
+ *   is on screen.
+ * - A beat with a `depth` (2.5D) gets a moved copy of that picture for each frame (scene-studio-depth.ts).
  *
  * The planning (what, when, how long) is in src/lib/scene-studio/sequence-plan.ts; the sizes and choices are in
  * media-budget.ts; the geometry is in compose2d.ts. This file only touches the browser.
  */
 import type { Drawable } from "@/lib/scene-studio/compose2d";
+import { cameraAt, depthViewKey } from "@/lib/scene-studio/depth-plan";
+import type { DepthStore } from "@/lib/scene-studio/depth-plan";
 import { imageSizeOf } from "@/lib/scene-studio/image-size";
 import { DEFAULT_PIXEL_BUDGET_MP, LOW_MEMORY_PIXEL_BUDGET_MP, fitDecodeSize, megapixels, neededKeys, pickEvictions } from "@/lib/scene-studio/media-budget";
+import { isRestyled, planRestyle, restyleKey, restyleStamp, restyleUniforms } from "@/lib/scene-studio/restyle-plan";
 import { drawAt, duckEnvelope, mixClipInto } from "@/lib/scene-studio/sequence-plan";
-import type { SequenceAudioClip, SequencePlan } from "@/lib/scene-studio/sequence-plan";
+import type { MediaDraw, SequenceAudioClip, SequencePlan } from "@/lib/scene-studio/sequence-plan";
+import type { Quality } from "@/lib/scene-studio/types";
+import { Restyler } from "./scene-studio-restyle";
+import { DepthWarper } from "./scene-studio-depth";
 
 /** Where the file bytes come from: loose files the person picked, or slices of a zip. Never copies. */
 export interface MediaBlobs {
@@ -29,6 +38,13 @@ export interface MediaLoaderOptions {
   lowMemory?: boolean;
   /** Seconds ahead of the current time to have pictures ready. */
   lookahead?: number;
+  /** Frames per second and scene seed: the hand-drawn wobble of a restyle is redrawn by frame number. */
+  fps?: number;
+  seed?: number;
+  /** A low setting draws a restyle more simply. */
+  quality?: Quality;
+  /** The depth maps for the 2.5D camera, worked out before the video is made. */
+  depth?: DepthStore;
 }
 
 type Held = { drawable: Drawable; megapixels: number; lastNeeded: number };
@@ -69,6 +85,15 @@ export class MediaLoader {
   private readonly videoKeys: ReadonlySet<string>;
   private tick = 0;
   private disposed = false;
+  private restyler: Restyler | null = null;
+  /** The redrawn copies of the pictures on screen, by restyle key; `stamp` says what they show. */
+  private readonly redrawn = new Map<string, { canvas: HTMLCanvasElement; stamp: string }>();
+  private warper: DepthWarper | null = null;
+  /** The 2.5D copies of the pictures on screen, by depth view key. */
+  private readonly moved = new Map<string, { canvas: HTMLCanvasElement; stamp: string }>();
+  private readonly versions = new WeakMap<object, number>();
+  private nextVersion = 1;
+  private readonly said = new Set<string>();
 
   constructor(options: MediaLoaderOptions) {
     this.opts = options;
@@ -103,6 +128,100 @@ export class MediaLoader {
     }
     this.evict(new Set(now));
     this.releaseClips(clipKeys);
+    this.redraw(draws, time);
+    this.move(draws);
+  }
+
+  // ---- restyle ----------------------------------------------------------------------------------------------
+
+  private say(note: string): void {
+    if (this.said.has(note)) return;
+    this.said.add(note);
+    this.notes.push(note);
+  }
+
+  /** A number that changes when a picture or clip canvas is replaced by another. */
+  private versionOf(drawable: object): number {
+    let v = this.versions.get(drawable);
+    if (v === undefined) this.versions.set(drawable, (v = this.nextVersion++));
+    return v;
+  }
+
+  /** Redraws what is on screen in its restyle, only when what it shows has changed, and lets the other copies go. */
+  private redraw(draws: readonly MediaDraw[], time: number): void {
+    if (this.disposed) return;
+    const wanted = new Set<string>();
+    const frameNumber = Math.round(time * (this.opts.fps ?? 30));
+    const seed = this.opts.seed ?? 0;
+    for (const d of draws) {
+      if (d.kind === "card" || !isRestyled(d.restyle) || d.restyle.style === "none") continue;
+      const source = this.images.get(d.key);
+      if (!source || !(source.width > 0) || !(source.height > 0)) continue; // not loaded: the painter shows its placeholder
+      const key = restyleKey(d.key, d.restyle);
+      wanted.add(key);
+      const plan = planRestyle({ ...d.restyle, style: d.restyle.style }, source, this.opts.quality);
+      for (const note of plan.notes) this.say(note);
+      const version = d.kind === "video" ? `${this.versionOf(source)}@${this.videos.get(d.key)?.shown ?? 0}` : `${this.versionOf(source)}`;
+      const stamp = restyleStamp(plan, version, frameNumber, seed);
+      const held = this.redrawn.get(key);
+      if (held && held.stamp === stamp) continue;
+      const canvas = held?.canvas ?? newCanvas(source.width, source.height);
+      this.restyler ??= new Restyler();
+      const drawn = this.restyler.render(source as unknown as CanvasImageSource & { width: number; height: number }, restyleUniforms(plan, source, frameNumber, seed), canvas);
+      if (drawn) {
+        this.redrawn.set(key, { canvas, stamp });
+        this.images.set(key, canvas as unknown as Drawable);
+      } else {
+        wanted.delete(key);
+        this.say("A drawn look could not be applied on this device, so the picture is shown as it is.");
+      }
+    }
+    for (const key of [...this.redrawn.keys()]) {
+      if (wanted.has(key)) continue;
+      this.redrawn.delete(key);
+      this.images.delete(key);
+    }
+    if (this.restyler?.slow) this.say("This device has no WebGL for the drawn look, so it was drawn a slower, softer way.");
+  }
+
+  // ---- 2.5D -------------------------------------------------------------------------------------------------
+
+  /** Moves the camera over each picture that asks for it and has depth, after any drawn look has been applied. */
+  private move(draws: readonly MediaDraw[]): void {
+    if (this.disposed) return;
+    const wanted = new Set<string>();
+    for (const d of draws) {
+      if (d.kind === "card" || !d.depth) continue;
+      const base = d.restyle ? restyleKey(d.key, d.restyle) : d.key;
+      const source = this.images.get(base) ?? this.images.get(d.key);
+      if (!source || !(source.width > 0) || !(source.height > 0)) continue;
+      const map = this.opts.depth?.at(d.key, d.kind === "video" ? d.mediaTime ?? 0 : 0);
+      if (!map) continue;
+      const key = depthViewKey(base, d.depth, d.beat);
+      const camera = cameraAt(d.depth, d.progress ?? 0, source.width / source.height);
+      const picture = this.redrawn.get(base)?.stamp ?? (d.kind === "video" ? `${this.versionOf(source)}@${this.videos.get(d.key)?.shown ?? 0}` : `${this.versionOf(source)}`);
+      const stamp = `${picture}|${map.stamp}|${camera.x},${camera.y},${camera.zoom},${camera.over}`;
+      const held = this.moved.get(key);
+      if (held && held.stamp === stamp) {
+        wanted.add(key);
+        continue;
+      }
+      const canvas = held?.canvas ?? newCanvas(source.width, source.height);
+      this.warper ??= new DepthWarper();
+      if (this.warper.render(source as unknown as CanvasImageSource & { width: number; height: number }, map, camera, canvas)) {
+        wanted.add(key);
+        this.moved.set(key, { canvas, stamp });
+        this.images.set(key, canvas as unknown as Drawable);
+      } else {
+        this.say("The 2.5D camera could not be drawn on this device, so the picture stays still.");
+      }
+    }
+    for (const key of [...this.moved.keys()]) {
+      if (wanted.has(key)) continue;
+      this.moved.delete(key);
+      this.images.delete(key);
+    }
+    if (this.warper?.slow) this.say("This device has no WebGL for the 2.5D camera, so it was drawn a slower, softer way.");
   }
 
   private budget(): number {
@@ -273,6 +392,12 @@ export class MediaLoader {
 
   dispose(): void {
     this.disposed = true;
+    this.restyler?.dispose();
+    this.restyler = null;
+    this.redrawn.clear();
+    this.warper?.dispose();
+    this.warper = null;
+    this.moved.clear();
     for (const key of [...this.videos.keys()]) this.dropClip(key);
     for (const h of this.held.values()) closeDrawable(h.drawable);
     this.held.clear();

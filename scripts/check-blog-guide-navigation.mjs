@@ -209,6 +209,24 @@ try {
   assert.ok(!aiToolPageText.includes("About enV AI micro-tools"), "The AI category explainer must not appear on individual AI tool interfaces.");
   assert.ok(!aiToolPageText.includes("Explore the AI category guide"), "The AI user-guide navigation must stay on Blogs & Guides pages, not tool interfaces.");
 
+  const sceneStudioResponse = await page.goto(new URL("/tools/video/scene-studio", baseUrl).href, {
+    waitUntil: "domcontentloaded",
+    timeout: 30_000,
+  });
+  assert.equal(sceneStudioResponse?.status(), 200, "Scene Studio must return HTTP 200.");
+  await page.getByRole("heading", { name: "What this tool does", exact: true }).waitFor({ timeout: 15_000 });
+  assert.ok((await page.locator("body").innerText()).includes("Make animated scenes from a prompt or JSON."), "Scene Studio must show its shared tool description.");
+  const sceneGuide = page.getByRole("link", { name: /read the full guide/i });
+  assert.equal(await sceneGuide.count(), 1, "Scene Studio must expose the shared full-guide link.");
+  assert.equal(await sceneGuide.getAttribute("href"), "/blog/tool-scene-studio", "Scene Studio must link to its own complete guide.");
+  const relatedHeading = page.getByRole("heading", { name: "Related tools", exact: true });
+  await relatedHeading.waitFor({ timeout: 15_000 });
+  const relatedSection = page.locator("section").filter({ has: relatedHeading });
+  const sceneRelatedCards = relatedSection.locator('a[href^="/tools/video/"]');
+  assert.ok(await sceneRelatedCards.count() >= 3, "Scene Studio must restore its related-tool recommendations.");
+  const firstRelatedCardDescription = sceneRelatedCards.first().locator("span.mt-1.block.text-xs.text-muted");
+  assert.equal(await firstRelatedCardDescription.count(), 1, "Video related-tool cards must include the shared description text.");
+
   const backToBlog = await page.goto(new URL("/blog", baseUrl).href, {
     waitUntil: "domcontentloaded",
     timeout: 30_000,

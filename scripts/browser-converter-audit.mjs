@@ -343,6 +343,19 @@ async function waitForAppHydration(page, toolId) {
   );
 }
 
+async function resolveFirstVisitConsent(page) {
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('[role="dialog"][aria-label="Cookie preferences"]');
+    try { return panel !== null || localStorage.getItem("env.cookie-preferences.seen.v3") === "1"; }
+    catch { return panel !== null; }
+  }, null, { timeout: 10000 });
+  const consent = page.getByRole("dialog", { name: "Cookie preferences" });
+  if (await consent.count()) {
+    await consent.getByRole("button", { name: "Reject optional", exact: true }).click();
+    await consent.waitFor({ state: "hidden", timeout: 5000 });
+  }
+}
+
 async function testSharedToolUi(page, tool, result) {
   assert(await page.getByRole("heading", { name: "How to use", exact: true }).count() === 0, "Tool page still shows a How to use section.");
   assert(await page.getByRole("heading", { name: "Frequently asked questions", exact: true }).count() === 0, "Tool page still shows a Frequently asked questions section.");
@@ -416,6 +429,7 @@ try {
 
   persistReport();
   const indexResponse = await page.goto(new URL("/tools/converters", base).href, { waitUntil: "load", timeout: 30000 });
+  await resolveFirstVisitConsent(page);
   const indexHeading = (await page.locator("h1").first().textContent())?.trim() ?? "";
   if (!indexResponse?.ok() || !indexHeading) failures.push({ type: "category-index", status: indexResponse?.status() ?? 0, heading: indexHeading });
   persistReport();
@@ -437,6 +451,9 @@ try {
       const heading = (await page.locator("h1").first().textContent())?.trim() ?? "";
       assert(heading === tool.name, `Expected heading "${tool.name}", received "${heading}".`);
       await waitForAppHydration(page, tool.id);
+      if (await page.getByRole("dialog", { name: "Tool access required" }).count()) {
+        throw new Error("The mandatory Tool access required dialog is active. Converter execution was not tested; configure a legitimate authorized CI session and billing fixture rather than bypassing the production gate.");
+      }
       await testSharedToolUi(page, tool, result);
       if (engine.type === "converter") await testConverter(page, tool, engine, unitModule, result);
       else if (engine.type === "file-converter") await testFileConverter(page, tool, engine, imageFixtures, result);

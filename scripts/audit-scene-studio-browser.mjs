@@ -194,6 +194,24 @@ try {
   });
 
   await page.goto(origin + route, { waitUntil: "load", timeout: 120000 });
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('[role="dialog"][aria-label="Cookie preferences"]');
+    try { return panel !== null || localStorage.getItem("env.cookie-preferences.seen.v3") === "1"; }
+    catch { return panel !== null; }
+  }, null, { timeout: 10000 });
+  const cookiePreferences = page.getByRole("dialog", { name: "Cookie preferences" });
+  if (await cookiePreferences.count()) {
+    await cookiePreferences.getByRole("button", { name: "Reject optional", exact: true }).click();
+    await cookiePreferences.waitFor({ state: "hidden", timeout: 5000 });
+  }
+  await page.waitForFunction(() =>
+    document.documentElement.dataset.envToolHydrated === "scene-studio" ||
+    document.querySelector('[aria-label="Tool access required"]') !== null,
+  null, { timeout: 30000 });
+  const accessDialog = page.getByRole("dialog", { name: "Tool access required" });
+  if (await accessDialog.count()) {
+    throw new Error("Scene Studio acceptance is blocked by the mandatory tool-access gate. Configure an authorized CI browser fixture/session and approved billing response; do not disable the production gate.");
+  }
   const composer = page.locator('section[aria-label="Scene input"]');
   const installDialog = composer.getByRole("dialog", { name: "Download all dependencies" });
   await installDialog.waitFor({ state: "visible", timeout: 120000 });

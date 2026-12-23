@@ -105,11 +105,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --location \\
-            --retry 3 --retry-delay 3 --retry-all-errors \\
-            --connect-timeout 10 --max-time 30 \\
-            --output /tmp/env-funding-options.json \\
-            --write-out 'Payment funding-options HTTP %{http_code}; downloaded %{size_download} bytes\\n' \\
+          curl --fail --silent --show-error --location \
+            --retry 3 --retry-delay 3 --retry-all-errors \
+            --connect-timeout 10 --max-time 30 \
+            --output /tmp/env-funding-options.json \
+            --write-out 'Payment funding-options HTTP %{http_code}; downloaded %{size_download} bytes\n' \
             https://envtools.store/api/billing/funding-options
           node --input-type=module - <<'NODE'
           import fs from 'node:fs';

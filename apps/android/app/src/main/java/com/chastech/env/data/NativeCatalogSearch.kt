@@ -15,6 +15,9 @@ import kotlin.math.round
  * This is lexical metadata retrieval only; it does not claim a tool is functionally verified.
  */
 private fun ToolRecord.searchPresentationForDiscovery(): ToolRecord {
+    AiMicroToolCopy.descriptionFor(id)?.let { description ->
+        return copy(description = description)
+    }
     val formula = engine.extras["formula"] ?: return this
     val parts = formula.split('-')
     if (parts.size < 4 || parts[0] != "exp" || parts[1] !in setOf("product", "sum", "ratio")) return this

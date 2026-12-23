@@ -23,10 +23,12 @@ import type { MouthTrack } from "@/lib/scene-studio/lip-sync";
 import type { ObjectPlan } from "@/lib/scene-studio/object-plan";
 import type { SimPlayback } from "@/lib/scene-studio/sim-file";
 import { drawAt } from "@/lib/scene-studio/sequence-plan";
+import type { DepthStore } from "@/lib/scene-studio/depth-plan";
 import type { SequencePlan } from "@/lib/scene-studio/sequence-plan";
 import type { Quality, Scene } from "@/lib/scene-studio/types";
 import { addMixSource, assertCompleteSpeechAudio, assertRequiredAudioMix, buildSpeechTimeline, hasSound, mouthTrackFor, normalizeMix, SilentVoiceEngine } from "@/lib/scene-studio/voice";
 import type { VoiceEngine } from "@/lib/scene-studio/voice";
+import { prepareDepth } from "./scene-studio-depth";
 import { MediaLoader, mixSequenceAudio } from "./scene-studio-media";
 import type { MediaBlobs } from "./scene-studio-media";
 
@@ -52,6 +54,8 @@ export interface PainterOptions {
   lowMemory?: boolean;
   /** Cancels model downloads, image decoding and renderer preparation for this build. */
   signal?: AbortSignal;
+  /** Depth maps for the sequence's 2.5D camera (see scene-studio-depth.ts). */
+  depth?: DepthStore;
 }
 
 /** Shares bytes among objects in one renderer without retaining a cancelled loader for a later retry. */
@@ -114,7 +118,7 @@ export class FramePainter {
   private async setup(): Promise<void> {
     const { scene, plans, files, width, height, quality, plan, blobs } = this.options;
     if (this.options.signal?.aborted) throw abortError();
-    if (plan && blobs && plan.beats.length > 0) this.loader = new MediaLoader({ blobs, plan, frame: { width, height }, lowMemory: this.options.lowMemory });
+    if (plan && blobs && plan.beats.length > 0) this.loader = new MediaLoader({ blobs, plan, frame: { width, height }, lowMemory: this.options.lowMemory, fps: scene.settings.fps, seed: scene.settings.seed, quality, depth: this.options.depth });
     // pictures used by 2D layers
     for (const layer of scene.layers) {
       if (this.options.signal?.aborted) throw abortError();
@@ -264,6 +268,8 @@ export interface VideoExportOptions {
   onStage(label: string): void;
   onProgress(done: number, total: number): void;
   onVoiceProgress?(completed: number, total: number, speaker: string, text: string): void;
+  /** What the 2.5D depth step is doing; an empty label says it has finished. */
+  onDepth?(label: string, count?: string): void;
   signal: AbortSignal;
 }
 
@@ -366,9 +372,19 @@ export async function exportSceneVideo(options: VideoExportOptions): Promise<Vid
   if (!sound) notes.push(options.voice ? "The scene did not produce an audio track." : "The scene has no sound files and Voice is off.");
 
   options.onStage("Getting the scene ready");
+  // 2.5D: find the depth of the photos and clips first, so the model is gone from memory before anything else loads
+  let plan = options.plan;
+  let depth: DepthStore | undefined;
+  if (plan && options.blobs && plan.beats.some((b) => b.depth)) {
+    const prepared = await abortable(prepareDepth({ plan, blobs: options.blobs, lowMemory: options.lowMemory, signal, onProgress: options.onDepth }), signal);
+    plan = prepared.plan;
+    depth = prepared.store;
+    notes.push(...prepared.notes);
+    options.onDepth?.("");
+  }
   // downloading the 3D models and opening the pictures can take a while on a slow connection: Cancel must still work
   const painter = await abortable(
-    FramePainter.create({ scene, plans, files, width, height, quality: scene.export.quality, lines: spokenLines, mouths, sim: options.sim, plan: options.plan, blobs: options.blobs, lowMemory: options.lowMemory, signal }),
+    FramePainter.create({ scene, plans, files, width, height, quality: scene.export.quality, lines: spokenLines, mouths, sim: options.sim, plan, blobs: options.blobs, lowMemory: options.lowMemory, depth, signal }),
     signal,
     (late) => late.dispose(),
   );

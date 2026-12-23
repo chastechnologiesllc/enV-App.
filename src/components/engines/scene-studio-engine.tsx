@@ -23,7 +23,9 @@ import { arrangePackage, isArrangerTextFile } from "@/lib/scene-studio/media-pac
 import { chooseSceneFile, documentTextFiles, readPackageScene, referenceBlock, withoutReferences } from "@/lib/scene-studio/package-scene";
 import type { PackageFile } from "@/lib/scene-studio/media-package";
 import { guessMediaKind, naturalCompare, sceneUsesMedia } from "@/lib/scene-studio/media-refs";
-import type { MediaInfoMap } from "@/lib/scene-studio/media-types";
+import { DEPTH_MOVES, RESTYLE_NAMES, type DepthMove, type MediaInfoMap, type RestyleName } from "@/lib/scene-studio/media-types";
+import { requestedDepth, storyDepth, withStoryDepth } from "@/lib/scene-studio/depth-request";
+import { requestedLook, storyLook, withStoryLook } from "@/lib/scene-studio/restyle-words";
 import { LIMITS } from "@/lib/scene-studio/constants";
 import { noticesFromFlash } from "@/lib/scene-studio/notice-groups";
 import { subscribeModelDownloads } from "@/lib/scene-studio/asset-catalog";
@@ -181,6 +183,24 @@ type VoiceBuildProgress = {
   label: string;
 };
 
+/** The drawn looks by the names people know them by, for the + menu. */
+const LOOK_LABELS: Record<Exclude<RestyleName, "none">, string> = {
+  cartoon: "Cartoon",
+  flat: "2D flat colour",
+  pencil: "Pencil",
+  ink: "Ink",
+  line: "1D line art",
+  comic: "Comic",
+};
+
+/** The 2.5D camera moves, for the + menu. */
+const DEPTH_LABELS: Record<Exclude<DepthMove, "none">, string> = {
+  orbit: "Orbit",
+  sway: "Side to side",
+  push: "Push in",
+  rise: "Rise",
+};
+
 function SceneBuildPanel({
   analysis,
   files,
@@ -215,6 +235,7 @@ function SceneBuildPanel({
   const [error, setError] = useState<string | null>(null);
   const [voiceState, setVoiceState] = useState<VoiceState | null>(voice?.state ?? null);
   const [voiceProgress, setVoiceProgress] = useState<VoiceBuildProgress | null>(null);
+  const [depthProgress, setDepthProgress] = useState<{ label: string; count?: string } | null>(null);
   const [playing, setPlaying] = useState(false);
   const [playhead, setPlayhead] = useState(0);
   const [duration, setDuration] = useState(scene?.settings.duration ?? analysis.frameCount / Math.max(1, scene?.settings.fps ?? 30));
@@ -270,6 +291,7 @@ function SceneBuildPanel({
     abortRef.current = controller;
     setError(null);
     setVoiceProgress(null);
+    setDepthProgress(null);
     setResult(null);
     setPlaying(false);
     setPlayhead(0);
@@ -315,6 +337,7 @@ function SceneBuildPanel({
           setRunning((state) => ({ stage, done: 0, total: state?.total ?? analysis.frameCount }));
         },
         onProgress: (done, total) => setRunning((state) => ({ stage: state?.stage ?? VIDEO_BUILD_STAGES[3], done, total })),
+        onDepth: (label, count) => setDepthProgress(label ? { label, count } : null),
         onVoiceProgress: (completed, total, speaker, text) => setVoiceProgress({
           phase: "speech",
           completed,
@@ -395,6 +418,7 @@ function SceneBuildPanel({
           : "Preparing";
   const downloadingModels = running?.stage === VIDEO_BUILD_STAGES[2] && models.finished < models.started;
   const waitedSuffix = waited >= 10 ? " · " + waited + " s" : "";
+  const depthStage = running?.stage === VIDEO_BUILD_STAGES[2] ? depthProgress : null;
   const voiceStageDetail = running?.stage === VIDEO_BUILD_STAGES[1]
     ? voiceProgress?.label ?? "Preparing spoken dialogue…"
     : null;
@@ -485,7 +509,7 @@ function SceneBuildPanel({
           <div className="env-scene-shimmer absolute inset-0 overflow-hidden bg-[linear-gradient(120deg,#080b10_0%,#171d27_42%,#202b39_50%,#101722_68%,#07090d_100%)]">
             <div className="absolute inset-0 animate-pulse bg-[radial-gradient(ellipse_at_25%_25%,rgba(255,255,255,.09),transparent_45%),radial-gradient(ellipse_at_75%_80%,rgba(31,190,159,.12),transparent_46%)]" />
             <div className="absolute bottom-3 left-3 max-w-[72%] truncate rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-white/75">
-              {error ? "Failed" : voiceStageDetail ?? (downloadingModels ? "Downloading 3D models…" : stageLabel) + waitedSuffix}
+              {error ? "Failed" : voiceStageDetail ?? (depthStage?.label ?? (downloadingModels ? "Downloading 3D models…" : stageLabel)) + waitedSuffix}
             </div>
             <div
               className="absolute bottom-3 right-3 rounded-full bg-black/75 px-3 py-1.5 text-sm font-semibold tabular-nums text-white"
@@ -495,7 +519,7 @@ function SceneBuildPanel({
               aria-valuemax={100}
               aria-valuenow={percent ?? undefined}
             >
-              {voiceStageCount ?? (downloadingModels ? `${models.finished}/${models.started}` : percent === null ? "Preparing" : `${percent}%`)}
+              {voiceStageCount ?? depthStage?.count ?? (downloadingModels ? `${models.finished}/${models.started}` : percent === null ? "Preparing" : `${percent}%`)}
             </div>
             {running && (
               <Button
@@ -579,6 +603,10 @@ function SceneBuildPanel({
 export function SceneStudioEngine() {
   const telemetry = useToolExecutionTelemetry();
   const [text, setText] = useState("");
+  /** The drawn look picked in the + menu, used when the story is next arranged. A story already in the box is changed directly. */
+  const [chosenLook, setChosenLook] = useState<RestyleName | "">("");
+  /** The 2.5D camera picked in the + menu, kept and applied the same way as the look. */
+  const [chosenDepth, setChosenDepth] = useState<DepthMove | "">("");
   const [analysisText, setAnalysisText] = useState("");
   const [files, setFiles] = useState<ReadonlyMap<string, Uint8Array>>(() => new Map());
   const [recentProjects, setRecentProjects] = useState<RecentSceneProject[]>([]);
@@ -802,7 +830,7 @@ export function SceneStudioEngine() {
     }
     const carried = auto ? importNotes.current : [];
     if (auto) importNotes.current = [];
-    const result = arrangePackage({ files: packageFilesOf(typed), prompt: withoutReferences(typed.startsWith("{") ? "" : typed) });
+    const result = arrangePackage({ files: packageFilesOf(typed), prompt: withoutReferences(typed.startsWith("{") ? "" : typed), ...(chosenLook ? { look: chosenLook } : {}), ...(chosenDepth ? { depth: chosenDepth } : {}) });
     if (result.counts.image + result.counts.video === 0) {
       if (!auto) flash("problem", "Add some photos or video clips first; the story is built from them.");
       else if (carried.length > 0) flash("problem", carried.join("\n"));
@@ -850,6 +878,8 @@ export function SceneStudioEngine() {
     setFiles(new Map());
     setMediaMeta(new Map());
     setExpandedFile(null);
+    setChosenLook("");
+    setChosenDepth("");
   };
 
   const startBuild = async () => {
@@ -882,9 +912,9 @@ export function SceneStudioEngine() {
       return;
     } else {
       const visual = [...uploadNames].map((name) => guessMediaKind(name)).filter((kind) => kind === "image" || kind === "video");
-      if (visual.length >= 2 || visual.includes("video")) {
-        // two or more pictures or clips: they are the story, laid out in file-name order and the person's own words
-        const arranged = arrangePackage({ files: packageFilesOf(sceneText), prompt: withoutReferences(sceneText) });
+      if (visual.length >= 2 || visual.includes("video") || (visual.length === 1 && (chosenLook || chosenDepth || requestedLook(withoutReferences(sceneText)).look || (requestedDepth(withoutReferences(sceneText)) ?? "none") !== "none"))) {
+        // two or more pictures or clips (or one that is to be drawn or given depth): they are the story, laid out in file-name order and the person's own words
+        const arranged = arrangePackage({ files: packageFilesOf(sceneText), prompt: withoutReferences(sceneText), ...(chosenLook ? { look: chosenLook } : {}), ...(chosenDepth ? { depth: chosenDepth } : {}) });
         setText(arranged.sceneText);
         setAnalysisText(arranged.sceneText);
         setMade({ summary: arranged.notes[0] ?? "Your files were arranged as a story.", notes: [...arranged.notes.slice(1), ...arranged.problems] });
@@ -1381,6 +1411,30 @@ export function SceneStudioEngine() {
     setAttachmentMenuOpen((open) => !open);
   };
 
+  // the look shown in the + menu: what the story in the box says, or what will be used when the files are arranged
+  const boxScene = attachmentMenuOpen && hasVisuals ? normalizeSceneJsonText(text.trim()) : null;
+  const boxLook = boxScene === null ? null : storyLook(boxScene);
+  const showLookMenu = hasVisuals && (boxScene === null || boxLook !== null); // a 3D or drawn scene has no story to restyle
+  const menuLook = boxLook ?? chosenLook;
+  const pickLook = (look: RestyleName | "") => {
+    setChosenLook(look);
+    const next = boxScene === null ? null : withStoryLook(boxScene, look);
+    if (next === null) return;
+    setText(next);
+    setAnalysisText(next);
+    setMade((current) => current && { ...current, notes: current.notes.filter((note) => !note.startsWith("Drawn look:")) });
+  };
+  const boxDepth = boxScene === null ? null : storyDepth(boxScene);
+  const menuDepth = boxDepth ?? chosenDepth;
+  const pickDepthMove = (move: DepthMove | "") => {
+    setChosenDepth(move);
+    const next = boxScene === null ? null : withStoryDepth(boxScene, move);
+    if (next === null) return;
+    setText(next);
+    setAnalysisText(next);
+    setMade((current) => current && { ...current, notes: current.notes.filter((note) => !note.startsWith("2.5D camera:")) });
+  };
+
   const openBuild = view === "build";
   const buildCanStart = !!scene && shown.ok && simulation.status !== "baking";
   const inputPreview = text.trim();
@@ -1570,6 +1624,20 @@ export function SceneStudioEngine() {
                       {recentProjects.length > 0 && <div className="space-y-1 border-t border-border py-2"><p className="px-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Recent saved projects</p>{recentProjects.map((project) => <div key={project.id} className="flex items-center gap-1"><Button size="sm" variant="ghost" className="h-9 min-w-0 flex-1 justify-start truncate text-left" onClick={() => void openRecentProject(project)}><FolderOpen className="size-4 shrink-0" /><span className="truncate">{project.name}</span></Button><Button size="sm" variant="ghost" className="h-9 w-9 shrink-0 p-0" aria-label={"Remove " + project.name + " from recent projects"} onClick={() => void removeRecentProject(project)}><X className="size-4" /></Button></div>)}</div>}
                       <Button size="sm" variant="ghost" className="h-10 w-full justify-start" onClick={() => photoInput.current?.click()}><ImageIcon /> Add photo, video or audio</Button>
                       {hasVisuals && <Button size="sm" variant="ghost" className="h-10 w-full justify-start" onClick={() => { setAttachmentMenuOpen(false); arrange(false); }}><Sparkles /> Arrange my files as a story</Button>}
+                      {showLookMenu && <div className="space-y-2 border-t border-border pt-3">
+                        <label className="block text-xs font-medium text-muted" htmlFor="scene-studio-look">Drawn look for photos and clips</label>
+                        <Select id="scene-studio-look" className="w-full" value={menuLook === "none" ? "" : menuLook} onChange={(event) => pickLook(event.target.value as RestyleName | "")}>
+                          <option value="">No drawn look</option>
+                          {RESTYLE_NAMES.map((name) => name === "none" ? null : <option key={name} value={name}>{LOOK_LABELS[name]}</option>)}
+                        </Select>
+                      </div>}
+                      {showLookMenu && <div className="space-y-2 border-t border-border pt-3">
+                        <label className="block text-xs font-medium text-muted" htmlFor="scene-studio-depth">2.5D camera for photos and clips</label>
+                        <Select id="scene-studio-depth" className="w-full" value={menuDepth === "none" ? "" : menuDepth} onChange={(event) => pickDepthMove(event.target.value as DepthMove | "")}>
+                          <option value="">Off</option>
+                          {DEPTH_MOVES.map((name) => name === "none" ? null : <option key={name} value={name}>{DEPTH_LABELS[name]}</option>)}
+                        </Select>
+                      </div>}
                       <div className="space-y-2 border-t border-border pt-3">
                         <label className="block text-xs font-medium text-muted" htmlFor="scene-studio-quality">Preview quality</label>
                         <Select id="scene-studio-quality" className="w-full" value={previewQuality} onChange={(event) => setPreviewQuality(event.target.value as Quality)}>
