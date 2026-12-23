@@ -220,10 +220,20 @@ assert.deepEqual([...sharedTokenAccessRegistry.toolIds].sort(), [...manuallyAppr
 for (const tariff of approvedToolAccessRegistry.profiles) {
   const profile = billingProfileById.get(tariff.toolId);
   assert.ok(profile, "Approved token tariff has no billing profile: " + tariff.toolId);
-  assert.ok(profile.billingKey.startsWith("local."), "Only device/local operation profiles may receive a provisional token tariff: " + tariff.toolId);
-  assert.equal(profile.billingKey, tariff.billingKey, "Approved token tariff must match the authoritative billing key: " + tariff.toolId);
   assert.ok(Number.isSafeInteger(tariff.subunitsPerSession) && tariff.subunitsPerSession > 0, "Approved token tariff must have a positive integer price: " + tariff.toolId);
   assert.equal(tariff.adFreeAccessEnabled, true, "Every approved local tariff must retain its token-funded access path: " + tariff.toolId);
+  if (tariff.pricingBasis === "owner-directed-complexity-tier") {
+    // Owner-directed complexity tiers (2026-12-23) are the only approvals
+    // allowed on measured-provider-cost cloud profiles. They keep their own
+    // local.* tier key and flat owner rate; the server validator enforces
+    // the exact tier-key/profile-class pairings.
+    assert.equal(profile.pricingMode, "measured-provider-cost", "Complexity-tier tariffs must sit on measured-provider-cost profiles: " + tariff.toolId);
+    assert.ok(profile.billingKey.startsWith("cloud."), "Complexity-tier tariffs must sit on cloud profiles: " + tariff.toolId);
+    assert.ok(tariff.billingKey.startsWith("local."), "Complexity-tier tariff must carry its local tier key: " + tariff.toolId);
+  } else {
+    assert.ok(profile.billingKey.startsWith("local."), "Only device/local operation profiles may receive a generated local token tariff: " + tariff.toolId);
+    assert.equal(profile.billingKey, tariff.billingKey, "Approved token tariff must match the authoritative billing key: " + tariff.toolId);
+  }
 }
 const activeLocalBillingProfiles = allBillingProfiles.filter((profile) =>
   profile.toolStatus === "active" && typeof profile.billingKey === "string" && profile.billingKey.startsWith("local."),
@@ -240,11 +250,18 @@ assert.deepEqual(
   [],
   "Every active local tool must have an approved token price before it can be unlocked.",
 );
+assert.deepEqual(
+  activeProviderBillingProfiles.filter((profile) => !manuallyApprovedToolAccessIds.has(profile.toolId)).map((profile) => profile.toolId),
+  [],
+  "Every active cloud-profile tool must have an approved complexity-tier token price before it can be unlocked.",
+);
 for (const profile of activeProviderBillingProfiles) {
   assert.equal(profile.pricingMode, "measured-provider-cost", "Remote provider work must remain cost-measured, not guessed: " + profile.toolId);
-  assert.equal(profile.adsEligible, false, "Unpriced remote provider work must remain closed to ads: " + profile.toolId);
-  assert.equal(profile.provisionalSubunitsPerUnit, null, "Unpriced remote provider work must not inherit local token rates: " + profile.toolId);
-  assert.equal(manuallyApprovedToolAccessIds.has(profile.toolId), false, "Remote provider work cannot enter the local token price whitelist before cost measurement: " + profile.toolId);
+  assert.equal(profile.adsEligible, false, "Remote provider work must remain closed to ads at the profile layer: " + profile.toolId);
+  assert.equal(profile.provisionalSubunitsPerUnit, null, "Remote provider work must not inherit local per-unit rates: " + profile.toolId);
+  const tariff = approvedToolAccessRegistry.profiles.find((entry) => entry.toolId === profile.toolId);
+  assert.ok(tariff, "Active remote provider work must carry an approved token tariff: " + profile.toolId);
+  assert.equal(tariff.pricingBasis, "owner-directed-complexity-tier", "Remote provider work may only enter the token whitelist via its complexity tier: " + profile.toolId);
 }
 assert.deepEqual(unclassifiedActiveBillingProfiles.map((profile) => profile.toolId), [], "Every active tool must be classified as a priced local operation or a fail-closed measured-provider operation");
 

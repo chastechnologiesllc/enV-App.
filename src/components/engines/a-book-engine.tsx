@@ -4,6 +4,7 @@ import { ABookCover } from "@/components/engines/a-book-cover";
 import { ABookRail } from "@/components/engines/a-book-rail";
 import { extractPdfTextLocally, extractSelectedPdfTextLocally } from "@/lib/a-book/pdf-reader";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { useToolExecutionTelemetry } from "@/components/tools/tool-execution-context";
 import { Button } from "@/components/ui/button";
 import { FileDropzone } from "@/components/tools/file-dropzone";
 import {
@@ -112,6 +113,7 @@ function noteFingerprint(note: ABookNote): string {
 }
 
 export function ABookEngine() {
+  const telemetry = useToolExecutionTelemetry();
   const [notes, setNotes] = useState<ABookNote[]>([]);
   const [current, setCurrent] = useState<ABookNote | null>(null);
   const [attachments, setAttachments] = useState<ABookAttachment[]>([]);
@@ -510,18 +512,28 @@ export function ABookEngine() {
     setPdfBusy(true);
     setPdfInfo(`${label} locally…`);
     setError("");
+    // Billing: every PDF operation is a paid run. Finish telemetry exactly
+    // once per operation so ToolShell settles on success and releases on
+    // failure/cancel instead of leaking the token reservation.
+    let outcome: "success" | "failure" | "cancelled" = "success";
+    let errorCode: string | undefined;
     try {
       await operation(controller.signal);
     } catch (cause) {
       if (controller.signal.aborted || (cause instanceof DOMException && cause.name === "AbortError")) {
+        outcome = "cancelled";
+        errorCode = "ABOOK_PDF_CANCELLED";
         setPdfInfo("PDF processing cancelled.");
       } else {
+        outcome = "failure";
+        errorCode = "ABOOK_PDF_FAILED";
         setPdfInfo("PDF processing failed.");
         setError(cause instanceof Error ? cause.message : fallback);
       }
     } finally {
       if (pdfAbortController.current === controller) pdfAbortController.current = null;
       setPdfBusy(false);
+      telemetry?.finish(outcome, errorCode);
     }
   }
 

@@ -27,7 +27,7 @@ const approvals = approvedPrices as {
     unitLabel: string;
     pricingVersion: string;
     adFreeAccessEnabled: boolean;
-    pricingBasis: "owner-directed-local-operation-class" | "owner-directed-premium-local-floor";
+    pricingBasis: "owner-directed-local-operation-class" | "owner-directed-premium-local-floor" | "owner-directed-complexity-tier";
   }[];
 };
 const profileRows = [
@@ -58,7 +58,7 @@ test("every owner-approved local tariff entry validates independently and remain
   assert.equal(new Set(expectedToolIds).size, expectedToolIds.length, "Generated local profiles must have unique tool IDs.");
   assert.equal(approvals.toolCount, approvals.profiles.length);
   assert.match(approvals.pricingVersion, /^env-tool-access-local-catalog-v\d+$/);
-  assert.match(approvals.approvalBasis, /Owner-directed initial local tariff/);
+  assert.match(approvals.approvalBasis, /Owner-directed initial tariff/);
 
   const approvedById = new Map(approvals.profiles.map((profile) => [profile.toolId, profile]));
   assert.equal(approvedById.size, approvals.profiles.length, "The tariff must not contain duplicate tool IDs.");
@@ -67,19 +67,31 @@ test("every owner-approved local tariff entry validates independently and remain
   for (const approval of approvals.profiles) {
     const billingProfile = getToolBillingProfile(approval.toolId);
     assert.ok(billingProfile, `Approved price has no server profile: ${approval.toolId}`);
-    assert.ok(localProfilesById.has(approval.toolId), `Approval is not attached to an active local tool: ${approval.toolId}`);
-    assert.ok(billingProfile.billingKey.startsWith("local."), approval.toolId);
-    assert.equal(billingProfile.pricingMode, "per-unit-hypothesis", approval.toolId);
     assert.equal(approval.adFreeAccessEnabled, true, approval.toolId);
-    assert.ok(approval.subunitsPerSession >= (billingProfile.provisionalSubunitsPerUnit ?? 0), approval.toolId);
-    if (approval.pricingBasis === "owner-directed-premium-local-floor") {
-      assert.ok(approval.subunitsPerSession >= 1_000, approval.toolId);
+    if (approval.pricingBasis === "owner-directed-complexity-tier") {
+      // Owner-directed complexity tiers (2026-12-23): formerly unpriced
+      // measured-provider-cost tools carry an explicit flat owner rate. The
+      // server keeps the tier row's own key/unit instead of adopting the
+      // cloud profile's classification, and only the exact tier pairings
+      // validate (enforced in tool-access-pricing.server.ts).
+      assert.equal(billingProfile.pricingMode, "measured-provider-cost", approval.toolId);
+      assert.ok(billingProfile.billingKey.startsWith("cloud."), approval.toolId);
+      assert.ok(Number.isSafeInteger(approval.subunitsPerSession) && approval.subunitsPerSession >= 100, approval.toolId);
+      assert.deepEqual(getApprovedToolAccessPrice(approval.toolId), approval, approval.toolId);
+    } else {
+      assert.ok(localProfilesById.has(approval.toolId), `Approval is not attached to an active local tool: ${approval.toolId}`);
+      assert.ok(billingProfile.billingKey.startsWith("local."), approval.toolId);
+      assert.equal(billingProfile.pricingMode, "per-unit-hypothesis", approval.toolId);
+      assert.ok(approval.subunitsPerSession >= (billingProfile.provisionalSubunitsPerUnit ?? 0), approval.toolId);
+      if (approval.pricingBasis === "owner-directed-premium-local-floor") {
+        assert.ok(approval.subunitsPerSession >= 1_000, approval.toolId);
+      }
+      assert.deepEqual(getApprovedToolAccessPrice(approval.toolId), {
+        ...approval,
+        billingKey: billingProfile.billingKey,
+        unitLabel: billingProfile.unitLabel,
+      }, approval.toolId);
     }
-    assert.deepEqual(getApprovedToolAccessPrice(approval.toolId), {
-      ...approval,
-      billingKey: billingProfile.billingKey,
-      unitLabel: billingProfile.unitLabel,
-    }, approval.toolId);
   }
 
   assert.deepEqual(getToolAccessPricingSummary(), {
@@ -117,8 +129,26 @@ test("every owner-approved local tariff entry validates independently and remain
 
   const cloudProfiles = profileRows.filter((profile) => profile.billingKey.startsWith("cloud."));
   assert.ok(cloudProfiles.length > 0);
-  assert.ok(cloudProfiles.every((profile) => !approvedById.has(profile.toolId)),
-    "Cloud/provider-priced operations must stay unpriced until actual provider cost is measured.");
+  // Every active cloud-profile tool now carries an explicit owner-set
+  // complexity-tier price; planned cloud tools must stay unpriced. No active
+  // tool may lack an approved price, or it would have no token route at all.
+  for (const profile of cloudProfiles) {
+    const approval = approvedById.get(profile.toolId);
+    if (profile.toolStatus === "active") {
+      assert.ok(approval, `Active cloud tool lost its complexity-tier price: ${profile.toolId}`);
+      assert.equal(approval.pricingBasis, "owner-directed-complexity-tier", profile.toolId);
+    } else {
+      assert.equal(approval, undefined, `Planned cloud tool must stay unpriced: ${profile.toolId}`);
+    }
+  }
+  // Representative tier rates by engine complexity.
+  assert.equal(getApprovedToolAccessPrice("discord-fps-calculator")?.subunitsPerSession, 100);
+  assert.equal(getApprovedToolAccessPrice("ocr-tool")?.subunitsPerSession, 500);
+  assert.equal(getApprovedToolAccessPrice("audio-to-text")?.subunitsPerSession, 2_000);
+  assert.equal(getApprovedToolAccessPrice("audio-bitrate-converter")?.subunitsPerSession, 1_000);
+  assert.equal(getApprovedToolAccessPrice("dns-lookup")?.subunitsPerSession, 200);
+  assert.equal(getApprovedToolAccessPrice("video-merger")?.subunitsPerSession, 500);
+  assert.equal(getApprovedToolAccessPrice("a-book")?.subunitsPerSession, 200);
 
   // New local tools without an owner-approved tariff stay unpriced; do not infer their cost.
   for (const profile of expectedLocalProfiles) {
@@ -153,8 +183,9 @@ test("every virtual Developer Studio has its own approved ad-free local tariff",
   }
 });
 
-test("unpriced cloud, unknown and malformed tool IDs never resolve to a local tariff", () => {
-  assert.equal(getApprovedToolAccessPrice("video-merger"), null);
+test("planned, unknown and malformed tool IDs never resolve to a tariff", () => {
+  // video-merger is now priced by its owner-set local-media complexity tier.
+  assert.equal(getApprovedToolAccessPrice("video-merger")?.subunitsPerSession, 500);
   assert.equal(getApprovedToolAccessPrice("ai-provider-chat"), null);
   assert.equal(getApprovedToolAccessPrice("../wallet"), null);
   assert.equal(getApprovedToolAccessPrice(""), null);

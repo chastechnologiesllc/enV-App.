@@ -75,7 +75,8 @@ test("offline signed-allowance policy keeps its separate sensitive-topic restric
 test("all approved local tools have online token prices independently from offline eligibility", () => {
   assert.equal(hasApprovedToolAccessPrice("average-speed-calculator"), true);
   assert.equal(hasApprovedToolAccessPrice("json-formatter"), true);
-  assert.equal(hasApprovedToolAccessPrice("video-merger"), false);
+  // video-merger carries an owner-set complexity-tier price (on-device media).
+  assert.equal(hasApprovedToolAccessPrice("video-merger"), true);
   assert.equal(hasApprovedToolAccessPrice("math-exercise-annuity-future-value-FV"), true);
   assert.equal(hasApprovedToolAccessPrice("camera-studio"), true);
   assert.equal(hasApprovedToolAccessPrice("../wallet"), false);

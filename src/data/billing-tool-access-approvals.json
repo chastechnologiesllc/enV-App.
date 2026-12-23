@@ -1,7 +1,7 @@
 {
   "pricingVersion": "env-tool-access-local-catalog-v2",
-  "approvalBasis": "Owner-directed initial local tariff; category rates are provisional usage prices, not measured device energy or cloud-provider invoice costs.",
-  "toolCount": 9564,
+  "approvalBasis": "Owner-directed initial tariff: generated local class rates for device-local tools, plus complexity tiers (local-light 200, local media/document 500, server media 1000, transcription 2000 subunits) for every remaining active tool so no active tool lacks an approved token price. Rates are provisional usage prices, not measured provider invoices.",
+  "toolCount": 9767,
   "profiles": [
     {
       "toolId": "a-book",
@@ -1687,6 +1687,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "audio-bitrate-converter",
+      "billingKey": "local.media_processing",
+      "subunitsPerSession": 1000,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "audio-calc-studio",
       "billingKey": "local.audio_processing",
       "subunitsPerSession": 1000,
@@ -1849,6 +1858,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "audio-merger",
+      "billingKey": "local.media_processing",
+      "subunitsPerSession": 1000,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "audio-metronome",
       "billingKey": "local.audio_processing",
       "subunitsPerSession": 500,
@@ -1957,6 +1975,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "audio-to-flac-server",
+      "billingKey": "local.media_processing",
+      "subunitsPerSession": 1000,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "audio-to-mono",
       "billingKey": "local.audio_processing",
       "subunitsPerSession": 500,
@@ -1964,6 +1991,24 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "audio-to-mp3-server",
+      "billingKey": "local.media_processing",
+      "subunitsPerSession": 1000,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "audio-to-ogg-server",
+      "billingKey": "local.media_processing",
+      "subunitsPerSession": 1000,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "audio-to-stereo",
@@ -1975,6 +2020,24 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "audio-to-subtitles",
+      "billingKey": "local.transcription",
+      "subunitsPerSession": 2000,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "audio-to-text",
+      "billingKey": "local.transcription",
+      "subunitsPerSession": 2000,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "audio-to-wav",
       "billingKey": "local.audio_processing",
       "subunitsPerSession": 500,
@@ -1982,6 +2045,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "audio-to-wav-server",
+      "billingKey": "local.media_processing",
+      "subunitsPerSession": 1000,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "audio-tone-generator",
@@ -2495,6 +2567,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "batch-file-renamer",
+      "billingKey": "local.general",
+      "subunitsPerSession": 200,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "battery-energy-calculator",
@@ -7690,6 +7771,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "discord-aspect-ratio-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "discord-audio-file-size-calculator",
       "billingKey": "local.audio_processing",
       "subunitsPerSession": 500,
@@ -7724,6 +7814,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "discord-bitrate-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "discord-bpm-helper",
@@ -7771,6 +7870,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "discord-duration-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "discord-engagement-calculator",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -7780,6 +7888,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "discord-export-preset",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "discord-format-guide",
       "billingKey": "local.audio_processing",
       "subunitsPerSession": 500,
@@ -7787,6 +7904,24 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "discord-fps-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "discord-frame-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "discord-group-chat-mockup",
@@ -7987,6 +8122,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "discord-subtitle-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "discord-thumbnail-resizer",
       "billingKey": "local.image_intensive",
       "subunitsPerSession": 500,
@@ -7994,6 +8138,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "discord-thumbnail-size-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "discord-typing-indicator-mockup",
@@ -8021,6 +8174,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "discord-video-size-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "discord-voice-note-mockup",
@@ -8111,6 +8273,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "dns-lookup",
+      "billingKey": "local.network_lookup",
+      "subunitsPerSession": 200,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "docker-beautifier",
@@ -8239,6 +8410,222 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "document-comparison-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "document-compressor",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "document-image-extractor",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "document-merger",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "document-metadata-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "document-page-extractor",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "document-page-numbering-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "document-page-reorder-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "document-print-layout-helper",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "document-screenshot-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "document-splitter",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "document-text-extractor",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "document-watermark-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "docx-comparison-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "docx-compressor",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "docx-image-extractor",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "docx-merger",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "docx-metadata-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "docx-page-extractor",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "docx-page-numbering-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "docx-page-reorder-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "docx-print-layout-helper",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "docx-screenshot-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "docx-splitter",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "docx-text-extractor",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -8246,6 +8633,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "docx-watermark-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "doubling-time-calculator",
@@ -8363,6 +8759,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "duplicate-file-finder",
+      "billingKey": "local.general",
+      "subunitsPerSession": 200,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "duration-calculator",
@@ -9436,6 +9841,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "facebook-aspect-ratio-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "facebook-banner-resizer",
       "billingKey": "local.image_intensive",
       "subunitsPerSession": 500,
@@ -9470,6 +9884,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "facebook-bitrate-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "facebook-caption-generator",
@@ -9526,6 +9949,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "facebook-duration-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "facebook-engagement-calculator",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -9533,6 +9965,33 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "facebook-export-preset",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "facebook-fps-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "facebook-frame-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "facebook-growth-calculator",
@@ -9787,6 +10246,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "facebook-subtitle-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "facebook-thumbnail-resizer",
       "billingKey": "local.image_intensive",
       "subunitsPerSession": 500,
@@ -9821,6 +10289,24 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "facebook-video-downloader",
+      "billingKey": "local.media_processing",
+      "subunitsPerSession": 1000,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "facebook-video-size-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "factorial-calculator",
@@ -10048,6 +10534,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "file-compare",
+      "billingKey": "local.general",
+      "subunitsPerSession": 200,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "file-csv-to-json-converter",
       "billingKey": "local.converter",
       "subunitsPerSession": 100,
@@ -10147,6 +10642,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "file-organizer",
+      "billingKey": "local.general",
+      "subunitsPerSession": 200,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "file-png-to-jpg-converter",
       "billingKey": "local.converter",
       "subunitsPerSession": 100,
@@ -10172,6 +10676,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "file-search",
+      "billingKey": "local.general",
+      "subunitsPerSession": 200,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "file-size-converter",
@@ -10955,6 +11468,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "folder-size-analyzer",
+      "billingKey": "local.general",
+      "subunitsPerSession": 200,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "follow-up-builder",
@@ -13585,6 +14107,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "image-comparison-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "image-compressor",
       "billingKey": "local.image_intensive",
       "subunitsPerSession": 500,
@@ -13745,6 +14276,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "image-image-extractor",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "image-image-file-size-calculator",
@@ -13909,6 +14449,51 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "image-merger",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "image-metadata-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "image-page-extractor",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "image-page-numbering-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "image-page-reorder-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "image-palette",
       "billingKey": "local.image_intensive",
       "subunitsPerSession": 500,
@@ -13916,6 +14501,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "image-print-layout-helper",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "image-resizer",
@@ -13936,6 +14530,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "image-screenshot-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "image-sharpen",
       "billingKey": "local.image_basic",
       "subunitsPerSession": 250,
@@ -13943,6 +14546,24 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "image-splitter",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "image-text-extractor",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "image-upscaler",
@@ -13961,6 +14582,24 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "image-watermark-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "images-to-pdf",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "imessage-chat-mockup",
@@ -14188,6 +14827,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "instagram-aspect-ratio-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "instagram-audio-file-size-calculator",
       "billingKey": "local.audio_processing",
       "subunitsPerSession": 500,
@@ -14231,6 +14879,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "instagram-bitrate-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "instagram-bpm-helper",
@@ -14377,6 +15034,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "instagram-duration-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "instagram-engagement-calculator",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -14386,6 +15052,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "instagram-export-preset",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "instagram-format-guide",
       "billingKey": "local.audio_processing",
       "subunitsPerSession": 500,
@@ -14393,6 +15068,24 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "instagram-fps-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "instagram-frame-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "instagram-growth-calculator",
@@ -14674,6 +15367,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "instagram-subtitle-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "instagram-thumbnail-resizer",
       "billingKey": "local.image_intensive",
       "subunitsPerSession": 500,
@@ -14708,6 +15410,24 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "instagram-video-downloader",
+      "billingKey": "local.media_processing",
+      "subunitsPerSession": 1000,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "instagram-video-size-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "interactive-card-experience-builder",
@@ -16690,6 +17410,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "linkedin-aspect-ratio-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "linkedin-banner-resizer",
       "billingKey": "local.image_intensive",
       "subunitsPerSession": 500,
@@ -16724,6 +17453,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "linkedin-bitrate-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "linkedin-builder",
@@ -16888,6 +17626,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "linkedin-duration-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "linkedin-engagement-calculator",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -16895,6 +17642,33 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "linkedin-export-preset",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "linkedin-fps-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "linkedin-frame-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "linkedin-generator",
@@ -17086,6 +17860,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "linkedin-subtitle-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "linkedin-template",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -17129,6 +17912,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "linkedin-video-size-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "list-generator",
@@ -71743,6 +72535,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "media-backend-checker",
+      "billingKey": "local.video_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "media-capability-checker",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -72517,6 +73318,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "music-downloader",
+      "billingKey": "local.general",
+      "subunitsPerSession": 200,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "music-duet",
       "billingKey": "local.audio_processing",
       "subunitsPerSession": 500,
@@ -73210,6 +74020,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "ocr-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "oh-calculator",
       "billingKey": "local.calculator",
       "subunitsPerSession": 100,
@@ -73795,6 +74614,24 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "password-generator",
+      "billingKey": "local.general",
+      "subunitsPerSession": 200,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "password-strength-checker",
+      "billingKey": "local.general",
+      "subunitsPerSession": 200,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "pattern-builder",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -73912,6 +74749,33 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "pdf-comparison-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "pdf-compressor",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "pdf-image-extractor",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "pdf-merger",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -73948,6 +74812,33 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "pdf-page-numbering-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "pdf-page-reorder-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "pdf-print-layout-helper",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "pdf-rotator",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -73957,6 +74848,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "pdf-screenshot-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "pdf-splitter",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -73964,6 +74864,33 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "pdf-text-extractor",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "pdf-to-word",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "pdf-watermark-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "percent-to-decimal-calculator",
@@ -74614,6 +75541,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "pinterest-aspect-ratio-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "pinterest-banner-resizer",
       "billingKey": "local.image_intensive",
       "subunitsPerSession": 500,
@@ -74641,6 +75577,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "pinterest-bitrate-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "pinterest-caption-helper",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -74659,6 +75604,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "pinterest-duration-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "pinterest-engagement-calculator",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -74666,6 +75620,33 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "pinterest-export-preset",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "pinterest-fps-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "pinterest-frame-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "pinterest-hashtag-helper",
@@ -74794,6 +75775,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "pinterest-subtitle-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "pinterest-thumbnail-resizer",
       "billingKey": "local.image_intensive",
       "subunitsPerSession": 500,
@@ -74803,6 +75793,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "pinterest-thumbnail-size-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "pinterest-username-generator",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -74810,6 +75809,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "pinterest-video-size-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "pipe-volume-calculator",
@@ -75305,6 +76313,123 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "presentation-comparison-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "presentation-compressor",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "presentation-image-extractor",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "presentation-merger",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "presentation-metadata-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "presentation-page-extractor",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "presentation-page-numbering-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "presentation-page-reorder-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "presentation-print-layout-helper",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "presentation-screenshot-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "presentation-splitter",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "presentation-text-extractor",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "presentation-watermark-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "pressure-calculator",
@@ -78997,6 +80122,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "snapchat-aspect-ratio-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "snapchat-banner-resizer",
       "billingKey": "local.image_intensive",
       "subunitsPerSession": 500,
@@ -79022,6 +80156,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "snapchat-bitrate-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "snapchat-caption-helper",
@@ -79060,6 +80203,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "snapchat-duration-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "snapchat-engagement-calculator",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -79067,6 +80219,33 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "snapchat-export-preset",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "snapchat-fps-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "snapchat-frame-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "snapchat-group-chat-mockup",
@@ -79231,6 +80410,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "snapchat-subtitle-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "snapchat-thumbnail-resizer",
       "billingKey": "local.image_intensive",
       "subunitsPerSession": 500,
@@ -79238,6 +80426,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "snapchat-thumbnail-size-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "snapchat-typing-indicator-mockup",
@@ -79265,6 +80462,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "snapchat-video-size-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "snapchat-voice-note-mockup",
@@ -79742,6 +80948,123 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "spreadsheet-comparison-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "spreadsheet-compressor",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "spreadsheet-image-extractor",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "spreadsheet-merger",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "spreadsheet-metadata-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "spreadsheet-page-extractor",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "spreadsheet-page-numbering-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "spreadsheet-page-reorder-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "spreadsheet-print-layout-helper",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "spreadsheet-screenshot-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "spreadsheet-splitter",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "spreadsheet-text-extractor",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "spreadsheet-watermark-tool",
+      "billingKey": "local.document_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "spring-energy-calculator",
@@ -81562,6 +82885,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "tiktok-aspect-ratio-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "tiktok-audio-file-size-calculator",
       "billingKey": "local.audio_processing",
       "subunitsPerSession": 500,
@@ -81605,6 +82937,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "tiktok-bitrate-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "tiktok-bpm-helper",
@@ -81751,6 +83092,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "tiktok-duration-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "tiktok-earnings-estimator",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -81769,6 +83119,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "tiktok-export-preset",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "tiktok-format-guide",
       "billingKey": "local.audio_processing",
       "subunitsPerSession": 500,
@@ -81776,6 +83135,24 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "tiktok-fps-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "tiktok-frame-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "tiktok-growth-calculator",
@@ -82048,6 +83425,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "tiktok-subtitle-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "tiktok-thumbnail-resizer",
       "billingKey": "local.image_intensive",
       "subunitsPerSession": 500,
@@ -82082,6 +83468,24 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "tiktok-video-downloader",
+      "billingKey": "local.media_processing",
+      "subunitsPerSession": 1000,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "tiktok-video-size-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "tile-box-calculator",
@@ -82687,6 +84091,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "twitch-duration-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "twitch-engagement-calculator",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -82696,6 +84109,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "twitch-export-preset",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "twitch-format-guide",
       "billingKey": "local.audio_processing",
       "subunitsPerSession": 500,
@@ -82703,6 +84125,24 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "twitch-fps-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "twitch-frame-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "twitch-growth-calculator",
@@ -82930,6 +84370,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "twitch-subtitle-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "twitch-thumbnail-resizer",
       "billingKey": "local.image_intensive",
       "subunitsPerSession": 500,
@@ -82964,6 +84413,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "twitch-video-size-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "twitter-card-generator",
@@ -83542,6 +85000,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "url-media-inspector",
+      "billingKey": "local.media_processing",
+      "subunitsPerSession": 1000,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "url-minifier",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -84001,6 +85468,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "video-audio-replacer",
+      "billingKey": "local.video_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "video-audio-track-checker",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -84008,6 +85484,24 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "video-audio-volume",
+      "billingKey": "local.video_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "video-bitrate",
+      "billingKey": "local.video_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "video-bitrate-calculator",
@@ -84046,6 +85540,24 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "video-crop",
+      "billingKey": "local.video_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "video-cropper",
+      "billingKey": "local.video_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "video-dimensions-tool",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -84080,6 +85592,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "video-fps",
+      "billingKey": "local.video_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "video-frame-contact-sheet",
@@ -84127,6 +85648,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "video-merger",
+      "billingKey": "local.video_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "video-metadata-json",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -84134,6 +85664,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "video-mute",
+      "billingKey": "local.video_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "video-noise-reducer",
@@ -84154,6 +85693,33 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "video-resize",
+      "billingKey": "local.video_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "video-resolution-presets",
+      "billingKey": "local.video_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "video-rotate",
+      "billingKey": "local.video_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "video-speed-changer",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -84172,6 +85738,60 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "video-to-avi",
+      "billingKey": "local.video_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "video-to-gif",
+      "billingKey": "local.video_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "video-to-mov",
+      "billingKey": "local.video_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "video-to-mp3",
+      "billingKey": "local.video_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "video-to-mp4",
+      "billingKey": "local.video_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "video-to-subtitles",
+      "billingKey": "local.transcription",
+      "subunitsPerSession": 2000,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "video-to-text",
       "billingKey": "local.video_processing",
       "subunitsPerSession": 1000,
@@ -84181,6 +85801,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "video-to-webm",
+      "billingKey": "local.video_processing",
+      "subunitsPerSession": 500,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "video-trimmer",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -84188,6 +85817,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "video-url-downloader",
+      "billingKey": "local.media_processing",
+      "subunitsPerSession": 1000,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "voice-noise-gate",
@@ -84451,6 +86089,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "website-screenshot",
+      "billingKey": "local.network_lookup",
+      "subunitsPerSession": 200,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "websocket-url-builder",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -84640,6 +86287,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "whois-lookup",
+      "billingKey": "local.network_lookup",
+      "subunitsPerSession": 200,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "wifi-qr-generator",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -84802,6 +86458,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "x-aspect-ratio-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "x-banner-resizer",
       "billingKey": "local.image_intensive",
       "subunitsPerSession": 500,
@@ -84836,6 +86501,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "x-bitrate-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "x-caption-generator",
@@ -84973,6 +86647,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "x-duration-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "x-engagement-calculator",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -84980,6 +86663,33 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "x-export-preset",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "x-fps-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "x-frame-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "x-growth-calculator",
@@ -85153,6 +86863,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "x-subtitle-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "x-thumbnail-resizer",
       "billingKey": "local.image_intensive",
       "subunitsPerSession": 500,
@@ -85187,6 +86906,24 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "x-video-downloader",
+      "billingKey": "local.media_processing",
+      "subunitsPerSession": 1000,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "x-video-size-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "xml-beautifier",
@@ -85558,6 +87295,24 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "youtube-aspect-ratio-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "youtube-audio-extractor",
+      "billingKey": "local.media_processing",
+      "subunitsPerSession": 1000,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "youtube-audio-file-size-calculator",
       "billingKey": "local.audio_processing",
       "subunitsPerSession": 500,
@@ -85601,6 +87356,15 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "youtube-bitrate-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "youtube-bpm-helper",
@@ -85693,6 +87457,15 @@
       "pricingBasis": "owner-directed-premium-local-floor"
     },
     {
+      "toolId": "youtube-duration-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "youtube-earnings-estimator",
       "billingKey": "local.general",
       "subunitsPerSession": 200,
@@ -85711,6 +87484,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "youtube-export-preset",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "youtube-format-guide",
       "billingKey": "local.audio_processing",
       "subunitsPerSession": 500,
@@ -85718,6 +87500,24 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "youtube-fps-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "youtube-frame-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "youtube-growth-calculator",
@@ -86017,6 +87817,15 @@
       "pricingBasis": "owner-directed-local-operation-class"
     },
     {
+      "toolId": "youtube-subtitle-helper",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
       "toolId": "youtube-thumbnail-resizer",
       "billingKey": "local.image_basic",
       "subunitsPerSession": 250,
@@ -86060,6 +87869,24 @@
       "pricingVersion": "env-tool-access-local-catalog-v2",
       "adFreeAccessEnabled": true,
       "pricingBasis": "owner-directed-local-operation-class"
+    },
+    {
+      "toolId": "youtube-video-downloader",
+      "billingKey": "local.media_processing",
+      "subunitsPerSession": 1000,
+      "unitLabel": "operation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
+    },
+    {
+      "toolId": "youtube-video-size-calculator",
+      "billingKey": "local.calculator",
+      "subunitsPerSession": 100,
+      "unitLabel": "calculation",
+      "pricingVersion": "env-tool-access-local-catalog-v2",
+      "adFreeAccessEnabled": true,
+      "pricingBasis": "owner-directed-complexity-tier"
     },
     {
       "toolId": "z-score-calculator",

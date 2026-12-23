@@ -258,12 +258,22 @@ for (const profile of approvedPrices) {
   assert.ok(source, `Approved price lacks a server billing profile: ${profile.toolId}`);
   assert.ok(Number.isSafeInteger(profile.subunitsPerSession) && profile.subunitsPerSession > 0, `Invalid approved price: ${profile.toolId}`);
   assert.equal(profile.pricingVersion, approvals.pricingVersion, `Unexpected pricing version: ${profile.toolId}`);
-  assert.ok(source.billingKey.startsWith("local."), `Approved tariff is not local: ${profile.toolId}`);
-  assert.equal(source.pricingMode, "per-unit-hypothesis", `Approved tariff has an unpriced source mode: ${profile.toolId}`);
-  assert.equal(profile.billingKey, source.billingKey, `Tariff billing class mismatch: ${profile.toolId}`);
-  assert.equal(profile.unitLabel, source.unitLabel, `Tariff unit mismatch: ${profile.toolId}`);
-  assert.ok(Number.isSafeInteger(source.provisionalSubunitsPerUnit) && source.provisionalSubunitsPerUnit > 0, `Server profile lacks a valid local operation cost: ${profile.toolId}`);
-  assert.ok(profile.subunitsPerSession >= source.provisionalSubunitsPerUnit, `Tariff underprices its generated class: ${profile.toolId}`);
+  if (profile.pricingBasis === "owner-directed-complexity-tier") {
+    // Owner-directed complexity tiers: explicit flat owner rates on
+    // measured-provider-cost cloud profiles, keeping their own local.* tier
+    // key/unit. The server validator enforces exact tier pairings.
+    assert.equal(source.pricingMode, "measured-provider-cost", `Complexity-tier tariff has an unexpected source mode: ${profile.toolId}`);
+    assert.ok(source.billingKey.startsWith("cloud."), `Complexity-tier tariff is not on a cloud profile: ${profile.toolId}`);
+    assert.ok(profile.billingKey.startsWith("local."), `Complexity-tier tariff lacks its local tier key: ${profile.toolId}`);
+    assert.ok(profile.subunitsPerSession >= 100, `Complexity-tier tariff is below the minimum tier rate: ${profile.toolId}`);
+  } else {
+    assert.ok(source.billingKey.startsWith("local."), `Approved tariff is not local: ${profile.toolId}`);
+    assert.equal(source.pricingMode, "per-unit-hypothesis", `Approved tariff has an unpriced source mode: ${profile.toolId}`);
+    assert.equal(profile.billingKey, source.billingKey, `Tariff billing class mismatch: ${profile.toolId}`);
+    assert.equal(profile.unitLabel, source.unitLabel, `Tariff unit mismatch: ${profile.toolId}`);
+    assert.ok(Number.isSafeInteger(source.provisionalSubunitsPerUnit) && source.provisionalSubunitsPerUnit > 0, `Server profile lacks a valid local operation cost: ${profile.toolId}`);
+    assert.ok(profile.subunitsPerSession >= source.provisionalSubunitsPerUnit, `Tariff underprices its generated class: ${profile.toolId}`);
+  }
 }
 assert.equal(offline.profiles.length, 267, "The separately instrumented signed offline allowance cohort remains at 267 tools.");
 
