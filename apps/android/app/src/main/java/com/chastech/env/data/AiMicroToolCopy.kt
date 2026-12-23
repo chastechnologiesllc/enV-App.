@@ -28,7 +28,7 @@ internal object AiMicroToolCopy {
         "prompt-improver" to "Refine a supplied prompt for clarity, context, and useful instructions.",
         "pros-cons-generator" to "Organize supplied options into a balanced list of pros and cons.",
         "resume-bullet-generator" to "Turn a work accomplishment into a concise résumé bullet.",
-        "rewrite-helper" to "Rewrite supplied text in a selected tone while retaining its intended meaning.",
+        "rewrite-helper" to "Prepare a tone-labelled review draft from supplied text.",
         "shorten-helper" to "Condense supplied text while preserving its main points.",
         "social-hook-generator" to "Draft opening hooks for social content from a topic and audience.",
         "tiktok-caption-helper" to "Create TikTok caption options from a video topic and preferred style.",
