@@ -200,6 +200,23 @@ const readTracks = () =>
   );
 try {
   await page.goto(base + "/tools/audio/song-metadata-analyzer");
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('[role="dialog"][aria-label="Cookie preferences"]');
+    try { return panel !== null || localStorage.getItem("env.cookie-preferences.seen.v3") === "1"; }
+    catch { return panel !== null; }
+  }, null, { timeout: 10000 });
+  const cookiePreferences = page.getByRole("dialog", { name: "Cookie preferences" });
+  if (await cookiePreferences.count()) {
+    await cookiePreferences.getByRole("button", { name: "Reject optional", exact: true }).click();
+    await cookiePreferences.waitFor({ state: "hidden", timeout: 5000 });
+  }
+  await page.waitForFunction(() =>
+    document.documentElement.dataset.envToolHydrated === "song-metadata-analyzer" ||
+    document.querySelector('[aria-label="Tool access required"]') !== null,
+  null, { timeout: 30000 });
+  if (await page.getByRole("dialog", { name: "Tool access required" }).count()) {
+    throw new Error("The mandatory Tool access required dialog is active. AI Music Sandbox execution was not tested; configure a legitimate authorized CI session and billing fixture instead of bypassing the production gate.");
+  }
   await waitUI();
   assert.equal(await scope.getByRole("button", { name: "Blank record" }).count(), 0);
   assert.equal(await scope.getByRole("button", { name: "Export", exact: true }).count(), 0);

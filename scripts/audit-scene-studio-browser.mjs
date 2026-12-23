@@ -194,6 +194,11 @@ try {
   });
 
   await page.goto(origin + route, { waitUntil: "load", timeout: 120000 });
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('[role="dialog"][aria-label="Cookie preferences"]');
+    try { return panel !== null || localStorage.getItem("env.cookie-preferences.seen.v3") === "1"; }
+    catch { return panel !== null; }
+  }, null, { timeout: 10000 });
   const cookiePreferences = page.getByRole("dialog", { name: "Cookie preferences" });
   if (await cookiePreferences.count()) {
     await cookiePreferences.getByRole("button", { name: "Reject optional", exact: true }).click();

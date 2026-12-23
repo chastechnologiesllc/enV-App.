@@ -344,6 +344,11 @@ async function waitForAppHydration(page, toolId) {
 }
 
 async function resolveFirstVisitConsent(page) {
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('[role="dialog"][aria-label="Cookie preferences"]');
+    try { return panel !== null || localStorage.getItem("env.cookie-preferences.seen.v3") === "1"; }
+    catch { return panel !== null; }
+  }, null, { timeout: 10000 });
   const consent = page.getByRole("dialog", { name: "Cookie preferences" });
   if (await consent.count()) {
     await consent.getByRole("button", { name: "Reject optional", exact: true }).click();
@@ -446,6 +451,9 @@ try {
       const heading = (await page.locator("h1").first().textContent())?.trim() ?? "";
       assert(heading === tool.name, `Expected heading "${tool.name}", received "${heading}".`);
       await waitForAppHydration(page, tool.id);
+      if (await page.getByRole("dialog", { name: "Tool access required" }).count()) {
+        throw new Error("The mandatory Tool access required dialog is active. Converter execution was not tested; configure a legitimate authorized CI session and billing fixture rather than bypassing the production gate.");
+      }
       await testSharedToolUi(page, tool, result);
       if (engine.type === "converter") await testConverter(page, tool, engine, unitModule, result);
       else if (engine.type === "file-converter") await testFileConverter(page, tool, engine, imageFixtures, result);
