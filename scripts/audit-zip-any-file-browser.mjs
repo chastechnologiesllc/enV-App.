@@ -193,6 +193,31 @@ try {
   assert.equal(blockedPickerFiles.get("fallback.txt"), "blocked save picker falls back to a normal browser download");
   await page.getByRole("status").filter({ hasText: "Your ZIP archive is ready." }).waitFor();
 
+  // Regression: picker resolves but createWritable() is rejected (expired
+  // activation / platform policy). This must fall back to a browser download,
+  // never surface "Failed to execute 'createWritable' ... not allowed".
+  await page.getByRole("tab", { name: "Compress" }).click();
+  await page.evaluate(() => {
+    Object.defineProperty(window, "showSaveFilePicker", {
+      configurable: true,
+      value: async () => ({
+        createWritable: async () => { throw new DOMException("The request is not allowed by the user agent or the platform in the current context.", "NotAllowedError"); },
+      }),
+    });
+  });
+  await fileInput.setInputFiles({
+    name: "writable-fallback.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("createWritable rejection falls back to a browser download"),
+  });
+  await page.getByText("1 file", { exact: false }).waitFor();
+  const writableFallbackPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Create ZIP archive" }).click();
+  const writableFallback = await writableFallbackPromise;
+  const writableFallbackFiles = await inspectZip(await readDownload(writableFallback));
+  assert.equal(writableFallbackFiles.get("writable-fallback.txt"), "createWritable rejection falls back to a browser download");
+  await page.getByRole("status").filter({ hasText: "Your ZIP archive is ready." }).waitFor();
+
   assert.deepEqual(localWriteRequests, [], "Compression and extraction do not send files to application APIs");
   writeToolAuditReport({
     auditId: "zip-any-file-browser",
@@ -215,6 +240,7 @@ try {
       "save picker is requested during active user activation",
       "extraction folder picker is requested during active user activation",
       "a blocked save picker falls back to a normal browser download",
+      "a rejected createWritable falls back to a normal browser download",
       "ZIP CRC checks pass",
       "compression and extraction make no application API write requests",
     ],

@@ -2,5 +2,6 @@
   "VITE_AUTH_ENABLED": "false",
   "VITE_AUTH_EMAIL_ENABLED": "false",
   "VITE_AUTH_GOOGLE_ENABLED": "false",
-  "VITE_AUTH_APPLE_ENABLED": "false"
+  "VITE_AUTH_APPLE_ENABLED": "false",
+  "VITE_ADSTERRA_ENABLED": "true"
 }

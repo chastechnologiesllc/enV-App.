@@ -10,8 +10,24 @@ export function getAdsterraTokenFallback(): boolean {
   }
 }
 
+/**
+ * Codes where the token route cannot currently unlock the tool for reasons
+ * outside the visitor's control. Falling back to the ad-supported route is
+ * safe for each of them: no tokens were reserved for BILLING_NOT_ACTIVE,
+ * TOOL_PRICE_NOT_APPROVED, UNKNOWN_TOOL or INTERNAL_ERROR, and an
+ * INSUFFICIENT_CREDITS result is a confirmed empty/insufficient balance.
+ * Auth and validation failures never fall back to ads.
+ */
+const AD_FALLBACK_ERROR_CODES = new Set([
+  "INSUFFICIENT_CREDITS",
+  "BILLING_NOT_ACTIVE",
+  "TOOL_PRICE_NOT_APPROVED",
+  "UNKNOWN_TOOL",
+  "INTERNAL_ERROR",
+]);
+
 export function shouldAutoFallbackToAdsterra(errorCode: string | undefined, enabled: boolean, tokenOnlyAccess: boolean): boolean {
-  return errorCode === "INSUFFICIENT_CREDITS" && enabled && !tokenOnlyAccess;
+  return Boolean(errorCode && AD_FALLBACK_ERROR_CODES.has(errorCode)) && enabled && !tokenOnlyAccess;
 }
 
 export function setAdsterraTokenFallback(enabled: boolean): boolean {

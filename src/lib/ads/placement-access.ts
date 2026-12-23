@@ -80,6 +80,12 @@ export function waitForVisibleAdsterraFrame(
 /**
  * Wait for a placement script to load and for enV to observe its visible frame.
  * A blocked script, hidden iframe, missing frame, or timeout fails closed.
+ *
+ * A provider "loaded" event is dispatched from a component effect, so the
+ * frame can lag the event by a few frames while React commits the placement
+ * slot. Poll briefly after a loaded event (and at timeout) instead of
+ * discarding a real load because the visibility probe raced the render.
+ * A load event alone still never unlocks: a visible frame is required.
  */
 export function waitForAdsterraPlacement(
   target: EventTarget,
@@ -89,20 +95,38 @@ export function waitForAdsterraPlacement(
   return new Promise((resolve) => {
     let settled = false;
     let timeout: ReturnType<typeof setTimeout> | null = null;
+    let poll: ReturnType<typeof setInterval> | null = null;
+    let loadSignalledAt = 0;
     const finish = (loaded: boolean) => {
       if (settled) return;
       settled = true;
       if (timeout !== null) clearTimeout(timeout);
+      if (poll !== null) clearInterval(poll);
       target.removeEventListener(ADSTERRA_PLACEMENT_LOADED_EVENT, onLoaded);
       target.removeEventListener(ADSTERRA_PLACEMENT_FAILED_EVENT, onFailed);
       resolve(loaded);
     };
-    const onLoaded = () => finish(isAlreadyLoaded());
+    const probe = () => {
+      if (isAlreadyLoaded()) { finish(true); return true; }
+      return false;
+    };
+    const onLoaded = () => {
+      if (probe()) return;
+      loadSignalledAt = Date.now();
+      if (poll === null) {
+        poll = setInterval(() => {
+          if (probe()) return;
+          // Give the provider frame a bounded grace window after the load
+          // event, then fail closed if nothing visible ever appeared.
+          if (Date.now() - loadSignalledAt >= 3_000) finish(false);
+        }, 100);
+      }
+    };
     // A single placement can be blocked while another placement on the page still loads.
-    const onFailed = () => { if (isAlreadyLoaded()) finish(true); };
+    const onFailed = () => { probe(); };
     target.addEventListener(ADSTERRA_PLACEMENT_LOADED_EVENT, onLoaded, { once: true });
     target.addEventListener(ADSTERRA_PLACEMENT_FAILED_EVENT, onFailed, { once: true });
-    if (isAlreadyLoaded()) { finish(true); return; }
-    timeout = setTimeout(() => finish(isAlreadyLoaded()), Math.max(0, timeoutMs));
+    if (probe()) return;
+    timeout = setTimeout(() => finish(probe() ? true : false), Math.max(0, timeoutMs));
   });
 }

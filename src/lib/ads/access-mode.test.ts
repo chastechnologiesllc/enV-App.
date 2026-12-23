@@ -54,12 +54,19 @@ test("Adsterra fallback preference fails safely when browser storage is unavaila
 });
 
 
-test("automatic Adsterra fallback is limited to confirmed insufficient token balances", () => {
+test("automatic Adsterra fallback covers token-route failures outside the visitor's control", () => {
   assert.equal(shouldAutoFallbackToAdsterra("INSUFFICIENT_CREDITS", true, false), true);
   assert.equal(shouldAutoFallbackToAdsterra("INSUFFICIENT_CREDITS", false, false), false);
   assert.equal(shouldAutoFallbackToAdsterra("INSUFFICIENT_CREDITS", true, true), false);
-  assert.equal(shouldAutoFallbackToAdsterra("INTERNAL_ERROR", true, false), false);
+  // No tokens are reserved for these outcomes, so the ad-supported route is safe.
+  assert.equal(shouldAutoFallbackToAdsterra("BILLING_NOT_ACTIVE", true, false), true);
+  assert.equal(shouldAutoFallbackToAdsterra("TOOL_PRICE_NOT_APPROVED", true, false), true);
+  assert.equal(shouldAutoFallbackToAdsterra("UNKNOWN_TOOL", true, false), true);
+  assert.equal(shouldAutoFallbackToAdsterra("INTERNAL_ERROR", true, false), true);
+  assert.equal(shouldAutoFallbackToAdsterra("BILLING_NOT_ACTIVE", true, true), false);
+  // Auth and validation failures never fall back to ads.
   assert.equal(shouldAutoFallbackToAdsterra("AUTH_REQUIRED", true, false), false);
+  assert.equal(shouldAutoFallbackToAdsterra("INVALID_TOOL", true, false), false);
   assert.equal(shouldAutoFallbackToAdsterra(undefined, true, false), false);
 });
 

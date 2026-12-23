@@ -50,6 +50,16 @@ test("a provider load event alone cannot unlock access without a visible placeme
   assert.equal(await pending, false);
 });
 
+test("a load event racing the frame render still unlocks once the frame appears", async () => {
+  const target = new EventTarget();
+  let visible = false;
+  const pending = waitForAdsterraPlacement(target, 2_000, () => visible);
+  target.dispatchEvent(new Event(ADSTERRA_PLACEMENT_LOADED_EVENT));
+  // Frame appears shortly after the event (React commit / provider swap).
+  setTimeout(() => { visible = true; }, 250);
+  assert.equal(await pending, true);
+});
+
 function fakeVisiblePlacement(options: { src?: string; width?: number; height?: number; display?: string; visibility?: string; opacity?: string }) {
   const placement = {
     parentElement: null,

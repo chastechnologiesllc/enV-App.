@@ -421,24 +421,29 @@ export function AudioConvertWorkspace({ initialFile }: { initialFile?: File }) {
     }
 
     // Request the save picker synchronously from this click, before starting ZIP work.
+    // Chain createWritable() onto the picker promise here, while transient user
+    // activation is still active: browsers reject a createWritable() that is only
+    // requested after the picker dialog finishes ("The request is not allowed by
+    // the user agent or the platform in the current context").
     const picker = (window as AudioConvertWindow).showSaveFilePicker;
-    let saveHandlePromise: Promise<AudioConvertSaveFileHandle> | null = null;
+    let saveWritablePromise: Promise<WritableStream<Uint8Array>> | null = null;
     if (picker) {
       try {
-        saveHandlePromise = picker.call(window, {
+        const saveHandlePromise = picker.call(window, {
           suggestedName: "audio-converted.zip",
           types: [{ description: "ZIP archive", accept: { "application/zip": [".zip"] } }],
         });
+        saveWritablePromise = saveHandlePromise.then((handle) => handle.createWritable());
       } catch (cause) {
-        saveHandlePromise = Promise.reject(cause);
+        saveWritablePromise = Promise.reject(cause);
       }
     }
-    void createAndDownloadZip(entries, saveHandlePromise);
+    void createAndDownloadZip(entries, saveWritablePromise);
   };
 
   const createAndDownloadZip = async (
     entries: Array<{ name: string; blob: Blob }>,
-    saveHandlePromise: Promise<AudioConvertSaveFileHandle> | null,
+    saveWritablePromise: Promise<WritableStream<Uint8Array>> | null,
   ) => {
     if (!entries.length || archiving) return;
     setError("");
@@ -453,24 +458,24 @@ export function AudioConvertWorkspace({ initialFile }: { initialFile?: File }) {
     let savedToFile = false;
 
     try {
-      let handle: AudioConvertSaveFileHandle | null = null;
-      if (saveHandlePromise) {
+      if (saveWritablePromise) {
         try {
-          handle = await saveHandlePromise;
+          output = await saveWritablePromise;
+          savedToFile = true;
         } catch (cause) {
           if (isSavePickerAbortError(cause)) {
             setNotice("ZIP saving was cancelled.");
             return;
           }
           if (!isSavePickerPermissionError(cause)) throw cause;
-          setNotice("The save dialog was blocked. Preparing a normal browser download.");
+          if (totalBytes > MAX_BROWSER_BUFFER_BYTES) {
+            throw new Error("Your browser blocked direct file writing and cannot safely buffer this batch in memory. Open enV in Chrome or Edge and try again.");
+          }
+          setNotice("Direct saving was blocked by your browser. Preparing a normal browser download.");
         }
       }
 
-      if (handle) {
-        output = await handle.createWritable();
-        savedToFile = true;
-      } else {
+      if (!output) {
         if (totalBytes > MAX_BROWSER_BUFFER_BYTES) {
           throw new Error("This batch is too large for a safe in-memory ZIP download in this browser. Open enV in Chrome or Edge and use Save file to package the entire batch.");
         }

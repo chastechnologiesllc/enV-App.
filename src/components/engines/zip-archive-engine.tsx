@@ -56,6 +56,7 @@ async function createNonOverwritingFile(parent: DirectoryHandle, requested: stri
 
 function errorMessage(error: unknown): string {
   if (error instanceof DOMException && error.name === "AbortError") return "The operation was cancelled.";
+  if (isPickerPermissionError(error)) return "Your browser blocked direct file writing. Try again from Chrome or Edge, or use a browser download instead.";
   return error instanceof Error ? error.message : "The archive could not be processed. Check the file and try again.";
 }
 
@@ -89,22 +90,27 @@ export function ZipArchiveEngine() {
     if (!files.length || busy) return;
 
     // The browser requires the save picker to be requested synchronously from this click.
+    // Chain createWritable() onto the picker promise here, while transient user
+    // activation is still active: browsers reject a createWritable() that is only
+    // requested after the user finishes with the picker dialog ("The request is
+    // not allowed by the user agent or the platform in the current context").
     const picker = archiveWindow().showSaveFilePicker;
-    let saveHandlePromise: Promise<SaveFileHandle> | null = null;
+    let saveWritablePromise: Promise<WritableStream<Uint8Array>> | null = null;
     if (picker) {
       try {
-        saveHandlePromise = picker.call(window, {
+        const saveHandlePromise = picker.call(window, {
           suggestedName: `${archiveName.trim() || "enV-archive"}.zip`,
           types: [{ description: "ZIP archive", accept: { "application/zip": [".zip"] } }],
         });
+        saveWritablePromise = saveHandlePromise.then((handle) => handle.createWritable());
       } catch (cause) {
-        saveHandlePromise = Promise.reject(cause);
+        saveWritablePromise = Promise.reject(cause);
       }
     }
-    void createArchive(saveHandlePromise);
+    void createArchive(saveWritablePromise);
   }
 
-  async function createArchive(saveHandlePromise: Promise<SaveFileHandle> | null) {
+  async function createArchive(saveWritablePromise: Promise<WritableStream<Uint8Array>> | null) {
     if (!files.length || busy) return;
     setError("");
     setStatus("");
@@ -115,23 +121,29 @@ export function ZipArchiveEngine() {
     let hasDiskHandle = false;
     const bufferedChunks: Uint8Array[] = [];
     try {
-      let handle: SaveFileHandle | null = null;
-      if (saveHandlePromise) {
+      if (saveWritablePromise) {
         try {
-          handle = await saveHandlePromise;
+          output = await saveWritablePromise;
+          hasDiskHandle = true;
         } catch (cause) {
+          // A picker abort, a blocked picker, or a rejected createWritable()
+          // must never surface as a dead end when the archive can safely be
+          // buffered and delivered as an ordinary browser download.
+          if (cause instanceof DOMException && cause.name === "AbortError") {
+            setStatus("Saving was cancelled.");
+            setBusy(false);
+            telemetry?.finish("failure", "ZIP_SAVE_CANCELLED");
+            return;
+          }
           if (!isPickerPermissionError(cause)) throw cause;
           if (totalBytes > MAX_BROWSER_BUFFER_BYTES) {
-            throw new Error("Your browser blocked the save dialog and cannot safely buffer an archive larger than 256 MB. Open enV in Chrome or Edge and try again.");
+            throw new Error("Your browser blocked direct file writing and cannot safely buffer an archive larger than 256 MB. Open enV in Chrome or Edge and try again.");
           }
-          setStatus("The save dialog was unavailable. Preparing a browser download instead.");
+          setStatus("Direct saving was blocked by your browser. Preparing a browser download instead.");
         }
       }
 
-      if (handle) {
-        output = await handle.createWritable();
-        hasDiskHandle = true;
-      } else {
+      if (!output) {
         if (totalBytes > MAX_BROWSER_BUFFER_BYTES) {
           throw new Error("This browser cannot safely buffer archives larger than 256 MB. Use a browser with direct file saving or the native enV app.");
         }
@@ -265,7 +277,37 @@ export function ZipArchiveEngine() {
           let parent = destination;
           for (const folder of parts.slice(0, -1)) parent = await parent.getDirectoryHandle(folder, { create: true });
           const fileHandle = await createNonOverwritingFile(parent, parts[parts.length - 1]);
-          const writable = await fileHandle.createWritable();
+          // createWritable() can be rejected once transient activation expires
+          // (after folder traversal). Fall back to a browser download for this
+          // file instead of failing the whole extraction with the raw error.
+          let writable: WritableStream<Uint8Array> | null = null;
+          try {
+            writable = await fileHandle.createWritable();
+          } catch (cause) {
+            if (!isPickerPermissionError(cause)) throw cause;
+            if ((item.entry.uncompressedSize || 0) > MAX_BROWSER_BUFFER_BYTES) {
+              throw new Error("Your browser blocked writing to the selected folder and this file is too large for a browser download. Open enV in Chrome or Edge and try again.");
+            }
+            setStatus(`Direct saving was blocked for ${item.path}. Downloading it instead.`);
+          }
+          if (!writable) {
+            const chunks: Uint8Array[] = [];
+            const downloadWritable = new WritableStream<Uint8Array>({
+              write(chunk) {
+                actualExpandedBytes += chunk.byteLength;
+                if (actualExpandedBytes > MAX_BROWSER_BUFFER_BYTES) throw new Error("This archive expands beyond the browser's safe download limit.");
+                chunks.push(chunk.slice());
+              },
+            });
+            await item.entry.getData(downloadWritable, {
+              checkCrc32: true,
+              onprogress: (current: number) => {
+                const fraction = totalUncompressed ? (completedBytes + current) / totalUncompressed : 1;
+                setProgress(Math.min(99, Math.round(fraction * 100)));
+              },
+            });
+            downloadBlob(blobFromChunks(chunks), parts[parts.length - 1] || "extracted-file");
+          } else {
           const meter = new TransformStream<Uint8Array, Uint8Array>({
             transform(chunk, controller) {
               actualExpandedBytes += chunk.byteLength;
@@ -289,6 +331,7 @@ export function ZipArchiveEngine() {
             try { await meter.writable.abort(cause); } catch { /* The extraction stream may already be closed. */ }
             try { await writable.abort(cause); } catch { /* The destination may already be closed. */ }
             throw cause;
+          }
           }
         }
         completedBytes += item.entry.uncompressedSize || 0;

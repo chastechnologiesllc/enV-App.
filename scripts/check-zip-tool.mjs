@@ -28,6 +28,8 @@ const extractClickHandler = zipEngine.slice(zipEngine.indexOf("function handleEx
 assert.ok(saveClickHandler.includes("showSaveFilePicker") && saveClickHandler.includes("picker.call(window"), "Save picker is requested directly from the Create ZIP click handler.");
 assert.ok(extractClickHandler.includes("showDirectoryPicker") && extractClickHandler.includes("picker.call(window"), "Folder picker is requested directly from the Extract click handler.");
 assert.match(zipEngine, /isPickerPermissionError/);
+assert.match(zipEngine, /\.then\(\(handle\) => handle\.createWritable\(\)\)/, "createWritable must be chained onto the picker promise while user activation is active, not requested after the dialog.");
+assert.match(zipEngine, /Direct saving was blocked/, "A rejected createWritable must fall back to a browser download instead of surfacing the raw platform error.");
 assert.match(zipEngine, /MAX_EXTRACT_BYTES/);
 assert.match(androidCatalog, /withZipArchive/);
 assert.match(androidMain, /NativeZipArchiveScreen/);

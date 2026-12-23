@@ -183,13 +183,24 @@ export function ToolShell({
       : offlineAllowanceAccessAvailable);
 
 
-  // Revoke an ad-backed unlock if an extension later hides/removes the frame.
-  // The same check also runs before each execution entry point below.
+  // Revoke an ad-backed unlock only if an extension later hides/removes the
+  // frame for a sustained period. Providers routinely swap/re-render frames,
+  // so a single missed visibility probe must not instantly re-lock a tool
+  // that was legitimately unlocked ("ads are not loading" loop). The same
+  // check also runs before each execution entry point below.
+  const adHiddenSinceRef = useRef<number | null>(null);
   useEffect(() => {
     if (toolAccessMode !== "ads" || !toolAccessUnlocked) return;
     const verifyVisibleAd = () => {
       if (document.visibilityState !== "visible") return;
-      if (adsterraPlacementLoaded && hasVisibleAdsterraPlacement(document)) return;
+      if (adsterraPlacementLoaded && hasVisibleAdsterraPlacement(document)) {
+        adHiddenSinceRef.current = null;
+        return;
+      }
+      const now = Date.now();
+      if (adHiddenSinceRef.current === null) adHiddenSinceRef.current = now;
+      if (now - adHiddenSinceRef.current < 10_000) return;
+      adHiddenSinceRef.current = null;
       setAdsterraLoadFailed(true);
       setAdsterraPlacementLoaded(false);
       setToolAccessUnlocked(false);
@@ -247,7 +258,11 @@ export function ToolShell({
   }, [accessUser, applicationOnline, tokenAccessAvailable, toolAccessMode, toolAccessFailure]);
 
   useEffect(() => {
-    if (accessUser && tokenAccessAvailable && adsterraFallbackEnabled && toolAccessFailure === "insufficient_tokens") {
+    // Any token-route failure (empty balance, billing temporarily inactive,
+    // price not approved, or a transient verification error) falls back to
+    // the ad-supported route when the visitor has opted in. Without this the
+    // gate dead-ends on "We couldn't verify access" even though ads work.
+    if (accessUser && tokenAccessAvailable && adsterraFallbackEnabled && toolAccessFailure) {
       setForceAdsterraFallback(true);
     }
   }, [accessUser, tokenAccessAvailable, adsterraFallbackEnabled, toolAccessFailure]);
@@ -298,6 +313,24 @@ export function ToolShell({
   const updateToolAccessFailure = useCallback((reason: ToolAccessFailureReason | null) => {
     setToolAccessFailure(reason);
   }, []);
+
+  // Execution handlers consult this before blocking: a provider frame that is
+  // momentarily not visible (re-render/swap) must not revoke a valid unlock.
+  // Only a frame hidden for the full grace window revokes, matching the effect.
+  const revokeAdsIfHiddenLongEnough = () => {
+    if (adsterraPlacementLoaded && hasVisibleAdsterraPlacement(document)) {
+      adHiddenSinceRef.current = null;
+      return;
+    }
+    const now = Date.now();
+    if (adHiddenSinceRef.current === null) adHiddenSinceRef.current = now;
+    if (now - adHiddenSinceRef.current < 10_000) return;
+    adHiddenSinceRef.current = null;
+    setAdsterraLoadFailed(true);
+    setAdsterraPlacementLoaded(false);
+    setToolAccessUnlocked(false);
+    setToolAccessMode(null);
+  };
 
   const accessBlockedMessage = () => {
     if (!applicationOnline) return "enV can't be reached right now. Check your connection or retry.";
@@ -765,6 +798,29 @@ export function ToolShell({
     }
 
     if (tokenAccessAvailable && toolAccessFailure === "verification_failed") {
+      // When ads are a qualified route, verification failures (billing
+      // temporarily inactive, price pending, transient errors) must offer
+      // the working ad-supported path instead of a retry-only dead end.
+      if (adsterraQualified && (!adsterraFallbackEnabled || adsterraConsent !== "granted")) {
+        return {
+          ...base,
+          showRetryTokens: true,
+          showWallet: true,
+          showEnableAds: true,
+          title: "We couldn't verify access",
+          message: "Retry, add tokens, or enable ads to continue.",
+        };
+      }
+      if (adsterraQualified && adsterraLoadFailed) {
+        return {
+          ...base,
+          showRetryTokens: true,
+          showWallet: true,
+          showRetryAds: true,
+          title: "We couldn't verify access",
+          message: "Retry, add tokens, allow ads in your browser, or retry ads to continue.",
+        };
+      }
       return {
         ...base,
         showRetryTokens: true,
@@ -954,12 +1010,7 @@ export function ToolShell({
               (!toolAccessCurrentlyUnlocked ||
                 (toolAccessMode === "ads" && (!adsterraPlacementLoaded || !hasVisibleAdsterraPlacement(document))))
             ) {
-              if (toolAccessMode === "ads") {
-                setAdsterraLoadFailed(true);
-                setAdsterraPlacementLoaded(false);
-                setToolAccessUnlocked(false);
-                setToolAccessMode(null);
-              }
+              if (toolAccessMode === "ads") revokeAdsIfHiddenLongEnough();
               blockToolAction(event);
               return;
             }
@@ -973,12 +1024,7 @@ export function ToolShell({
             (!toolAccessCurrentlyUnlocked ||
               (toolAccessMode === "ads" && (!adsterraPlacementLoaded || !hasVisibleAdsterraPlacement(document))))
           ) {
-            if (toolAccessMode === "ads") {
-              setAdsterraLoadFailed(true);
-              setAdsterraPlacementLoaded(false);
-              setToolAccessUnlocked(false);
-              setToolAccessMode(null);
-            }
+            if (toolAccessMode === "ads") revokeAdsIfHiddenLongEnough();
             blockToolAction(event);
             return;
           }
@@ -993,12 +1039,7 @@ export function ToolShell({
               (!toolAccessCurrentlyUnlocked ||
                 (toolAccessMode === "ads" && (!adsterraPlacementLoaded || !hasVisibleAdsterraPlacement(document))))
             ) {
-              if (toolAccessMode === "ads") {
-                setAdsterraLoadFailed(true);
-                setAdsterraPlacementLoaded(false);
-                setToolAccessUnlocked(false);
-                setToolAccessMode(null);
-              }
+              if (toolAccessMode === "ads") revokeAdsIfHiddenLongEnough();
               blockToolAction(event);
               return;
             }
@@ -1011,12 +1052,7 @@ export function ToolShell({
             (!toolAccessCurrentlyUnlocked ||
               (toolAccessMode === "ads" && (!adsterraPlacementLoaded || !hasVisibleAdsterraPlacement(document))))
           ) {
-            if (toolAccessMode === "ads") {
-              setAdsterraLoadFailed(true);
-              setAdsterraPlacementLoaded(false);
-              setToolAccessUnlocked(false);
-              setToolAccessMode(null);
-            }
+            if (toolAccessMode === "ads") revokeAdsIfHiddenLongEnough();
             blockToolAction(event);
             return;
           }

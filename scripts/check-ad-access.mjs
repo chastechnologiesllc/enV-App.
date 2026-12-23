@@ -33,6 +33,7 @@ const sharedTokenTools = JSON.parse(read("apps/shared/token-access-tools.json"))
 const packageJson = JSON.parse(read("package.json"));
 const tokenPriceExporter = read("scripts/export-token-access-prices.mjs");
 const env = read(".env.example");
+const appEnv = read(".enV/app-env.json");
 const adsTxt = read("public/ads.txt");
 const androidAds = read("apps/android/app/src/main/java/com/chastech/env/NativeAds.kt");
 const androidAdsPolicyTests = read("apps/android/app/src/test/java/com/chastech/env/NativeAdsPolicyTest.kt");
@@ -125,7 +126,7 @@ assert.match(gate, /tokenAccessAvailable: boolean/, "The access gate must model 
 assert.match(gate, /autoUseTokens/, "Signed-in users with approved prices must receive automatic token-first access.");
 assert.match(gate, /onTokenFallbackToAds/, "Insufficient token balances may use the configured Adsterra fallback.");
 assert.match(gate, /shouldAutoFallbackToAdsterra\(result\.errorCode, allowAdFallbackRef\.current, tokenOnlyAccess\)/, "Automatic ad fallback must use the latest explicit preference after a confirmed insufficient balance.");
-assert.match(accessMode, /errorCode === "INSUFFICIENT_CREDITS" && enabled && !tokenOnlyAccess/, "Reservation and authentication failures must never silently switch a signed-in user to ads.");
+assert.match(accessMode, /AD_FALLBACK_ERROR_CODES/, "Automatic ad fallback must be limited to token-route failures that reserve no tokens; auth and validation failures never fall back to ads.");
 assert.match(gate, /return null;/, "The access controller must have no visible UI.");
 assert.doesNotMatch(gate, /<section|<button|<Link|<dialog/, "The access controller must not render a card, chooser, or popup.");
 assert.doesNotMatch(gate, /Create an enV account|Add enV tokens in Wallet|Continue with enV tokens|Allow ads and continue|Continue with Adsterra|Allow Adsterra/i, "The hidden access controller must not contain visible access messages or provider labels.");
@@ -167,6 +168,10 @@ assert.match(placementAccess, /rect\.width > 1 && rect\.height > 1/, "An ad fram
 assert.match(placementAccess, /source\.origin !== ownOrigin/, "Only a third-party ad frame can satisfy ad-backed access.");
 assert.match(adsterraView, /waitForVisibleAdsterraFrame/, "A script load alone cannot be treated as a rendered placement.");
 assert.match(shell, /hasVisibleAdsterraPlacement\(document\)/, "The tool gate must revalidate ad visibility before and during access.");
+assert.match(shell, /revokeAdsIfHiddenLongEnough/, "Execution handlers must not instantly revoke an ad unlock for a momentarily hidden provider frame.");
+assert.match(shell, /toolAccessFailure\) \{\s*setForceAdsterraFallback\(true\)/, "Any token-route failure must fall back to ads for opted-in signed-in users instead of dead-ending.");
+assert.match(accessMode, /BILLING_NOT_ACTIVE/, "Billing-inactive token failures must be eligible for the ad-supported fallback route.");
+assert.match(placementAccess, /loadSignalledAt/, "Placement waiting must tolerate the render race between a provider load event and its visible frame.");
 assert.match(adsterraView, /dataset\.envAdsterraLoaded = "true"/, "Loaded placement state must be observable if the script loaded before the gate subscribes.");
 assert.match(shell, /waitForAdsterraPlacement\(/, "Ad-supported access unlocks only after the placement waiter confirms a successful load.");
 assert.match(shell, /setAccessAttemptNonce\(\(value\) => value \+ 1\)/, "A new token reservation is retried only after the user attempts a blocked action.");
@@ -262,7 +267,8 @@ for (const profile of approvedPrices) {
 }
 assert.equal(offline.profiles.length, 267, "The separately instrumented signed offline allowance cohort remains at 267 tools.");
 
-assert.match(env, /VITE_ADSTERRA_ENABLED=false/, "The checked-in Adsterra flag must remain off by default.");
+assert.match(env, /VITE_ADSTERRA_ENABLED=true/, "Adsterra must be enabled by default so qualified tools can unlock through visible advertising.");
+assert.match(appEnv, /"VITE_ADSTERRA_ENABLED": "true"/, "The shipped app environment must enable Adsterra for every build routed through with-app-env.");
 assert.doesNotMatch(env, /VITE_AD_ACCESS_GATE_ENABLED/, "No Web build flag may disable active tool monetization.");
 assert.doesNotMatch(env, /VITE_ADSENSE_|VITE_ADS_ENABLED|VITE_GAM_REWARDED/, "The Web environment template must not require Google ad variables.");
 assert.doesNotMatch(adsTxt, /google\.com/, "Obsolete AdSense seller records must not remain in the Adsterra-only ads.txt.");
