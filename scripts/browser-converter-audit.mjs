@@ -343,6 +343,14 @@ async function waitForAppHydration(page, toolId) {
   );
 }
 
+async function resolveFirstVisitConsent(page) {
+  const consent = page.getByRole("dialog", { name: "Cookie preferences" });
+  if (await consent.count()) {
+    await consent.getByRole("button", { name: "Reject optional", exact: true }).click();
+    await consent.waitFor({ state: "hidden", timeout: 5000 });
+  }
+}
+
 async function testSharedToolUi(page, tool, result) {
   assert(await page.getByRole("heading", { name: "How to use", exact: true }).count() === 0, "Tool page still shows a How to use section.");
   assert(await page.getByRole("heading", { name: "Frequently asked questions", exact: true }).count() === 0, "Tool page still shows a Frequently asked questions section.");
@@ -416,6 +424,7 @@ try {
 
   persistReport();
   const indexResponse = await page.goto(new URL("/tools/converters", base).href, { waitUntil: "load", timeout: 30000 });
+  await resolveFirstVisitConsent(page);
   const indexHeading = (await page.locator("h1").first().textContent())?.trim() ?? "";
   if (!indexResponse?.ok() || !indexHeading) failures.push({ type: "category-index", status: indexResponse?.status() ?? 0, heading: indexHeading });
   persistReport();

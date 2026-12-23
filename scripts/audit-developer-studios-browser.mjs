@@ -78,6 +78,11 @@ try {
     try {
       await page.setViewportSize(report.viewport);
       await page.goto(`${baseUrl}${route.path}`, { waitUntil: 'domcontentloaded', timeout });
+      const cookiePreferences = page.getByRole('dialog', { name: 'Cookie preferences' });
+      if (await cookiePreferences.count()) {
+        await cookiePreferences.getByRole('button', { name: 'Reject optional', exact: true }).click();
+        await cookiePreferences.waitFor({ state: 'hidden', timeout: Math.min(timeout, 5000) });
+      }
       if (route.kind === 'ux-ui') {
         // Wait for the real React tool effect before clicking SSR markup; a pre-hydration click can be dropped.
         await page.waitForFunction(() => document.documentElement.dataset.envToolHydrated === 'ux-ui-studio', null, { timeout });
