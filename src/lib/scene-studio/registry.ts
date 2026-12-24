@@ -134,12 +134,12 @@ export const BUILDERS: readonly BuilderSpec[] = [
   {
     type: "character",
     category: "character",
-    description: "A person with an explicit, validated appearance recipe. Without a compatible asset it is built from controllable shapes and shared pose clips; with a rigged model, verified material slots can receive the requested colours.",
+    description: "A person from the character kit, standing in the 3D world, with an explicit, validated appearance recipe. With a compatible uploaded rigged model (the only 3D human), verified material slots can receive the requested colours.",
     uses: ["asset", "style", "color", "clip"],
     params: [
       n("height", 0.5, 40, 1.75, "Height in metres (a giant is 4 or more)"),
       colour("skin", "#e0b48f", "Explicit skin colour when appearanceKeys includes skin"),
-      choice("hair", FIGURE_HAIR, "short", "Hair silhouette for the built-in character"),
+      choice("hair", FIGURE_HAIR, "short", "Hair silhouette for the character-kit person"),
       colour("hairColor", "#2b2118", "Explicit hair colour when appearanceKeys includes hairColor"),
       colour("shirt", "#f4b942", "Explicit shirt colour when appearanceKeys includes shirt"),
       colour("pants", "#2f3b52", "Explicit trouser colour when appearanceKeys includes pants"),
@@ -410,7 +410,7 @@ export interface LibraryLookup {
 
 /**
  * Registry-aware warnings for a validated scene: unknown types, unknown or out-of-range parameters,
- * clips that a built-in character cannot play, and library assets that are not (yet) bundled.
+ * clips that a character-kit person cannot play, and library assets that are not (yet) bundled.
  * Warnings never block: the build falls back to a placeholder and says so.
  */
 export function checkAgainstRegistry(scene: Scene, library?: LibraryLookup): SceneIssue[] {

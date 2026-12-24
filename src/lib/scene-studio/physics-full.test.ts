@@ -100,3 +100,43 @@ test("layer physics validates and defaults sensibly", () => {
   const s = scene({ layers: [{ id: "rex", type: "animal", animal: "dog", physics: { body: "dynamic" } }] });
   assert.deepEqual(s.layers[0].physics, { body: "dynamic", velocity: [0, 0], gravity: 2400, bounce: 0.35, friction: 0.6 });
 });
+
+test("character kit faces front, back and sideways, and walks and runs", async () => {
+  const { characterSvg } = await import("./character-kit/index.ts");
+  const person = { sex: "male" as const, age: 10, heightCm: 140 };
+  const front = characterSvg({ person, look: "anime" });
+  const back = characterSvg({ person, look: "anime", facing: "back" });
+  const left = characterSvg({ person, look: "anime", facing: "left" });
+  const right = characterSvg({ person, look: "anime", facing: "right" });
+  const walkA = characterSvg({ person, look: "anime", action: "walk", time: 0.2 });
+  const walkB = characterSvg({ person, look: "anime", action: "walk", time: 0.7 });
+  const run = characterSvg({ person, look: "anime", action: "run", time: 0.2 });
+  assert.notEqual(back, front);
+  assert.ok(back.length < front.length, "back view hides the face");
+  assert.notEqual(left, right);
+  assert.notEqual(walkA, walkB, "walk cycle moves");
+  assert.notEqual(run, walkA);
+});
+
+test("a physics-driven boy turns sideways and runs in his direction of travel", () => {
+  const s = scene({
+    look: { preset: "flat", dimension: "2d" },
+    layers: [
+      { id: "ground", type: "rect", position: [640, 680], size: [1280, 80], color: "#6f9f52" },
+      { id: "boy", type: "character", position: [300, 620], size: [10, 540], character: { sex: "male", age: 10, heightCm: 140, look: "anime" }, physics: { body: "dynamic", velocity: [520, 0], bounce: 0.1 } },
+    ],
+  });
+  const sampler = createFrameSampler(s);
+  const running = sampler(5).layers.find((l) => l.id === "boy");
+  assert.equal(running?.character?.facing, "right");
+  assert.equal(running?.character?.action, "run");
+  const slowed = sampler(20).layers.find((l) => l.id === "boy");
+  assert.equal(slowed?.character?.facing, "right");
+  assert.equal(slowed?.character?.action, "walk", "friction slows the run to a walk");
+});
+
+test("facing and walk/run validate on character layers", () => {
+  const s = scene({ layers: [{ id: "boy", type: "character", character: { sex: "male", age: 10, action: "walk", facing: "left" } }] });
+  assert.equal(s.layers[0].character?.action, "walk");
+  assert.equal(s.layers[0].character?.facing, "left");
+});

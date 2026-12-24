@@ -926,7 +926,7 @@
           },
           "character": {
             "type": "object",
-            "description": "character layers: sex, age, heightCm, weight, muscle, skin, hair, outfit (casual or suit), color, trousers, accent, beard, look, action, expression",
+            "description": "character layers (the one human kit): sex, age, heightCm, weight, muscle, skin, hair, outfit (casual or suit), color, trousers, accent, beard, look, action (idle, wave, talk, jump, flex, walk, run), facing (front, back, left, right), expression",
             "additionalProperties": true
           },
           "svg": {

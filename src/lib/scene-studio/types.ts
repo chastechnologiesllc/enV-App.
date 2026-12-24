@@ -126,7 +126,9 @@ export interface LayerCharacter {
   face?: Record<string, number | string | boolean>;
   wear?: Record<string, number | string | boolean>;
   style?: Record<string, number | string | boolean>;
-  action: "idle" | "wave" | "talk" | "jump" | "flex";
+  action: "idle" | "wave" | "talk" | "jump" | "flex" | "walk" | "run";
+  /** Which way the person faces; walk/run and physics movement face sideways automatically unless set. */
+  facing?: "front" | "back" | "left" | "right";
   expression: "neutral" | "happy" | "sad" | "surprised" | "angry";
 }
 

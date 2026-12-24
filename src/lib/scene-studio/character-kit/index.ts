@@ -24,7 +24,10 @@ export const LOOKS = [
   "chibi",
 ] as const;
 export type LookName = (typeof LOOKS)[number];
-export const ACTIONS = ["idle", "wave", "talk", "jump", "flex"] as const;
+export const ACTIONS = ["idle", "wave", "talk", "jump", "flex", "walk", "run"] as const;
+/** Which way the person faces: front, back (face hidden, hair and outfit back), or sideways in profile. */
+export const FACINGS = ["front", "back", "left", "right"] as const;
+export type Facing = (typeof FACINGS)[number];
 export type Action = (typeof ACTIONS)[number];
 export type Expression = "neutral" | "happy" | "sad" | "surprised" | "angry";
 export type Viseme = "rest" | "A" | "E" | "O" | "MBP";
@@ -38,6 +41,8 @@ export interface CharacterOptions extends Tuning {
   band?: string;
   look?: LookName;
   action?: Action;
+  /** Front by default; walk/run face sideways unless a facing is named. */
+  facing?: Facing;
   expression?: Expression;
   viseme?: Viseme;
   time?: number;
@@ -276,6 +281,7 @@ export function characterPicture(options: CharacterOptions = {}): {
 } {
   const look = options.look ?? "anime",
     action = options.action ?? "idle",
+    facing = options.facing ?? (action === "walk" || action === "run" ? "right" : "front"),
     expression = options.expression ?? "neutral";
   const t =
     Math.floor(Math.max(0, Math.min(600, options.time ?? 0)) * FPS[look] + 1e-6) / FPS[look];
@@ -496,6 +502,31 @@ export function characterPicture(options: CharacterOptions = {}): {
       );
     }
     q = [q[0], GROUND - (GROUND - q[1] - (still ? 0 : breathe)) * (1 - 0.06 * crouch) - air * 120];
+    // ---- gait and facing: walk/run swing the arms and legs and bob; sideways narrows the body into
+    // profile with the face shifted toward the direction of travel; back hides the face (items below).
+    const gait = action === "walk" || action === "run";
+    if (gait && !infant) {
+      const freq = action === "run" ? 11 : 6.5;
+      const amp = action === "run" ? 1 : 0.62;
+      const phase = Math.sin(t * freq);
+      const bob = Math.abs(Math.cos(t * freq)) * 14 * amp;
+      if (side && /^(upper|fore|hand)/.test(part)) {
+        q = turn(q, pivot(side > 0 ? "upperR" : "upperL", [400 + side * 92, 405]), side * phase * 34 * amp);
+      }
+      if (part === "legs") q = [q[0] + phase * 26 * amp, q[1]];
+      if (part === "shoes") q = [q[0] - phase * 30 * amp, q[1] - Math.max(0, phase) * 10 * amp];
+      if (!still) q = [q[0], q[1] - bob];
+      // a forward lean, stronger at a run
+      q = turn(q, [400, GROUND], (action === "run" ? 7 : 3.5) * (facing === "left" ? -1 : 1));
+    }
+    if (facing !== "front" && !infant) {
+      const dir = facing === "left" ? -1 : 1;
+      const narrow = facing === "back" ? 0.94 : 0.64;
+      q = [400 + dir * (q[0] - 400) * narrow, q[1]];
+      if (facing !== "back" && (HEAD.has(part) || part === "beard" || part === "glasses" || part === "hat")) {
+        q = [q[0] + dir * 30, q[1]];
+      }
+    }
     if (rough)
       q = [
         q[0] + rough * Math.sin(q[1] * 0.11 + q[0] * 0.05 + seed),
@@ -551,6 +582,13 @@ export function characterPicture(options: CharacterOptions = {}): {
   }
   if (look === "silhouette")
     items = items.filter((i) => !DETAIL.test(i.p) && !i.f.startsWith("url"));
+  if (facing === "back" && !infant)
+    items = items.filter((i) => !/^(eye|brow|nose|mouth|blush|glasses|beard|wrinkle)/.test(i.p));
+  if ((facing === "left" || facing === "right") && !infant) {
+    // profile: the far eye and brow are hidden behind the head
+    const far = facing === "right" ? /^(eyeL|browL)$/ : /^(eyeR|browR)$/;
+    items = items.filter((i) => !far.test(i.p));
+  }
 
   // ---- the finish ----------------------------------------------------------------------------------------------
   const id = `${look}${options.outfit ?? ""}${Math.round(body.height)}${male ? "m" : "f"}${Math.round(spec.age * 10)}`;

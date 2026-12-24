@@ -28,6 +28,10 @@ import { humanMaterialColour } from "./human-materials.ts";
 import { chooseModelMotion } from "./model-motion.ts";
 import { resolveHumanLook } from "./body-look.ts";
 import { dressPerson } from "./babylon-human.ts";
+import { characterPicture } from "./character-kit/index.ts";
+import { cssFont } from "./compose2d.ts";
+import { drawSvg } from "./svg-draw.ts";
+import { parseSvg } from "./svg-subset.ts";
 import { TUNE_KEYS } from "./body-tune.ts";
 import { buildGroundSurface, buildScatter } from "./babylon-scenery.ts";
 import type { DressedPerson } from "./babylon-human.ts";
@@ -446,161 +450,65 @@ function buildPipe(kit: Kit, o: SceneObject, p: ObjectPlan): void {
 }
 
 // ---- character -------------------------------------------------------------------------------
+// There is one human in Scene Studio: the character kit. A "character" object with no usable uploaded
+// model is the kit person standing in the 3D world (a camera-facing sheet redrawn as the action plays),
+// never a second code-drawn body. An uploaded rigged model (including the supplied human kit) still
+// loads as a real 3D model above; that is the only 3D human.
 
-const STYLE_COLORS: Record<string, { shirt: string; pants: string; cap?: string }> = {
-  simple: { shirt: "#f4b942", pants: "#2f3b52" },
-  casual: { shirt: "#4a90d9", pants: "#3b3f4a" },
-  officer: { shirt: "#2a3f6b", pants: "#1c2740", cap: "#1c2740" },
-};
+const AGE_YEARS: Record<string, number> = { toddler: 3, child: 9, teen: 15, adult: 30, elder: 72 };
 
-interface Rig {
-  body: B.TransformNode;
-  upper: B.TransformNode;
-  head: B.TransformNode;
-  hip: [B.TransformNode, B.TransformNode];
-  knee: [B.TransformNode, B.TransformNode];
-  shoulder: [B.TransformNode, B.TransformNode];
-  elbow: [B.TransformNode, B.TransformNode];
-  mouth: B.Mesh;
-  height: number;
-}
-
-function buildCharacter(kit: Kit, o: SceneObject, p: ObjectPlan): Rig {
-  const H = num(p, "height");
-  const look = STYLE_COLORS[o.style ?? "simple"] ?? STYLE_COLORS.simple;
-  const shirt = kit.tintable(`${o.id}-shirt`, str(p, "shirt") || o.color || look.shirt, { metallic: 0, roughness: 0.75, emissiveIntensity: 1, doubleSided: false });
-  const skin = pbr(kit.ctx, `${o.id}-skin`, str(p, "skin") || "#e0b48f", { metallic: 0, roughness: 0.6, emissiveIntensity: 1, doubleSided: false });
-  const pants = pbr(kit.ctx, `${o.id}-pants`, str(p, "pants") || look.pants, { metallic: 0, roughness: 0.8, emissiveIntensity: 1, doubleSided: false });
-  const hairColor = str(p, "hairColor") || "#2b2118";
-  const hairStyle = str(p, "hair") || "short";
-  const hair = pbr(kit.ctx, `${o.id}-hair`, hairColor, { metallic: 0, roughness: 0.82, emissiveIntensity: 1, doubleSided: false });
-  const limb = (parent: B.TransformNode, name: string, length: number, radius: number, mat: B.Material) => {
-    const m = B.MeshBuilder.CreateCapsule(name, { height: length, radius, tessellation: 12 }, kit.ctx.scene);
-    m.position.y = -length / 2;
-    m.material = mat;
-    return kit.mesh(m, parent);
+function buildKitPerson(kit: Kit, o: SceneObject, p: ObjectPlan): BuiltObject["update"] {
+  const height = num(p, "height") || 1.75;
+  const ageWord = typeof p.params.age === "string" ? p.params.age : "auto";
+  const age = AGE_YEARS[ageWord] ?? (height < 1.1 ? 6 : height < 1.45 ? 11 : height < 1.62 ? 15 : 30);
+  const colour = (name: string, fallback: string): string => {
+    const v = p.params[name];
+    return typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : fallback;
   };
-  const body = kit.node(`${o.id}-body`);
-  const hips = kit.node(`${o.id}-hips`, body);
-  hips.position.y = 0.5 * H;
-  const legs = [1, -1].map((side) => {
-    const hip = kit.node(`${o.id}-hip`, hips);
-    hip.position.x = 0.055 * H * side;
-    limb(hip, `${o.id}-thigh`, 0.26 * H, 0.05 * H, pants);
-    const knee = kit.node(`${o.id}-knee`, hip);
-    knee.position.y = -0.25 * H;
-    limb(knee, `${o.id}-shin`, 0.26 * H, 0.042 * H, pants);
-    const foot = B.MeshBuilder.CreateBox(`${o.id}-foot`, { width: 0.07 * H, height: 0.04 * H, depth: 0.12 * H }, kit.ctx.scene);
-    foot.position.set(0, -0.26 * H, 0.025 * H);
-    foot.material = pants;
-    kit.mesh(foot, knee);
-    return { hip, knee };
-  });
-  const upper = kit.node(`${o.id}-upper`, hips);
-  const torso = B.MeshBuilder.CreateCapsule(`${o.id}-torso`, { height: 0.36 * H, radius: 0.085 * H, tessellation: 16 }, kit.ctx.scene);
-  torso.position.y = 0.17 * H;
-  torso.scaling.z = 0.7;
-  torso.material = shirt;
-  kit.mesh(torso, upper);
-  const arms = [1, -1].map((side) => {
-    const shoulder = kit.node(`${o.id}-shoulder`, upper);
-    shoulder.position.set(0.125 * H * side, 0.3 * H, 0);
-    limb(shoulder, `${o.id}-arm`, 0.2 * H, 0.032 * H, shirt);
-    const elbow = kit.node(`${o.id}-elbow`, shoulder);
-    elbow.position.y = -0.19 * H;
-    limb(elbow, `${o.id}-forearm`, 0.19 * H, 0.028 * H, skin);
-    return { shoulder, elbow };
-  });
-  const head = kit.node(`${o.id}-head`, upper);
-  head.position.y = 0.37 * H;
-  const skull = B.MeshBuilder.CreateSphere(`${o.id}-skull`, { diameter: 0.14 * H, segments: 16 }, kit.ctx.scene);
-  skull.position.y = 0.05 * H;
-  skull.material = skin;
-  kit.mesh(skull, head);
-  // The mouth: a small dark flattened ball on the front of the face (the character faces +Z). applyMouth sizes it every frame.
-  const eyeWhite = pbr(kit.ctx, `${o.id}-eye-white`, "#fffaf2", { metallic: 0, roughness: 0.35, emissiveIntensity: 1, doubleSided: false });
-  const pupil = pbr(kit.ctx, `${o.id}-pupil`, "#211b19", { metallic: 0, roughness: 0.4, emissiveIntensity: 1, doubleSided: false });
-  for (const side of [-1, 1]) {
-    const eye = B.MeshBuilder.CreateSphere(`${o.id}-eye`, { diameter: 0.018 * H, segments: 10 }, kit.ctx.scene);
-    eye.position.set(0.029 * H * side, 0.071 * H, 0.057 * H);
-    eye.material = eyeWhite;
-    kit.mesh(eye, head);
-    const dot = B.MeshBuilder.CreateSphere(`${o.id}-pupil`, { diameter: 0.008 * H, segments: 8 }, kit.ctx.scene);
-    dot.position.set(0.029 * H * side, 0.071 * H, 0.066 * H);
-    dot.material = pupil;
-    kit.mesh(dot, head);
-  }
-  const nose = B.MeshBuilder.CreateSphere(`${o.id}-nose`, { diameter: 0.012 * H, segments: 8 }, kit.ctx.scene);
-  nose.position.set(0, 0.046 * H, 0.067 * H);
-  nose.material = skin;
-  kit.mesh(nose, head);
-  const mouth = B.MeshBuilder.CreateSphere(`${o.id}-mouth`, { diameter: 1, segments: 8 }, kit.ctx.scene);
-  mouth.position.set(0, 0.021 * H, 0.0625 * H);
-  mouth.material = pbr(kit.ctx, `${o.id}-mouthmat`, "#4a2323", { metallic: 0, roughness: 0.8, emissiveIntensity: 1, doubleSided: false });
-  kit.mesh(mouth, head);
-  if (hairStyle !== "bald" && hairStyle !== "cap") {
-    const top = B.MeshBuilder.CreateSphere(`${o.id}-hair-cap`, { diameter: hairStyle === "afro" ? 0.17 * H : 0.145 * H, segments: 16 }, kit.ctx.scene);
-    top.position.set(0, 0.098 * H, -0.004 * H);
-    top.scaling.y = hairStyle === "afro" ? 0.72 : 0.48;
-    top.material = hair;
-    kit.mesh(top, head);
-  }
-  if (hairStyle === "long") {
-    for (const side of [-1, 1]) {
-      const lock = B.MeshBuilder.CreateCapsule(`${o.id}-hair-lock`, { height: 0.16 * H, radius: 0.019 * H, tessellation: 10 }, kit.ctx.scene);
-      lock.position.set(0.06 * H * side, -0.035 * H, -0.002 * H);
-      lock.material = hair;
-      kit.mesh(lock, head);
-    }
-  } else if (hairStyle === "bun") {
-    const bun = B.MeshBuilder.CreateSphere(`${o.id}-hair-bun`, { diameter: 0.06 * H, segments: 12 }, kit.ctx.scene);
-    bun.position.set(0, 0.13 * H, -0.055 * H);
-    bun.material = hair;
-    kit.mesh(bun, head);
-  } else if (hairStyle === "cap" || look.cap) {
-    const cap = B.MeshBuilder.CreateCylinder(`${o.id}-cap`, { height: 0.035 * H, diameter: 0.16 * H, tessellation: 24 }, kit.ctx.scene);
-    cap.position.set(0, 0.105 * H, 0.01 * H);
-    cap.material = hairStyle === "cap" ? hair : pbr(kit.ctx, `${o.id}-capmat`, look.cap ?? hairColor, { metallic: 0, roughness: 0.7, emissiveIntensity: 1, doubleSided: false });
-    kit.mesh(cap, head);
-    const brim = B.MeshBuilder.CreateBox(`${o.id}-cap-brim`, { width: 0.12 * H, height: 0.012 * H, depth: 0.07 * H }, kit.ctx.scene);
-    brim.position.set(0, 0.092 * H, 0.055 * H);
-    brim.material = cap.material;
-    kit.mesh(brim, head);
-  }
-  const rig: Rig = { body, upper, head, hip: [legs[0].hip, legs[1].hip], knee: [legs[0].knee, legs[1].knee], shoulder: [arms[0].shoulder, arms[1].shoulder], elbow: [arms[0].elbow, arms[1].elbow], mouth, height: H };
-  applyMouth(rig, undefined); // resting size now, so the first frame is never a one-unit-wide ball
-  return rig;
-}
+  const tex = new B.DynamicTexture(`${o.id}-kit-person`, { width: 512, height: 1024 }, kit.ctx.scene, true);
+  tex.hasAlpha = true;
+  kit.disposables.push(tex);
+  const g = tex.getContext() as unknown as CanvasRenderingContext2D;
+  const plane = B.MeshBuilder.CreatePlane(`${o.id}-person`, { width: height * 0.55, height, sideOrientation: B.Mesh.DOUBLESIDE }, kit.ctx.scene);
+  plane.position.y = height / 2;
+  plane.billboardMode = B.Mesh.BILLBOARDMODE_Y;
+  const mat = new B.StandardMaterial(`${o.id}-person-material`, kit.ctx.scene);
+  mat.disableLighting = true;
+  mat.diffuseColor = B.Color3.White();
+  mat.emissiveColor = B.Color3.White();
+  mat.specularColor = B.Color3.Black();
+  mat.diffuseTexture = tex;
+  mat.useAlphaFromDiffuseTexture = true;
+  mat.transparencyMode = B.Material.MATERIAL_ALPHABLEND;
+  mat.backFaceCulling = false;
+  plane.material = mat;
+  kit.mesh(plane, kit.root, false);
+  plane.receiveShadows = false;
 
-/**
- * Sizes the mouth from the speech: closed is a thin line, `open` grows it taller, `wide` stretches it sideways.
- * With no mouth state (nobody is speaking) it rests as a closed line.
- */
-function applyMouth(rig: Rig, mouth: { open: number; wide: number } | undefined): void {
-  const open = Math.min(1, Math.max(0, mouth?.open ?? 0));
-  const wide = Math.min(1, Math.max(0, mouth?.wide ?? 0.5));
-  rig.mouth.scaling.set((0.026 + 0.026 * wide) * rig.height, (0.004 + 0.026 * open) * rig.height, 0.012 * rig.height);
-}
-
-/** Applies a pose. Left side is +X (the character faces +Z). Forward swings turn about -X; see character-poses.ts. */
-function applyPose(rig: Rig, clip: string | undefined, time: number): void {
-  const p = poseFor(clip, time);
-  rig.body.position.y = p.bodyY * rig.height;
-  rig.body.rotation.x = p.bodyPitch;
-  rig.upper.rotation.x = p.spinePitch;
-  rig.head.rotation.x = p.headNod;
-  rig.head.rotation.y = p.headTurn;
-  const sides: [number, number, number, number, number, number, number][] = [
-    [0, p.hipL, p.kneeL, p.shoulderL, p.elbowL, p.armOutL, 1],
-    [1, p.hipR, p.kneeR, p.shoulderR, p.elbowR, p.armOutR, -1],
-  ];
-  for (const [i, hip, knee, shoulder, elbow, armOut, side] of sides) {
-    rig.hip[i].rotation.x = -hip;
-    rig.knee[i].rotation.x = knee;
-    rig.shoulder[i].rotation.x = -shoulder;
-    rig.shoulder[i].rotation.z = armOut * side;
-    rig.elbow[i].rotation.x = -elbow;
-  }
+  let drawn = "";
+  return (state, uc) => {
+    const clip = resolveClip(state.clip) ?? "";
+    const action = /run/i.test(clip) ? "run" : /walk/i.test(clip) ? "walk" : /wave/i.test(clip) ? "wave" : /jump|fall/i.test(clip) ? "jump" : /talk/i.test(clip) ? "talk" : /flex/i.test(clip) ? "flex" : "idle";
+    const bucket = Math.floor(uc.time * 8);
+    const key = `${action}:${bucket}:${state.mouth ? "talk" : ""}`;
+    if (key === drawn) return;
+    drawn = key;
+    const picture = characterPicture({
+      person: {
+        age, sex: p.params.beard === true ? "male" : "female", heightCm: Math.round(height * 100),
+        skin: colour("skin", "#c98a5e"), hair: { color: colour("hairColor", "#2b2118") },
+        face: { beard: p.params.beard === true ? "full" : "none" },
+        outfit: { top: colour("shirt", o.color ?? "#ec6a41"), bottomColor: colour("pants", "#34527a") },
+      },
+      look: "anime", action, time: uc.time, fit: true,
+    });
+    const doc = parseSvg(picture.svg).doc;
+    if (!doc) return;
+    g.clearRect(0, 0, 512, 1024);
+    const scale = Math.min(512 / picture.view.width, 1024 / picture.view.height);
+    drawSvg(g, doc, { left: (512 - picture.view.width * scale) / 2, top: 1024 - picture.view.height * scale, width: picture.view.width * scale, height: picture.view.height * scale }, cssFont);
+    tex.update(true);
+  };
 }
 
 // ---- models ----------------------------------------------------------------------------------
@@ -752,9 +660,9 @@ async function loadModel(kit: Kit, o: SceneObject, p: ObjectPlan, fitHeight: num
         : suppliedHumanKit ? undefined : humanoidDriver(bytes, result.transformNodes)
       : undefined;
     // A character with neither usable clips nor a compatible humanoid rig must go through
-    // the engine's built-in character builder below, not remain frozen in the GLB bind pose.
+    // the character-kit person below, not remain frozen in the GLB bind pose.
     if (p.type === "character" && groups.length === 0 && !driven) {
-      kit.ctx.notes.push("The model \"" + p.asset.name + "\" has no usable animation clips or compatible humanoid rig, so the built-in animated character was used instead.");
+      kit.ctx.notes.push("The model \"" + p.asset.name + "\" has no usable animation clips or compatible humanoid rig, so the character-kit person was used instead.");
       return null;
     }
     return { kit, groups, driven, person };
@@ -824,7 +732,7 @@ function modelUpdater(model: LoadedModel): BuiltObject["update"] {
       return;
     }
     // This is only possible for a non-character model; character GLBs without any motion path
-    // are rejected in loadModel so buildCharacter() supplies the animated fallback.
+    // are rejected in loadModel so the character-kit person supplies the animated fallback.
   };
 }
 
@@ -1073,11 +981,7 @@ export async function buildObject(ctx: BuildContext, o: SceneObject, plan: Objec
       built = kit.built();
     } else if (plan.type === "character") {
       const kit = new Kit(ctx, o.id);
-      const rig = buildCharacter(kit, o, plan);
-      built = kit.built((state) => {
-        applyPose(rig, resolveClip(state.clip), state.clipTime);
-        applyMouth(rig, state.mouth);
-      });
+      built = kit.built(buildKitPerson(kit, o, plan));
     } else if (emitter) {
       const kit = new Kit(ctx, o.id);
       built = kit.built(buildEmitter(kit, o, plan, emitter));

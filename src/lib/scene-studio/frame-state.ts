@@ -302,11 +302,43 @@ export function createFrameSampler(scene: Scene, options: FrameSamplerOptions = 
         asset: l.asset,
         svg: l.svg,
         ...(l.animal === undefined ? {} : { animal: l.animal, pose: l.pose }),
-        ...(l.character ? { character: l.character, age: Math.max(0, time - l.start) } : {}),
+        ...(l.character ? { character: directedCharacter(l, position, simulated, frame, scene.settings.fps, tracks, time), age: Math.max(0, time - l.start) } : {}),
       });
     }
     return { frame, time, camera, objects, layers };
   };
+}
+
+/**
+ * A person faces where they are going: physics velocity or position animation turns them sideways
+ * (and an idle person moving fast walks or runs), unless the scene named a facing itself.
+ */
+function directedCharacter(
+  layer: SceneLayer,
+  position: Vec2,
+  simulated: Vec2[] | undefined,
+  frame: number,
+  fps: number,
+  tracks: TrackIndex,
+  time: number,
+): SceneLayer["character"] {
+  const character = layer.character;
+  if (!character || character.facing) return character;
+  let vx = 0;
+  if (simulated && frame > 0) {
+    const prev = simulated[Math.min(frame - 1, simulated.length - 1)];
+    const now = simulated[Math.min(frame, simulated.length - 1)];
+    if (prev && now) vx = (now[0] - prev[0]) * fps;
+  } else {
+    const track = tracks.get(layer.id)?.get("position");
+    if (track) {
+      const before = asVec2(sampleTrack(track, Math.max(0, time - 1 / fps)));
+      if (before) vx = (position[0] - before[0]) * fps;
+    }
+  }
+  if (Math.abs(vx) < 24) return character;
+  const action = character.action === "idle" ? (Math.abs(vx) > 420 ? "run" : "walk") : character.action;
+  return { ...character, facing: vx > 0 ? "right" : "left", action };
 }
 
 /** One-off convenience for tests and tools. */

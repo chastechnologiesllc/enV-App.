@@ -745,7 +745,7 @@ function readAnimal(ctx: Ctx, item: Rec, path: string, layer: SceneLayer) {
 function readCharacter(ctx: Ctx, input: unknown, path: string): LayerCharacter {
   const item = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
   if (input !== undefined && item !== input) ctx.error("wrong-type", path, `"character" must be an object but ${describe(input)} was given.`, `Write it as { "sex": "male", "age": 30 }.`);
-  checkKnown(ctx, item, path, ["sex", "age", "heightCm", "weight", "muscle", "skin", "hair", "outfit", "color", "trousers", "accent", "beard", "look", "action", "expression", "cartoon", "shape", "face", "wear", "style"]);
+  checkKnown(ctx, item, path, ["sex", "age", "heightCm", "weight", "muscle", "skin", "hair", "outfit", "color", "trousers", "accent", "beard", "look", "action", "facing", "expression", "cartoon", "shape", "face", "wear", "style"]);
   const colour = (key: string, fallback: string): string => {
     const value = color(ctx, item, key, path, fallback) ?? fallback;
     return /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
@@ -766,6 +766,7 @@ function readCharacter(ctx: Ctx, input: unknown, path: string): LayerCharacter {
     beard: bool(ctx, item, "beard", path, false),
     look: oneOf(ctx, item, "look", path, LOOKS, "anime"),
     action: oneOf(ctx, item, "action", path, ACTIONS, "idle"),
+    ...(item.facing !== undefined ? { facing: oneOf(ctx, item, "facing", path, ["front", "back", "left", "right"] as const, "front") } : {}),
     expression: oneOf(ctx, item, "expression", path, ["neutral", "happy", "sad", "surprised", "angry"] as const, "neutral"),
   };
   if (item.cartoon !== undefined) character.cartoon = oneOf(ctx, item, "cartoon", path, Object.keys(CARTOONS), "none");
