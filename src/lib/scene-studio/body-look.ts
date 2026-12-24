@@ -84,16 +84,6 @@ export function defaultBuild(height: number, age: AgeName): BuildName {
 
 export type HairStyleName = "short" | "long" | "afro" | "bun" | "cap" | "bald";
 
-/** Which of the library's hair pieces make each style (verified against the checked-in models; see asset-catalog.ts). */
-export const HAIR_PIECE: Readonly<Record<Exclude<HairStyleName, "bald">, string>> = {
-  short: "library/people_human_06",
-  cap: "library/people_human_06",
-  afro: "library/people_human_03",
-  bun: "library/people_human_03",
-  long: "library/people_human_04",
-};
-export const BEARD_PIECE = "library/people_human_05";
-
 /** The grey hair turns people get when they are old. */
 export const ELDER_HAIR = "#cfcfcf";
 

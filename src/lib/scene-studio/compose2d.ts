@@ -23,7 +23,8 @@ import { depthViewKey } from "./depth-plan.ts";
 import type { MediaDraw } from "./sequence-plan.ts";
 import { drawSvg } from "./svg-draw.ts";
 import type { SvgCtx } from "./svg-draw.ts";
-import { parseSvgCached } from "./svg-subset.ts";
+import { parseSvg, parseSvgCached } from "./svg-subset.ts";
+import { characterPicture, FEET, UNITS_PER_CM } from "./character-kit/index.ts";
 import type { CaptionSettings, Scene } from "./types.ts";
 
 type SvgCtxMembers = keyof SvgCtx;
@@ -95,6 +96,21 @@ export interface LayerAssets {
   images: ReadonlyMap<string, Drawable>;
 }
 
+/** A person standing with the feet at the current origin. `tall` is how many pixels a 180 cm person would be. */
+function drawCharacter(ctx: Ctx2D, c: NonNullable<LayerState["character"]>, time: number, tall: number): void {
+  const picture = characterPicture({
+    person: { age: c.age, sex: c.sex, heightCm: c.heightCm, weight: c.weight, muscle: c.muscle, skin: c.skin, face: { beard: c.beard ? "full" : "none" }, hair: { color: c.hair }, outfit: { top: c.color, bottomColor: c.trousers } },
+    outfit: c.outfit, cartoon: c.cartoon, shape: c.shape, face: c.face, wear: c.wear, style: c.style, band: c.accent, look: c.look as Parameters<typeof characterPicture>[0] extends { look?: infer L } | undefined ? L : never,
+    action: c.action, expression: c.expression, time, fit: true,
+  });
+  // not cached: a moving person is a new picture every frame
+  const doc = parseSvg(picture.svg).doc;
+  if (!doc) return;
+  const px = tall / (180 * UNITS_PER_CM);
+  const { x, y, width, height } = picture.view;
+  drawSvg(ctx, doc, { left: (x - FEET[0]) * px, top: (y - FEET[1]) * px, width: width * px, height: height * px }, svgFont);
+}
+
 function drawLayer(ctx: Ctx2D, layer: LayerState, frame: { width: number; height: number }, assets: LayerAssets): void {
   if (layer.opacity <= 0) return;
   ctx.save();
@@ -137,6 +153,12 @@ function drawLayer(ctx: Ctx2D, layer: LayerState, frame: { width: number; height
       ctx.fillStyle = color;
       ctx.fillText(line, x, y);
     });
+    ctx.restore();
+    return;
+  }
+
+  if (layer.type === "character" && layer.character) {
+    drawCharacter(ctx, layer.character, layer.age ?? 0, layer.size[1]);
     ctx.restore();
     return;
   }

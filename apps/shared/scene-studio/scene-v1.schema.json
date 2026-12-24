@@ -822,7 +822,8 @@
               "text",
               "image",
               "svg",
-              "animal"
+              "animal",
+              "character"
             ]
           },
           "plane": {
@@ -923,6 +924,7 @@
             "type": "string",
             "maxLength": 200
           },
+          "character": { "type": "object", "description": "character layers: sex, age, heightCm, weight, muscle, skin, hair, outfit (casual or suit), color, trousers, accent, beard, look, action, expression", "additionalProperties": true },
           "svg": {
             "type": "string",
             "maxLength": 60000,

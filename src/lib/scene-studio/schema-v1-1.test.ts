@@ -386,8 +386,9 @@ test("AI scene instructions distinguish asset ids from object ids and map asset 
   const guide = buildAiInstructions({ assetQuery: "human tree horse chair" });
   assert.match(guide, /"id" is your unique name for this instance/);
   assert.match(guide, /"asset" is the exact library\/file reference/);
-  assert.match(guide, /"library\/people_human_01"/);
-  assert.match(guide, /static character components, not complete people/);
+  assert.match(guide, /"character" layers draw a person with the character kit/);
+  assert.match(guide, /There are no human library models/);
+  assert.doesNotMatch(guide, /verified full-body human GLBs/);
   assert.match(guide, /material\.texture/);
   assert.match(guide, /environment\.hdri/);
   assert.match(guide, /audio\[\]\.asset/);

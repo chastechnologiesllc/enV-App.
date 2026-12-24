@@ -536,11 +536,12 @@ try {
   assert.equal(sceneAfterBack.look?.preset, "realistic", "the Director must preserve the requested realistic look");
   const girlAfterBack = sceneAfterBack.objects.find((object) => object.id === "girl");
   const treeAfterBack = sceneAfterBack.objects.find((object) => object.id === "tree");
-  assert.ok(girlAfterBack?.asset?.startsWith("library/people_human_"), "the girl must resolve to a downloaded human GLB");
+  assert.equal(girlAfterBack?.type, "character", "the girl must be a built-in character object");
+  assert.equal(girlAfterBack?.asset, undefined, "a person must not resolve to a human library model");
   assert.ok(treeAfterBack?.asset?.startsWith("library/"), "the tree must resolve to a catalogue GLB");
   assert.equal(sceneAfterBack.dialogue?.length, 1, "the Director must preserve the spoken line");
   assert.match(sceneAfterBack.dialogue[0].text, /hello there/i);
-  record("Director prompt mapping", "single input produced a realistic 3D scene with GLB-backed subjects and dialogue");
+  record("Director prompt mapping", "single input produced a realistic 3D scene with a built-in character, catalogue scenery and dialogue");
 
   assert.equal(report.pageErrors.length, 0, "Scene Studio must not throw JavaScript errors: " + report.pageErrors.join("; "));
   record("Browser runtime errors", "none");

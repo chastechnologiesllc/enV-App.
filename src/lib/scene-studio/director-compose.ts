@@ -242,8 +242,10 @@ export function composeScene(brief: Brief, options: { seed?: number } = {}): Com
     const e = i.entry;
     const assetQuery = e.type === "character" ? `${i.subject.noun} ${e.assetQuery ?? e.id}` : (e.assetQuery ?? e.id);
     const catalogueModel = sceneStudioAssetForNoun(assetQuery, i.index);
-    // A scene's dimension decides how a human is represented. The existing, rigged GLB
-    // remains the 3D source; 1D/2D scenes use the shared, pose-matched vector figure generator.
+    // A scene's dimension decides how a human is represented. People are never library
+    // models (sceneStudioAssetForNoun returns none for human nouns): 3D scenes use the
+    // built-in character builder, 1D/2D scenes the shared, pose-matched vector figure
+    // generator, and authored scenes can use a character-kit "character" layer.
     const useDrawnFigure = e.type === "character" && (dimension === "1d" || (dimension === "2d" && brief.look !== "realistic"));
     if (catalogueModel && !useDrawnFigure) o.asset = catalogueModel.id;
     else delete o.asset;

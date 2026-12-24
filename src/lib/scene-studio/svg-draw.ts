@@ -6,12 +6,12 @@
  * where shapes in one group overlap); a stroke painted with a gradient in "box" units uses the shape's box for its end points.
  */
 import { fitSvg } from "./svg-subset.ts";
-import type { Paint, SvgDoc, SvgGradient, SvgItem, SvgPath } from "./svg-subset.ts";
+import type { Paint, PathCmd, SvgDoc, SvgGradient, SvgItem, SvgPath, SvgPattern } from "./svg-subset.ts";
 
 type Members =
   | "save" | "restore" | "transform" | "beginPath" | "moveTo" | "lineTo" | "bezierCurveTo" | "closePath" | "rect" | "clip" | "fill" | "stroke"
   | "fillText" | "strokeText" | "setLineDash" | "createLinearGradient" | "createRadialGradient"
-  | "fillStyle" | "strokeStyle" | "lineWidth" | "globalAlpha" | "lineCap" | "lineJoin" | "miterLimit" | "font" | "textAlign" | "textBaseline";
+  | "fillStyle" | "strokeStyle" | "lineWidth" | "globalAlpha" | "lineCap" | "lineJoin" | "miterLimit" | "font" | "textAlign" | "textBaseline" | "shadowColor" | "shadowBlur" | "shadowOffsetX" | "shadowOffsetY";
 /** The part of CanvasRenderingContext2D this file uses. */
 export type SvgCtx = Pick<CanvasRenderingContext2D, Members>;
 
@@ -50,13 +50,95 @@ function gradientFor(ctx: SvgCtx, g: SvgGradient, boxOfItem: SvgPath["box"] | un
   return gradient;
 }
 
-function drawPath(ctx: SvgCtx, doc: SvgDoc, item: SvgPath, base: number): void {
-  ctx.beginPath();
-  for (const c of item.commands) {
+function trace(ctx: SvgCtx, commands: readonly PathCmd[]): void {
+  for (const c of commands) {
     if (c[0] === "M") ctx.moveTo(c[1], c[2]);
     else if (c[0] === "L") ctx.lineTo(c[1], c[2]);
     else if (c[0] === "C") ctx.bezierCurveTo(c[1], c[2], c[3], c[4], c[5], c[6]);
     else ctx.closePath();
+  }
+}
+
+/** The current device matrix, where the canvas can tell us (shadows and blurs are measured in device pixels). */
+const deviceMatrix = (ctx: SvgCtx): DOMMatrix | undefined => (ctx as { getTransform?: () => DOMMatrix }).getTransform?.();
+const FAR = 20000;
+const MAX_TILES = 4000;
+
+/** A soft shape: the shape itself is drawn far off the canvas and only its blurred shadow lands where it belongs. Works without ctx.filter. */
+function drawBlurred(ctx: SvgCtx, doc: SvgDoc, item: SvgPath, base: number): boolean {
+  const m = deviceMatrix(ctx);
+  const det = m ? m.a * m.d - m.b * m.c : 0;
+  const fill = item.style.fill;
+  const css = fill.kind === "color" ? fill.css : fill.kind === "gradient" ? doc.gradients[fill.id]?.stops[0]?.css : undefined;
+  if (!m || !det || !css) return false;
+  ctx.save();
+  ctx.transform(1, 0, 0, 1, (-FAR * m.d) / det, (FAR * m.b) / det);
+  ctx.beginPath();
+  trace(ctx, item.commands);
+  ctx.globalAlpha = base * item.style.opacity * item.style.fillOpacity;
+  ctx.shadowColor = rgba(css, fill.kind === "color" ? fill.alpha : 1);
+  ctx.shadowBlur = (item.blur ?? 0) * 2 * Math.hypot(m.a, m.b);
+  ctx.shadowOffsetX = FAR;
+  ctx.shadowOffsetY = 0;
+  ctx.fillStyle = css;
+  ctx.fill();
+  ctx.restore();
+  return true;
+}
+
+/** Fills the current path with a repeating tile. */
+function fillPattern(ctx: SvgCtx, doc: SvgDoc, item: SvgPath, pattern: SvgPattern, alpha: number): void {
+  const [l, t, r, b] = item.box;
+  const unit = pattern.box ? [r - l, b - t, l, t] : [1, 1, 0, 0];
+  const w = pattern.width * unit[0];
+  const h = pattern.height * unit[1];
+  const x = unit[2] + pattern.x * unit[0];
+  const y = unit[3] + pattern.y * unit[1];
+  const [a, bb, c, d, e, f] = pattern.matrix;
+  const det = a * d - bb * c;
+  if (!(w > 0 && h > 0) || !det) return;
+  const corners = [[l, t], [r, t], [l, b], [r, b]].map(([px, py]) => [(d * (px - e) - c * (py - f)) / det, (a * (py - f) - bb * (px - e)) / det]);
+  const i0 = Math.floor((Math.min(...corners.map((p) => p[0])) - x) / w);
+  const i1 = Math.ceil((Math.max(...corners.map((p) => p[0])) - x) / w);
+  const j0 = Math.floor((Math.min(...corners.map((p) => p[1])) - y) / h);
+  const j1 = Math.ceil((Math.max(...corners.map((p) => p[1])) - y) / h);
+  if ((i1 - i0) * (j1 - j0) > MAX_TILES) return;
+  ctx.save();
+  ctx.clip(item.style.evenOdd ? "evenodd" : "nonzero");
+  ctx.transform(a, bb, c, d, e, f);
+  for (let i = i0; i < i1; i++) {
+    for (let j = j0; j < j1; j++) {
+      ctx.save();
+      ctx.transform(1, 0, 0, 1, x + i * w, y + j * h);
+      for (const shape of pattern.items) {
+        ctx.save();
+        ctx.transform(...(shape.matrix as [number, number, number, number, number, number]));
+        // a tile cannot itself be filled with a pattern, so two patterns cannot call each other for ever
+        drawPath(ctx, { ...doc, patterns: undefined }, shape, alpha);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
+function drawPath(ctx: SvgCtx, doc: SvgDoc, item: SvgPath, base: number): void {
+  if (item.blur && drawBlurred(ctx, doc, item, base)) return;
+  ctx.beginPath();
+  trace(ctx, item.commands);
+  const shadow = item.shadow;
+  if (shadow) {
+    const m = deviceMatrix(ctx);
+    const scale = m ? Math.hypot(m.a, m.b) : 1;
+    ctx.save();
+    ctx.shadowColor = rgba(shadow.css, shadow.alpha);
+    ctx.shadowBlur = shadow.blur * 2 * scale;
+    ctx.shadowOffsetX = shadow.dx * scale;
+    ctx.shadowOffsetY = shadow.dy * scale;
+    drawPath(ctx, doc, { ...item, shadow: undefined }, base);
+    ctx.restore();
+    return;
   }
   const s = item.style;
   const [l, t, r, b] = item.box;
@@ -71,6 +153,10 @@ function drawPath(ctx: SvgCtx, doc: SvgDoc, item: SvgPath, base: number): void {
       ctx.fillStyle = fill.kind === "color" ? fill.css : "#000000";
       ctx.fill(s.evenOdd ? "evenodd" : "nonzero");
     }
+  } else if (fill.kind === "gradient" && doc.patterns?.[fill.id]) {
+    fillPattern(ctx, doc, item, doc.patterns[fill.id], base * s.opacity * s.fillOpacity);
+    ctx.beginPath();
+    trace(ctx, item.commands);
   } else if (fill.kind === "gradient") {
     const g = doc.gradients[fill.id];
     const alpha = base * s.opacity * s.fillOpacity;
@@ -152,6 +238,16 @@ export function drawSvg(ctx: SvgCtx, doc: SvgDoc, box: SvgBox, fontFor: (family:
   ctx.clip();
   for (const item of doc.items) {
     ctx.save();
+    for (const clip of item.clips ?? []) {
+      ctx.beginPath();
+      for (const shape of clip.paths) {
+        ctx.save();
+        ctx.transform(...(shape.matrix as [number, number, number, number, number, number]));
+        trace(ctx, shape.commands);
+        ctx.restore();
+      }
+      ctx.clip(clip.evenOdd ? "evenodd" : "nonzero");
+    }
     ctx.transform(item.matrix[0], item.matrix[1], item.matrix[2], item.matrix[3], item.matrix[4], item.matrix[5]);
     if (item.kind === "path") drawPath(ctx, doc, item, base);
     else drawText(ctx, item, base, fontFor);

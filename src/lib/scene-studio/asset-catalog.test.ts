@@ -17,15 +17,15 @@ import {
 } from "./asset-catalog.ts";
 
 test("the on-demand model catalogue exposes all indexed models with unique safe ids", () => {
-  assert.equal(SCENE_STUDIO_ASSET_COUNT, 1325);
-  assert.equal(SCENE_STUDIO_ASSETS.length, 1325);
+  assert.equal(SCENE_STUDIO_ASSET_COUNT, 1319);
+  assert.equal(SCENE_STUDIO_ASSETS.length, 1319);
   const ids = SCENE_STUDIO_ASSETS.map((entry) => entry.id);
   assert.equal(new Set(ids).size, ids.length);
   assert.ok(ids.every((id) => /^library\/[a-z0-9][a-z0-9_]*$/.test(id)));
 });
 
-test("asset search finds people, nature and animal-pack models", () => {
-  assert.ok(searchSceneStudioAssets("human").some((entry) => entry.id === "library/people_human_01"));
+test("asset search finds nature and animal-pack models, and no human library models", () => {
+  assert.ok(!searchSceneStudioAssets("human").some((entry) => entry.id.startsWith("library/people_human_")));
   assert.ok(searchSceneStudioAssets("birch tree").some((entry) => entry.id === "library/nature_batch2_0001_birchtree_1"));
   assert.ok(searchSceneStudioAssets("horse").some((entry) => entry.id === "library/nature_batch2_0392_horse"));
   assert.ok(searchSceneStudioAssets("dog").some((entry) => entry.id === "library/nature_batch2_0395_pug"));
@@ -45,28 +45,14 @@ test("asset search finds people, nature and animal-pack models", () => {
   assert.ok(searchSceneStudioAssets("", 12).length <= 12);
 });
 
-test("all six human files remain available, but only verified full-body rigs can represent people", () => {
-  const humanFiles = SCENE_STUDIO_ASSETS.filter((entry) => /^library\/people_human_0[1-6]$/.test(entry.id));
-  assert.equal(humanFiles.length, 6, "do not discard any of the six imported GLBs");
-  assert.deepEqual(
-    humanFiles.map((entry) => [entry.id, entry.role]),
-    [
-      ["library/people_human_01", "humanoid-body"],
-      ["library/people_human_02", "humanoid-body"],
-      ["library/people_human_03", "static-human-component"],
-      ["library/people_human_04", "static-human-component"],
-      ["library/people_human_05", "static-human-component"],
-      ["library/people_human_06", "static-human-component"],
-    ],
-  );
-  assert.equal(sceneStudioAssetForNoun("human", 0)?.id, "library/people_human_01");
-  assert.equal(sceneStudioAssetForNoun("human", 1)?.id, "library/people_human_02");
-  assert.equal(sceneStudioAssetForNoun("human", 5)?.id, "library/people_human_02");
-  assert.equal(sceneStudioAssetForNoun("girl")?.id, "library/people_human_02");
-  assert.equal(sceneStudioAssetForNoun("woman")?.id, "library/people_human_02");
-  assert.equal(sceneStudioAssetForNoun("boy")?.id, "library/people_human_01");
-  assert.equal(sceneStudioAssetForNoun("man")?.id, "library/people_human_01");
-  assert.match(sceneStudioAssetLabel(getSceneStudioAsset("library/people_human_03")!), /static character part/i);
+test("human library assets are gone; people use the character kit, never a library model", () => {
+  assert.equal(SCENE_STUDIO_ASSETS.filter((entry) => /^library\/people_human_/.test(entry.id)).length, 0);
+  assert.equal(SCENE_STUDIO_ASSETS.filter((entry) => entry.group === "people").length, 0);
+  for (const noun of ["human", "people", "person", "girl", "woman", "boy", "man", "child", "teacher"])
+    assert.equal(sceneStudioAssetForNoun(noun), undefined, noun + " must not resolve to a library model");
+  assert.equal(getSceneStudioAsset("library/people_human_01"), undefined);
+  assert.equal(sceneStudioAssetFile("library/people_human_01"), null);
+  assert.equal(sceneStudioAssetUrl("library/people_human_01"), null);
 });
 
 test("model ids map only to committed GLBs at the pinned commit", () => {

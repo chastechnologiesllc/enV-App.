@@ -132,11 +132,11 @@ test("text: collected with its position, size and anchor", () => {
 });
 
 test("nothing active survives: scripts, links, images, <use>, <style>, filters and event attributes are left out", () => {
-  const text = wrap(`<script>alert(1)</script><image href="https://evil.example/x.png"/><use href="#a"/><style>.a{fill:red}</style><filter id="f"/><foreignObject><div/></foreignObject><a href="javascript:alert(1)"><rect width="5" height="5" onclick="x()" class="a"/></a>`);
+  const text = wrap(`<script>alert(1)</script><image href="https://evil.example/x.png"/><use href="#a"/><style>.a{fill:red}</style><mask id="f"/><foreignObject><div/></foreignObject><a href="javascript:alert(1)"><rect width="5" height="5" onclick="x()" class="a"/></a>`);
   const r = parseSvg(text);
   assert.equal(r.doc!.items.length, 1, "only the plain rectangle is kept");
   const kinds = r.issues.map((i) => i.message).join("\n");
-  for (const name of ["script", "image", "use", "style", "filter", "foreignObject"]) assert.match(kinds, new RegExp(`<${name}>`), name);
+  for (const name of ["script", "image", "use", "style", "mask", "foreignObject"]) assert.match(kinds, new RegExp(`<${name}>`), name);
   // nothing in the result carries the link, the handler or the address
   assert.doesNotMatch(JSON.stringify(r.doc), /evil|javascript|onclick|alert/);
 });
@@ -232,7 +232,7 @@ test("a missing or broken drawing is an error that says what to do; a left-out f
   assert.equal(broken.issues[0].code, "svg-not-xml");
   assert.equal(broken.issues[0].path, "$.layers[0].svg");
   assert.match(broken.issues[0].fix, /closed/);
-  const filtered = validateScene({ version: "1.1", layers: [{ id: "pic", type: "svg", svg: wrap(`<filter id="f"/><rect width="9" height="9"/>`) }] });
+  const filtered = validateScene({ version: "1.1", layers: [{ id: "pic", type: "svg", svg: wrap(`<mask id="f"/><rect width="9" height="9"/>`) }] });
   assert.equal(filtered.ok, true);
   assert.ok(filtered.issues.some((i) => i.severity === "warning" && i.code === "svg-left-out"));
   const tooLong = validateScene({ version: "1.1", layers: [{ id: "pic", type: "svg", svg: "x".repeat(SVG_LIMITS.maxChars + 1) }] });
@@ -366,4 +366,21 @@ test("depth parallax is deterministic: the same frame always gives the same shif
     animations: [{ target: "camera", property: "position", keyframes: [{ time: 0, value: [0, 0, 8] }, { time: 3, value: [3, 0, 8] }] }],
   });
   assert.deepEqual(frameStateAt(scene, 50).layers[0].position, frameStateAt(scene, 50).layers[0].position);
+});
+
+test("clip-path, pattern fills and soft filters are read, without warnings", () => {
+  const r = parseSvg(wrap(`<defs><clipPath id="c"><circle cx="50" cy="50" r="20"/></clipPath><pattern id="p" patternUnits="userSpaceOnUse" width="6" height="6"><circle cx="3" cy="3" r="1"/></pattern><filter id="s"><feDropShadow dx="3" dy="4" stdDeviation="2" flood-opacity="0.5"/></filter></defs><g clip-path="url(#c)" transform="translate(5 0)"><rect width="90" height="90" fill="url(#p)" filter="url(#s)"/></g>`));
+  assert.deepEqual(r.issues, []);
+  const [rect] = r.doc!.items;
+  assert.equal(rect.clips?.length, 1);
+  assert.equal(rect.clips![0].paths[0].matrix[4], 5, "the clip follows the group that asked for it");
+  assert.equal(rect.shadow?.dy, 4);
+  assert.equal(r.doc!.patterns?.p.items.length, 1);
+});
+
+test("clips and patterns that point at themselves end quickly", () => {
+  const many = `<rect width="9" height="9" clip-path="url(#c)" fill="url(#a)"/>`.repeat(40);
+  const r = parseSvg(wrap(`<clipPath id="c">${many}</clipPath><pattern id="a" width="1" height="1"><rect width="1" height="1" fill="url(#a)"/></pattern><rect width="50" height="50" clip-path="url(#c)" fill="url(#a)"/>`));
+  assert.equal(r.doc!.items.length, 1);
+  assert.equal(r.doc!.items[0].clips![0].paths.length, 40);
 });

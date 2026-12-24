@@ -89,10 +89,11 @@ test("the Director assigns real catalogue models to its tree objects", () => {
   assert.match(tree.asset, /^library\/nature_batch2_/);
 });
 
-test("the Director selects catalogue GLBs for people, animals, plants and catalogue-only props", () => {
+test("the Director selects catalogue GLBs for animals, plants and props, and no library model for people", () => {
   const { scene } = make("a girl and a dog beside a horse, a sheep, a pig and a wooden chair in a park");
   const byId = (id: string) => scene.objects.find((object: any) => object.id === id);
-  assert.ok(byId("girl")?.asset?.includes("people_human_"));
+  assert.equal(byId("girl")?.type, "character");
+  assert.equal(byId("girl")?.asset, undefined, "a person is never a library model");
   assert.ok(byId("dog")?.asset?.includes("pug"));
   assert.ok(byId("horse")?.asset?.includes("horse"));
   assert.ok(byId("sheep")?.asset?.includes("sheep"));
@@ -240,20 +241,20 @@ test("every artistic look composes in every dimension and video format", () => {
   }
 });
 
-test("realistic 3D human prompts select a full-body model that matches the described person", () => {
+test("realistic 3D human prompts make built-in character objects, never library models", () => {
   const girl = make("a realistic 3D girl walking through a park");
-  assert.equal(girl.scene.objects.find((o: any) => o.id === "girl")?.asset, "library/people_human_02");
+  assert.equal(girl.scene.objects.find((o: any) => o.id === "girl")?.asset, undefined);
   const man = make("a realistic 3D man walking through a park");
-  assert.equal(man.scene.objects.find((o: any) => o.id === "man")?.asset, "library/people_human_01");
+  assert.equal(man.scene.objects.find((o: any) => o.id === "man")?.asset, undefined);
   const person = make("a realistic 3D person walking through a park");
-  assert.ok(["library/people_human_01", "library/people_human_02"].includes(person.scene.objects.find((o: any) => o.id === "person")?.asset));
+  assert.equal(person.scene.objects.find((o: any) => o.id === "person")?.asset, undefined);
 });
 
-test("realistic 3D human models keep their GLB asset and carry explicit appearance parameters", () => {
+test("realistic 3D humans carry explicit appearance parameters on the built-in character", () => {
   const { scene, analysis } = make("a realistic 3D dark-skinned woman with long black hair wearing a red shirt and blue trousers");
   const woman = scene.objects.find((o: any) => o.id === "woman");
   assert.equal(woman.type, "character");
-  assert.ok(String(woman.asset).startsWith("library/people_human_"));
+  assert.equal(woman.asset, undefined);
   assert.equal(woman.params.skin, "#6b4226");
   assert.equal(woman.params.hair, "long");
   assert.equal(woman.params.hairColor, "#1f1f24");
@@ -274,16 +275,16 @@ test("the Director applies explicit human appearance to the 1D/2D figure recipe"
   assert.ok(analysis.ok, JSON.stringify(analysis.issues));
 });
 
-test("human representation follows the requested dimension without dropping the 3D GLB pipeline", () => {
+test("human representation follows the requested dimension, with no human library model in any of them", () => {
   const threeD = make("a girl runs in 3D");
   const threeDGirl = threeD.scene.objects.find((o: any) => o.id === "girl");
   assert.equal(threeDGirl.type, "character");
-  assert.ok(String(threeDGirl.asset).startsWith("library/people_human_"));
+  assert.equal(threeDGirl.asset, undefined);
 
   const realisticTwoD = make("a realistic 2D scene of a woman walking");
   const realisticTwoDWoman = realisticTwoD.scene.objects.find((o: any) => o.id === "woman");
   assert.equal(realisticTwoDWoman.type, "character");
-  assert.ok(String(realisticTwoDWoman.asset).startsWith("library/people_human_"));
+  assert.equal(realisticTwoDWoman.asset, undefined);
   assert.ok(realisticTwoD.analysis.ok, JSON.stringify(realisticTwoD.analysis.issues));
 
   const twoD = make("a 2D pencil sketch of a girl walking");

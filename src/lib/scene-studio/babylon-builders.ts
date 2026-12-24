@@ -656,10 +656,14 @@ async function loadModel(kit: Kit, o: SceneObject, p: ObjectPlan, fitHeight: num
       m.receiveShadows = true;
       kit.ctx.shadows?.addShadowCaster(m);
     }
-    // The library's two rigged bodies are fitted to the person asked for: proportions, clothes, hair, skin (babylon-human.ts).
-    // Any other model keeps the old behaviour.
+    // A rigged people model (for example an uploaded one) is fitted to the person asked
+    // for: proportions, clothes, skin (babylon-human.ts). dressPerson returns undefined
+    // for a model it cannot fit, and that model keeps the old behaviour. There are no
+    // human library models any more; kit people are "character" layers.
     let person: DressedPerson | undefined;
-    if (p.type === "character" && getSceneStudioAsset(p.asset.name)?.role === "humanoid-body") {
+    // The supplied human kit is upload-only and shown as authored (adult scene/clips):
+    // no wardrobe fitting or morph controls are exposed for it.
+    if (p.type === "character" && !suppliedHumanKit) {
       const keys = Array.isArray(p.params.appearanceKeys) ? p.params.appearanceKeys.filter((value): value is string => typeof value === "string") : [];
       const said = new Set(keys);
       const look = resolveHumanLook({
@@ -670,7 +674,7 @@ async function loadModel(kit: Kit, o: SceneObject, p: ObjectPlan, fitHeight: num
         skin: str(p, "skin"), shirt: str(p, "shirt"), pants: str(p, "pants"), shoes: str(p, "shoes"),
         beard: p.params.beard === true,
         tune: Object.fromEntries(TUNE_KEYS.map((key) => [key, num(p, key)])),
-        female: p.asset.name === "library/people_human_02",
+        female: str(p, "sex") === "female" || str(p, "gender") === "female",
         explicit: keys,
       });
       try {

@@ -2,7 +2,7 @@
   "version": 1,
   "generatedFrom": "enV-assets assets-v1.0.0",
   "generatedOn": "2026-12-06",
-  "recordCount": 1325,
+  "recordCount": 1319,
   "lookup": [
     {
       "id": "library/nature_batch2_0001_birchtree_1",
@@ -32682,132 +32682,6 @@
       "style": "stylised",
       "tags": [
         "nature",
-        "model"
-      ]
-    },
-    {
-      "id": "library/people_human_01",
-      "group": "people",
-      "kind": "model",
-      "words": [
-        "human",
-        "people"
-      ],
-      "pack": "env-assets-batch_unknown",
-      "tier": "optional",
-      "bytes": 11146765,
-      "triangles": "unknown",
-      "heightM": "unknown",
-      "rigged": "unknown",
-      "clips": [],
-      "style": "stylised",
-      "tags": [
-        "people",
-        "model"
-      ]
-    },
-    {
-      "id": "library/people_human_02",
-      "group": "people",
-      "kind": "model",
-      "words": [
-        "human",
-        "people"
-      ],
-      "pack": "env-assets-batch_unknown",
-      "tier": "optional",
-      "bytes": 16034871,
-      "triangles": "unknown",
-      "heightM": "unknown",
-      "rigged": "unknown",
-      "clips": [],
-      "style": "stylised",
-      "tags": [
-        "people",
-        "model"
-      ]
-    },
-    {
-      "id": "library/people_human_03",
-      "group": "people",
-      "kind": "model",
-      "words": [
-        "human",
-        "people"
-      ],
-      "pack": "env-assets-batch_unknown",
-      "tier": "optional",
-      "bytes": 6573491,
-      "triangles": "unknown",
-      "heightM": "unknown",
-      "rigged": "unknown",
-      "clips": [],
-      "style": "stylised",
-      "tags": [
-        "people",
-        "model"
-      ]
-    },
-    {
-      "id": "library/people_human_04",
-      "group": "people",
-      "kind": "model",
-      "words": [
-        "human",
-        "people"
-      ],
-      "pack": "env-assets-batch_unknown",
-      "tier": "optional",
-      "bytes": 6557532,
-      "triangles": "unknown",
-      "heightM": "unknown",
-      "rigged": "unknown",
-      "clips": [],
-      "style": "stylised",
-      "tags": [
-        "people",
-        "model"
-      ]
-    },
-    {
-      "id": "library/people_human_05",
-      "group": "people",
-      "kind": "model",
-      "words": [
-        "human",
-        "people"
-      ],
-      "pack": "env-assets-batch_unknown",
-      "tier": "optional",
-      "bytes": 5923783,
-      "triangles": "unknown",
-      "heightM": "unknown",
-      "rigged": "unknown",
-      "clips": [],
-      "style": "stylised",
-      "tags": [
-        "people",
-        "model"
-      ]
-    },
-    {
-      "id": "library/people_human_06",
-      "group": "people",
-      "kind": "model",
-      "words": [
-        "human",
-        "people"
-      ],
-      "pack": "env-assets-batch_unknown",
-      "tier": "optional",
-      "bytes": 5918400,
-      "triangles": "unknown",
-      "heightM": "unknown",
-      "rigged": "unknown",
-      "clips": [],
-      "style": "stylised",
-      "tags": [
-        "people",
         "model"
       ]
     }

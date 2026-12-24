@@ -122,6 +122,9 @@ export interface LayerState {
   svg?: string;
   animal?: string;
   pose?: string;
+  character?: SceneLayer["character"];
+  /** Seconds since the layer appeared, for layers that move by themselves. */
+  age?: number;
 }
 
 export interface FrameState {
@@ -291,6 +294,7 @@ export function createFrameSampler(scene: Scene, options: FrameSamplerOptions = 
         asset: l.asset,
         svg: l.svg,
         ...(l.animal === undefined ? {} : { animal: l.animal, pose: l.pose }),
+        ...(l.character ? { character: l.character, age: Math.max(0, time - l.start) } : {}),
       });
     }
     return { frame, time, camera, objects, layers };

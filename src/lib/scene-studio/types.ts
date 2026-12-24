@@ -107,6 +107,29 @@ export interface ScenePost {
   saturation: number;
 }
 
+export interface LayerCharacter {
+  sex: "female" | "male";
+  age: number;
+  heightCm?: number;
+  weight: number;
+  muscle: number;
+  skin: number | string;
+  hair: string;
+  outfit: "casual" | "suit";
+  color: string;
+  trousers: string;
+  accent: string;
+  beard: boolean;
+  look: string;
+  cartoon?: string;
+  shape?: Record<string, number | string | boolean>;
+  face?: Record<string, number | string | boolean>;
+  wear?: Record<string, number | string | boolean>;
+  style?: Record<string, number | string | boolean>;
+  action: "idle" | "wave" | "talk" | "jump" | "flex";
+  expression: "neutral" | "happy" | "sad" | "surprised" | "angry";
+}
+
 export interface SceneLayer {
   id: string;
   type: (typeof LAYER_TYPES)[number];
@@ -141,6 +164,8 @@ export interface SceneLayer {
   pose?: string;
   look?: string;
   turn?: number;
+  /** `character` layers: a person drawn by the character kit, standing with the feet at `position`. */
+  character?: LayerCharacter;
   /** 2.5D parallax: 0 = nearest (slides most when the camera moves) to 1 = infinitely far (never moves). Unset = pinned to the picture. */
   depth?: number;
 }

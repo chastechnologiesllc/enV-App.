@@ -1,3 +1,4 @@
+import { ACTIONS, CARTOONS, CONTROLS, LOOKS, OUTFITS } from "./character-kit/index.ts";
 import {
   CAMERA_PROPERTIES,
   CAMERA_TARGET,
@@ -53,6 +54,7 @@ import type {
   SceneCamera,
   SceneEnvironment,
   SceneIssue,
+  LayerCharacter,
   SceneLayer,
   SceneLight,
   SceneLook,
@@ -634,7 +636,7 @@ function readLayers(ctx: Ctx, input: unknown, duration: number, frame: { width: 
       ctx.error("wrong-type", path, `Each layer must be an object but ${describe(item)} was given.`, `Write a layer as { "id": "title", "type": "text", "text": "Hello" }.`);
       return;
     }
-    checkKnown(ctx, item, path, ["id", "type", "plane", "position", "size", "anchor", "scale", "rotation", "opacity", "start", "end", "visible", "color", "text", "font", "fontSize", "strokeColor", "strokeWidth", "asset", "svg", "depth", "animal", "variant", "coat", "pose", "look", "turn"]);
+    checkKnown(ctx, item, path, ["id", "type", "plane", "position", "size", "anchor", "scale", "rotation", "opacity", "start", "end", "visible", "color", "text", "font", "fontSize", "strokeColor", "strokeWidth", "asset", "svg", "depth", "animal", "variant", "coat", "pose", "look", "turn", "character"]);
     const id = str(ctx, item, "id", path, LIMITS.maxIdLength);
     if (id === undefined) {
       if (!has(item, "id")) ctx.error("missing-field", `${path}.id`, `This layer has no "id".`, `Give every layer a unique "id" such as "title".`);
@@ -693,6 +695,7 @@ function readLayers(ctx: Ctx, input: unknown, duration: number, frame: { width: 
     if (asset !== undefined) layer.asset = asset;
     if (type === "svg" && svgText !== undefined) layer.svg = svgText;
     if (type === "animal") readAnimal(ctx, item, path, layer);
+    if (type === "character") layer.character = readCharacter(ctx, item.character, `${path}.character`);
     if (has(item, "depth") && item.depth !== undefined) layer.depth = num(ctx, item, "depth", path, 0, 0, 1);
     if (type === "text" && (layer.text === undefined || layer.text.trim() === "")) ctx.error("missing-field", `${path}.text`, `Text layer "${id}" has no "text".`, `Add the words to show.`);
     if (type === "image" && layer.asset === undefined) ctx.error("missing-field", `${path}.asset`, `Image layer "${id}" has no "asset".`, `Set "asset" to a library image or an uploaded file name.`);
@@ -718,6 +721,49 @@ function readAnimal(ctx: Ctx, item: Rec, path: string, layer: SceneLayer) {
   const { request, notes } = resolveAnimal({ animal, variant: layer.variant, coat: layer.coat, pose: layer.pose, look: layer.look, turn: layer.turn });
   if (!request) ctx.error("bad-choice", `${path}.animal`, `Animal layer "${layer.id}": ${notes.join(" ")}`, `Use a ready animal such as "dog", "lion", "goat", "chicken" or "eagle".`);
   else for (const note of notes) ctx.warn("animal-choice", path, `Animal layer "${layer.id}": ${note}`, `Change the value, or leave it out.`);
+}
+
+/** Every field is optional; an empty object is a 30 year old woman standing. */
+function readCharacter(ctx: Ctx, input: unknown, path: string): LayerCharacter {
+  const item = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
+  if (input !== undefined && item !== input) ctx.error("wrong-type", path, `"character" must be an object but ${describe(input)} was given.`, `Write it as { "sex": "male", "age": 30 }.`);
+  checkKnown(ctx, item, path, ["sex", "age", "heightCm", "weight", "muscle", "skin", "hair", "outfit", "color", "trousers", "accent", "beard", "look", "action", "expression", "cartoon", "shape", "face", "wear", "style"]);
+  const colour = (key: string, fallback: string): string => {
+    const value = color(ctx, item, key, path, fallback) ?? fallback;
+    return /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+  };
+  const suit = item.outfit === "suit";
+  const top = colour("color", suit ? "#27324a" : "#ec6a41");
+  const character: LayerCharacter = {
+    sex: oneOf(ctx, item, "sex", path, ["female", "male"] as const, "female"),
+    age: num(ctx, item, "age", path, 30, 0, 122),
+    weight: num(ctx, item, "weight", path, 0, -1, 1),
+    muscle: num(ctx, item, "muscle", path, 0.1, 0, 1),
+    skin: typeof item.skin === "number" ? num(ctx, item, "skin", path, 6, 1, 10) : colour("skin", "#9a6444"),
+    hair: colour("hair", "#251821"),
+    outfit: oneOf(ctx, item, "outfit", path, OUTFITS, "casual"),
+    color: top,
+    trousers: colour("trousers", suit ? top : "#34527a"),
+    accent: colour("accent", suit ? "#c2343f" : "#f2b632"),
+    beard: bool(ctx, item, "beard", path, false),
+    look: oneOf(ctx, item, "look", path, LOOKS, "anime"),
+    action: oneOf(ctx, item, "action", path, ACTIONS, "idle"),
+    expression: oneOf(ctx, item, "expression", path, ["neutral", "happy", "sad", "surprised", "angry"] as const, "neutral"),
+  };
+  if (item.cartoon !== undefined) character.cartoon = oneOf(ctx, item, "cartoon", path, Object.keys(CARTOONS), "none");
+  for (const group of ["shape", "face", "wear", "style"] as const) {
+    const given = item[group];
+    if (given === undefined) continue;
+    if (!given || typeof given !== "object" || Array.isArray(given)) {
+      ctx.error("wrong-type", `${path}.${group}`, `"${group}" must be an object but ${describe(given)} was given.`, `Write it as { } with any of: ${Object.keys(CONTROLS[group]).join(", ")}.`);
+      continue;
+    }
+    checkKnown(ctx, given as Record<string, unknown>, `${path}.${group}`, Object.keys(CONTROLS[group]));
+    // the kit clamps numbers and ignores unknown choices; only plain values are kept
+    character[group] = Object.fromEntries(Object.entries(given).filter(([key, v]) => key in CONTROLS[group] && ["number", "string", "boolean"].includes(typeof v))) as Record<string, number | string | boolean>;
+  }
+  if (item.heightCm !== undefined) character.heightCm = num(ctx, item, "heightCm", path, 170, 40, 275);
+  return character;
 }
 
 function readAudio(ctx: Ctx, input: unknown, duration: number): AudioTrack[] {

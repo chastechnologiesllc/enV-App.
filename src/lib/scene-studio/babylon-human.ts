@@ -1,5 +1,5 @@
 /**
- * Makes the stock people models (the library's two rigged bodies) look like the person that was asked for: a boy is slimmer with a
+ * Makes a rigged people model (for example one the user uploaded) look like the person that was asked for: a boy is slimmer with a
  * bigger head, wears a shirt, shorts and shoes, has hair and the skin colour that was named, and every part of the body (chest, legs,
  * arms, neck, head, hands, feet...) can be tuned. The maths is in body-tune.ts, body-look.ts and body-garments.ts (tested without a
  * browser); this file only applies it to the loaded Babylon model: the reshaped skin goes into the vertex buffers, the reshaped
@@ -8,7 +8,7 @@
  * NOTE: needs a browser with WebGL and the `babylonjs` package, so it is not run by the Node tests.
  */
 import * as B from "babylonjs";
-import { BEARD_PIECE, HAIR_PIECE, STOCK_HAIR_BASE, STOCK_SKIN_BASE, tintToward } from "./body-look.ts";
+import { STOCK_HAIR_BASE, STOCK_SKIN_BASE, tintToward } from "./body-look.ts";
 import type { HumanLook } from "./body-look.ts";
 import { STOCK_BODY_HEIGHT, buildGarment, landmarksOf, outfitBoxes } from "./body-garments.ts";
 import { buildSkirt } from "./body-skirt.ts";
@@ -21,7 +21,7 @@ import type { Humanoid } from "./humanoid-retarget.ts";
 export interface PersonEnvironment {
   scene: B.Scene;
   shadows: B.ShadowGenerator | null;
-  /** The bytes of a library model (the hair pieces), or null when they are not available. */
+  /** Kept for callers that can fetch model bytes; hair/beard library pieces no longer exist. */
   getBytes(name: string): Promise<Uint8Array | null>;
 }
 
@@ -58,20 +58,6 @@ function cloth(scene: B.Scene, name: string, hex: string, roughness: number): B.
   mat.twoSidedLighting = true;
   mat.maxSimultaneousLights = 8;
   return mat;
-}
-
-/** Loads a .glb from bytes into the scene; every top-level node is parented to `parent`. */
-async function importPiece(scene: B.Scene, bytes: Uint8Array, parent: B.TransformNode): Promise<B.ISceneLoaderAsyncResult | null> {
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "model/gltf-binary" }));
-  try {
-    const result = await B.SceneLoader.ImportMeshAsync("", "", url, scene, undefined, ".glb");
-    for (const n of [...result.meshes, ...result.transformNodes]) if (!n.parent) n.parent = parent;
-    return result;
-  } catch {
-    return null;
-  } finally {
-    URL.revokeObjectURL(url);
-  }
 }
 
 /** The body: the skinned mesh with the most vertices (the eyes and eyebrows are skinned too, but small). */
@@ -167,7 +153,7 @@ export async function dressPerson(
   bytes: Uint8Array,
   look: HumanLook,
   request: { skin: boolean; hairColor: boolean },
-  fit: B.TransformNode,
+  _fit: B.TransformNode,
 ): Promise<DressedPerson | undefined> {
   const bind = bindSkeletonFromGlb(bytes);
   if (!bind.ok) return undefined;
@@ -185,7 +171,6 @@ export async function dressPerson(
   const byName = new Map<string, B.TransformNode>();
   for (const n of result.transformNodes) if (!byName.has(n.name)) byName.set(n.name, n);
   const joints = bind.bind.names.map((name) => byName.get(name));
-  const headNode = joints[rig.map.head];
 
   // 1. the shape: what the build and age make of the body (which `height` refers to) and then the person's own adjustments on top
   const geometryForShape = { positions: geometry.positions, joints: geometry.joints, weights: geometry.weights, normals: geometry.normals };
@@ -202,42 +187,10 @@ export async function dressPerson(
     return e.maxY - e.minY;
   })();
 
-  // 1a. hair and beard are separate meshes that ride on the head bone: put them under the head while the skeleton is still in the stock
-  // pose (a parent change keeps where a node is), and size them with the head
-  const pieces: string[] = [];
-  if (look.hair !== "bald") pieces.push(HAIR_PIECE[look.hair]);
-  if (look.beard) pieces.push(BEARD_PIECE);
-  if (headNode) {
-    const hairMaterial = cloth(env.scene, "hair-material", look.hairColor, 0.55);
-    disposables.push(hairMaterial);
-    for (const id of pieces) {
-      const pieceBytes = await env.getBytes(id);
-      if (!pieceBytes) continue;
-      const piece = await importPiece(env.scene, pieceBytes, fit);
-      if (!piece) continue;
-      for (const m of piece.meshes) {
-        const old = m.material;
-        if (m.getTotalVertices() === 0) continue;
-        m.material = hairMaterial;
-        old?.dispose(true, true); // the grey hair textures are large and the flat colour does not need them
-        m.receiveShadows = true;
-        env.shadows?.addShadowCaster(m);
-        m.alwaysSelectAsActiveMesh = true;
-      }
-      const top = piece.meshes.find((m) => m.parent === fit);
-      top?.computeWorldMatrix(true);
-      headNode.computeWorldMatrix(true);
-      top?.setParent(headNode);
-      // the head grows about its own joint, which is the head node's origin, so the piece's place and size grow with it
-      if (top && look.tune.headSize !== 1) {
-        top.position.scaleInPlace(look.tune.headSize);
-        top.scaling.scaleInPlace(look.tune.headSize);
-      }
-      applied.push(id === BEARD_PIECE ? "beard" : "hair");
-    }
-  }
+  // Hair and beard library pieces were removed with the human library assets; a model's
+  // own hair (tinted below) is what shows, and kit people carry their hair in the drawing.
 
-  // 1b. the skin of every skinned mesh (body, eyes, eyebrows...) goes to its new shape, and the bone nodes to their new places
+  // 1a. the skin of every skinned mesh (body, eyes, eyebrows...) goes to its new shape, and the bone nodes to their new places
   reshape(body, final.shapes, final.sk);
   for (const m of result.meshes) if (m !== body && m instanceof B.Mesh && m.skeleton) reshape(m, final.shapes, final.sk);
   joints.forEach((node, i) => {

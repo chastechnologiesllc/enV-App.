@@ -14,7 +14,8 @@
  * (rounded too), circle, ellipse, line, polyline, polygon, text and tspan; fill, stroke, stroke-width, opacity, fill-opacity,
  * stroke-opacity, stroke-linecap, stroke-linejoin, stroke-dasharray, fill-rule, transform (matrix, translate, scale, rotate, skewX,
  * skewY), style="" with those properties, colours as names, #rgb, #rrggbb, rgb(), rgba(), hsl(), and url(#gradient) fills.
- * Left out, with a note: filters, masks, clip paths, patterns, images, <use>, <style> sheets, class names, animation.
+ * Also: clipPath (clip-path), pattern fills (with patternTransform), and filter with feDropShadow or feGaussianBlur.
+ * Left out, with a note: masks, images, <use>, <style> sheets, class names, animation.
  *
  * Pure: no browser needed, so the same text always gives the same drawing, in tests, in the preview and in the exported video.
  */
@@ -55,7 +56,15 @@ export interface SvgStyle {
   anchor: "start" | "middle" | "end";
 }
 
-export interface SvgPath {
+/** A clip-path: the union of these shapes, each placed by its own matrix in the picture's space. */
+export interface SvgClip { paths: readonly { commands: readonly PathCmd[]; matrix: Matrix }[]; evenOdd: boolean }
+export interface SvgShadow { dx: number; dy: number; blur: number; css: string; alpha: number }
+/** What `clip-path` and `filter` add to a shape. */
+export interface SvgEffects { clips?: readonly SvgClip[]; shadow?: SvgShadow; blur?: number }
+/** A repeating fill. `box` means x, y, width and height are fractions of the filled shape's box. */
+export interface SvgPattern { id: string; box: boolean; x: number; y: number; width: number; height: number; matrix: Matrix; items: readonly SvgPath[] }
+
+export interface SvgPath extends SvgEffects {
   kind: "path";
   commands: readonly PathCmd[];
   matrix: Matrix;
@@ -64,7 +73,7 @@ export interface SvgPath {
   box: readonly [number, number, number, number];
 }
 
-export interface SvgText {
+export interface SvgText extends SvgEffects {
   kind: "text";
   text: string;
   x: number;
@@ -98,6 +107,7 @@ export interface SvgDoc {
   height: number;
   items: readonly SvgItem[];
   gradients: Readonly<Record<string, SvgGradient>>;
+  patterns?: Readonly<Record<string, SvgPattern>>;
 }
 
 export interface SvgIssue {
@@ -620,7 +630,7 @@ const DEFAULT_STYLE: SvgStyle = {
   anchor: "start",
 };
 
-const STYLE_PROPERTIES = new Set([
+const STYLE_PROPERTIES = new Set(["clip-path", "filter",
   "fill", "stroke", "stroke-width", "opacity", "fill-opacity", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "stroke-dasharray", "fill-rule",
   "font-size", "font-family", "font-weight", "text-anchor", "color", "display", "visibility",
 ]);
@@ -690,7 +700,7 @@ function styleOf(node: XmlNode, parent: SvgStyle, notes: Set<string>): { style: 
 // ---- the whole document --------------------------------------------------------------------------
 
 const IGNORED_QUIETLY = new Set(["title", "desc", "metadata", "sodipodi:namedview"]);
-const LEFT_OUT = new Set(["filter", "mask", "clipPath", "pattern", "marker", "symbol", "use", "image", "style", "script", "foreignObject", "animate", "animateTransform", "animateMotion", "set", "switch", "view", "font", "iframe", "object", "embed", "feGaussianBlur", "feOffset", "feBlend", "feColorMatrix", "feFlood", "feMerge", "feComposite", "feDropShadow"]);
+const LEFT_OUT = new Set(["mask", "marker", "symbol", "use", "image", "style", "script", "foreignObject", "animate", "animateTransform", "animateMotion", "set", "switch", "view", "font", "iframe", "object", "embed", "feGaussianBlur", "feOffset", "feBlend", "feColorMatrix", "feFlood", "feMerge", "feComposite", "feDropShadow"]);
 
 const WARNINGS: Readonly<Record<string, [string, string]>> = {
   doctype: ["A DOCTYPE line was skipped.", "Start the SVG at the <svg> tag."],
@@ -729,11 +739,14 @@ export function parseSvg(source: string): SvgResult {
     }
   }
 
-  const items: SvgItem[] = [];
+  let items: SvgItem[] = [];
+  const patterns: Record<string, SvgPattern> = {};
+  const refNodes = new Map<string, XmlNode>();
   const gradients: Record<string, SvgGradient> = {};
   const gradientNodes = new Map<string, XmlNode>();
   const collect = (node: XmlNode): void => {
     if ((node.name === "linearGradient" || node.name === "radialGradient") && node.attrs.id) gradientNodes.set(node.attrs.id, node);
+    if ((node.name === "clipPath" || node.name === "pattern" || node.name === "filter") && node.attrs.id) refNodes.set(node.attrs.id, node);
     node.children.forEach(collect);
   };
   collect(root);
@@ -771,10 +784,14 @@ export function parseSvg(source: string): SvgResult {
 
   const addPath = (commands: PathCmd[], matrix: Matrix, style: SvgStyle): void => {
     if (commands.length === 0) return;
-    items.push({ kind: "path", commands, matrix, style, box: boxOf(commands) });
+    items.push({ kind: "path", commands, matrix, style, box: boxOf(commands), ...active });
   };
   const wantedGradient = (paint: Paint): void => {
-    if (paint.kind !== "gradient" || gradients[paint.id]) return;
+    if (paint.kind !== "gradient" || gradients[paint.id] || patterns[paint.id]) return;
+    if (refNodes.get(paint.id)?.name === "pattern") {
+      readPattern(paint.id);
+      return;
+    }
     if (Object.keys(gradients).length >= SVG_LIMITS.maxGradients) {
       notes.add("gradient-limit");
       return;
@@ -784,24 +801,84 @@ export function parseSvg(source: string): SvgResult {
     else notes.add(`gradient:${paint.id}`);
   };
 
-  const walk = (node: XmlNode, parentMatrix: Matrix, parentStyle: SvgStyle, depth: number): void => {
+  let active: SvgEffects = {};
+  let insideDefinition = 0;
+  /** The shapes inside a clipPath or pattern, read by the same reader as the picture. */
+  const shapesOf = (node: XmlNode, base: Matrix, depth: number): SvgPath[] => {
+    const keep = items;
+    const effects = active;
+    items = [];
+    insideDefinition++;
+    for (const child of node.children) walk(child, base, DEFAULT_STYLE, depth + 1, {});
+    insideDefinition--;
+    const found = items.filter((item): item is SvgPath => item.kind === "path");
+    items = keep;
+    active = effects;
+    return found;
+  };
+  const refOf = (node: XmlNode, name: string): XmlNode | undefined => {
+    const inline = (node.attrs.style ?? "").split(";").find((part) => part.trim().toLowerCase().startsWith(`${name}:`));
+    const value = inline ? inline.slice(inline.indexOf(":") + 1) : node.attrs[name];
+    const id = /url\(\s*["']?#([^"')\s]+)/.exec(value ?? "")?.[1];
+    return id ? refNodes.get(id) : undefined;
+  };
+  const amount = (value: string, fallback: number): number => {
+    const n = parseFloat(value);
+    return Number.isFinite(n) ? Math.max(-1000, Math.min(1000, n)) : fallback;
+  };
+  const effectsFor = (node: XmlNode, matrix: Matrix, inherited: SvgEffects, depth: number): SvgEffects => {
+    const effects: SvgEffects = { ...inherited };
+    if (insideDefinition > 0) return effects;
+    const clip = refOf(node, "clip-path");
+    if (clip?.name === "clipPath" && depth < 8) {
+      const base = multiply(matrix, parseTransform(clip.attrs.transform, notes));
+      const paths = shapesOf(clip, base, depth).map((p) => ({ commands: p.commands, matrix: p.matrix }));
+      effects.clips = [...(inherited.clips ?? []), { paths, evenOdd: clip.attrs["clip-rule"] === "evenodd" }];
+    }
+    const filter = refOf(node, "filter");
+    for (const step of filter?.name === "filter" ? filter.children : []) {
+      const blur = Math.max(0, amount(step.attrs.stdDeviation ?? "0", 0));
+      if (step.name === "feGaussianBlur") effects.blur = blur;
+      else if (step.name === "feDropShadow") {
+        const colour = parseColor(step.attrs["flood-color"] ?? "#000000") ?? { css: "#000000", alpha: 1 };
+        effects.shadow = { dx: amount(step.attrs.dx ?? "2", 2), dy: amount(step.attrs.dy ?? "2", 2), blur, css: colour.css, alpha: colour.alpha * amount(step.attrs["flood-opacity"] ?? "1", 1) };
+      } else notes.add(`unknown:${step.name}`);
+    }
+    return effects;
+  };
+  const readPattern = (id: string): void => {
+    const node = refNodes.get(id);
+    if (!node || Object.keys(patterns).length >= SVG_LIMITS.maxGradients) return;
+    const box = (node.attrs.patternUnits ?? "objectBoundingBox") !== "userSpaceOnUse";
+    const read = (name: string, whole: number): number => length(node.attrs[name], box ? 1 : whole, 0);
+    // entered before its shapes are read, so a pattern that fills itself cannot recurse
+    patterns[id] = { id, box, x: 0, y: 0, width: 0, height: 0, matrix: IDENTITY, items: [] };
+    patterns[id] = { id, box, x: read("x", width), y: read("y", height), width: read("width", width), height: read("height", height), matrix: parseTransform(node.attrs.patternTransform, notes), items: shapesOf(node, IDENTITY, 0).slice(0, 32) };
+  };
+
+  const walk = (node: XmlNode, parentMatrix: Matrix, parentStyle: SvgStyle, depth: number, inherited: SvgEffects = {}): void => {
     const { style, hidden } = styleOf(node, parentStyle, notes);
     if (hidden) return;
     const matrix = multiply(parentMatrix, parseTransform(node.attrs.transform, notes));
     const attrNumber = (name: string, whole: number, fallback = 0): number => length(node.attrs[name], whole, fallback);
+    const effects = node.name === "clipPath" || node.name === "pattern" || node.name === "filter" ? inherited : effectsFor(node, matrix, inherited, depth);
+    active = effects;
     switch (node.name) {
       case "svg":
         if (depth > 0) notes.add("nested-svg");
-        for (const child of node.children) walk(child, matrix, style, depth + 1);
+        for (const child of node.children) walk(child, matrix, style, depth + 1, effects);
         return;
       case "g":
       case "a":
-        for (const child of node.children) walk(child, matrix, style, depth + 1);
+        for (const child of node.children) walk(child, matrix, style, depth + 1, effects);
         return;
       case "defs":
       case "linearGradient":
       case "radialGradient":
       case "stop":
+      case "clipPath":
+      case "pattern":
+      case "filter":
         return;
       case "path": {
         const { commands, ok } = parsePathData(node.attrs.d ?? "");
@@ -838,7 +915,7 @@ export function parseSvg(source: string): SvgResult {
       }
       case "text": {
         const text = node.text.replace(/\s+/g, " ").trim().slice(0, SVG_LIMITS.maxTextChars);
-        if (text !== "") items.push({ kind: "text", text, x: attrNumber("x", width), y: attrNumber("y", height), matrix, style });
+        if (text !== "") items.push({ kind: "text", text, x: attrNumber("x", width), y: attrNumber("y", height), matrix, style, ...effects });
         return;
       }
       default:
@@ -872,7 +949,7 @@ export function parseSvg(source: string): SvgResult {
     else if (kind === "viewBox") issues.push({ severity: "warning", code: "svg-bad-viewbox", message: `The viewBox is not four numbers with a positive width and height, so it was ignored.`, fix: `Write viewBox="0 0 W H".` });
   }
   if (items.length === 0) issues.push({ severity: "warning", code: "svg-empty-picture", message: "The SVG has nothing to draw.", fix: "Add shapes such as <circle>, <rect> or <path>." });
-  return { doc: { minX, minY, width, height, items, gradients }, issues };
+  return { doc: { minX, minY, width, height, items, gradients, patterns }, issues };
 }
 
 const CACHE_SIZE = 16;

@@ -67,7 +67,11 @@ for (const name of readdirSync(sourceDir).filter((name) => /^batch\\d+$/.test(na
   for (const record of manifest.records ?? []) batchRecords.set(record.id, { ...record, batch: Number(name.slice(5)) });
 }
 
-const records = [...master.records].sort((a, b) => a.id.localeCompare(b.id));
+// People are not library models: the character kit ("character" layers) replaced the
+// people_human_* GLBs, so the people group is left out of every generated descriptor.
+const records = [...master.records]
+  .filter((record) => record.group !== "people" && !/^people_human_/.test(slug(record.id)))
+  .sort((a, b) => a.id.localeCompare(b.id));
 const index = records.map((record) => {
   const batch = batchRecords.get(record.id) ?? record;
   const sourceFile = batch.assetFile ?? batch.files?.find((file) => /\\.(?:glb|gltf|fbx|obj)$/i.test(file)) ?? null;
@@ -168,7 +172,7 @@ const inventory = {
   packs: countBy(packCounts),
   recordBytes: totalBytes,
   notes: [
-    "All 1,325 records are CC0-1.0 in the audited release.",
+    "All records in the audited release are CC0-1.0; the people group is excluded (character kit instead).",
     "The release contains model records in GLTF, FBX, and OBJ formats; conversion is required before runtime bundling.",
     "Triangles, real height, rigging, and clips remain unknown unless the existing GLB inspection/conversion path measures them.",
     "Raw files are copied under training/data/env-assets and excluded from Git; only these small descriptors are committed.",
