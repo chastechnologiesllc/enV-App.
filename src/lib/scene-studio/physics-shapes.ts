@@ -12,6 +12,7 @@ import type { PHYSICS_BODIES } from "./constants.ts";
 import type { SceneObject, Vec3 } from "./types.ts";
 import { resolveHumanLook } from "./body-look.ts";
 import { TUNE_KEYS, personBox } from "./body-tune.ts";
+import assetMetrics from "../../../apps/shared/scene-studio/asset-metrics.json" with { type: "json" };
 
 /** The volume of a solid in cubic metres: what the solver multiplies by the density to get a mass. */
 export function shapeVolume(shape: ShapeSpec): number {
@@ -32,8 +33,25 @@ export interface PhysicsShape {
 
 export type ShapeResult = ({ ok: true } & PhysicsShape) | { ok: false; reason: string };
 
-/** The object types that can take part in the simulation. */
-export const PHYSICS_TYPES = ["box", "sphere", "cylinder", "cone", "capsule", "torus", "plane", "crate", "house", "rock", "road", "character"] as const;
+/** The object types that can take part in the simulation: every solid built-in, every catalogue model and every kit. */
+export const PHYSICS_TYPES = ["box", "sphere", "cylinder", "cone", "capsule", "torus", "plane", "crate", "house", "rock", "road", "character", "asset", "tree", "bush", "car", "streetlamp", "pipe", "text", "billboard", "scatter"] as const;
+
+/** Measured size (metres, at the model's own scale) and base height of every catalogue model. */
+const METRICS = (assetMetrics as unknown as { assets: Record<string, { size: Vec3; base: number }> }).assets;
+
+/** The measured solid of a catalogue model, scaled the way the renderer scales it (`fitHeight` wins, then `size`, then own scale). */
+export function catalogueShape(assetId: string | undefined, fitHeight: number, scale: Vec3): PhysicsShape | undefined {
+  const metric = assetId ? METRICS[assetId] : undefined;
+  if (!metric || !(metric.size[1] > 1e-6)) return undefined;
+  const k = fitHeight > 0 ? fitHeight / metric.size[1] : 1;
+  const extent: Vec3 = [metric.size[0] * k * Math.abs(scale[0]), metric.size[1] * k * Math.abs(scale[1]), metric.size[2] * k * Math.abs(scale[2])];
+  if (!extent.every((e) => e > 1e-6 && Number.isFinite(e))) return undefined;
+  return {
+    shape: { type: "box", half: [extent[0] / 2, extent[1] / 2, extent[2] / 2] },
+    offset: [0, extent[1] / 2 - metric.base * k * Math.abs(scale[1]), 0],
+    approximation: "A catalogue model is simulated as the box measured from its own file, so hollows and overhangs are solid.",
+  };
+}
 
 /** How thick the invisible slab behind a static floor or wall is, so fast things cannot tunnel through it. */
 const SLAB_THICKNESS = 2;
@@ -47,7 +65,7 @@ const numberParam = (o: Pick<SceneObject, "params">, name: string, fallback: num
   return typeof v === "number" && Number.isFinite(v) ? v : fallback;
 };
 
-export function physicsShapeFor(o: Pick<SceneObject, "type" | "size" | "scale" | "params">, body: PhysicsBodyKind): ShapeResult {
+export function physicsShapeFor(o: Pick<SceneObject, "type" | "size" | "scale" | "params" | "asset" | "text">, body: PhysicsBodyKind): ShapeResult {
   const abs = (v: Vec3): Vec3 => [Math.abs(v[0]), Math.abs(v[1]), Math.abs(v[2])];
   const scale = abs(o.scale);
   const grow = (s: Vec3): Vec3 => [s[0] * scale[0], s[1] * scale[1], s[2] * scale[2]];
@@ -116,6 +134,54 @@ export function physicsShapeFor(o: Pick<SceneObject, "type" | "size" | "scale" |
         approximation: "A person is simulated as one box around the body; its size and weight follow the height, build and every body adjustment, but it does not bend like a ragdoll.",
       };
     }
+    case "asset": {
+      // A catalogue model collides with the box measured from its own GLB. An uploaded model has no measured
+      // metrics here, so it falls back to its authored size (or a person-sized stand-in) instead of passing through.
+      const measured = catalogueShape(o.asset, numberParam(o, "fitHeight", 0), scale);
+      if (measured) return { ok: true, ...measured };
+      const e = grow(sizeOr(o, [0.8, 1.8, 0.8]));
+      return box(e, [0, e[1] / 2, 0], "This model has no measured size, so it is simulated as a box of its authored size.");
+    }
+    case "tree": {
+      // A catalogue tree model when one is named, else the built-in tree: a trunk-thick box up the middle,
+      // widened a little for the crown so things land in the branches instead of falling through them.
+      const height = numberParam(o, "height", 5) * scale[1];
+      const measured = catalogueShape(o.asset, height, scale);
+      if (measured) return { ok: true, ...measured };
+      const crown = height * 0.42;
+      return box([crown * scale[0], height, crown * scale[2]], [0, height / 2, 0], "A tree is simulated as one box for trunk and crown together.");
+    }
+    case "bush": {
+      const e = grow(sizeOr(o, [1.2, 0.9, 1.2]));
+      return box(e, [0, e[1] / 2, 0]);
+    }
+    case "car": {
+      const bodyKind = typeof o.params.body === "string" ? o.params.body : "sedan";
+      const length = bodyKind === "suv" ? 4.7 : bodyKind === "truck" ? 5.4 : 4.4;
+      const height = bodyKind === "suv" ? 1.85 : 1.55;
+      return box([1.9 * scale[0], height * scale[1], length * scale[2]], [0, (height * scale[1]) / 2, 0], "A car is simulated as one box around the body and cabin.");
+    }
+    case "streetlamp": {
+      const height = numberParam(o, "height", 5) * scale[1];
+      return box([0.24 * scale[0], height, 0.24 * scale[2]], [0, height / 2, 0], "A street lamp is simulated as its pole; the arm and bulb do not collide.");
+    }
+    case "pipe": {
+      const radius = numberParam(o, "radius", 1);
+      const length = numberParam(o, "length", 10);
+      return box([radius * 2 * scale[0], radius * 2 * scale[1], length * scale[2]], [0, 0, 0], "A pipe is simulated as a solid box, so nothing can travel through its hollow.");
+    }
+    case "text": {
+      const height = numberParam(o, "height", 1) * scale[1];
+      const width = Math.max(0.4, (o.text?.length ?? 4) * height * 0.62) * scale[0];
+      return box([width, height, Math.max(0.08, numberParam(o, "depth", 0.1)) * scale[2]], [0, height / 2, 0]);
+    }
+    case "billboard": {
+      const e = grow(sizeOr(o, [2, 1.2, 1]));
+      return box([e[0], e[1], 0.08], [0, 0, 0], "A billboard is simulated as a thin sheet facing the camera's starting direction.");
+    }
+    case "scatter":
+      // Expanded into one static body per placed model by the planner; never a single body of its own.
+      return { ok: false, reason: "is a scatter kit, whose placed models each get their own collider" };
     default:
       return { ok: false, reason: `is a "${o.type}", which cannot take part in physics yet (it can: ${PHYSICS_TYPES.join(", ")})` };
   }

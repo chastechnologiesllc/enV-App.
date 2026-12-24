@@ -344,9 +344,10 @@ ANIMATION
 PHYSICS (things that fall, bounce, slide, float or get pushed; it is worked out for you, so there is nothing to animate)
 - Add "physics": { "body": ${list(PHYSICS_BODIES)}, "material": "wood", "velocity": [x, y, z] } to an object. "velocity" is its speed in metres per second at the start and is optional.
 - "dynamic" moves by itself under gravity and collisions (a ball, a crate). "static" is fixed and solid (the floor, a wall, a table). "kinematic" is moved only by your own "animations" but is solid, so it can shove dynamic things (a moving platform, a bulldozer blade).
-- Anything dynamic needs something solid to land on: give the floor "physics": { "body": "static" } (a box, a plane or a road).
+- Once anything is dynamic, everything solid collides on its own: catalogue models (measured from their own files), trees, cars, houses, characters, roads and every placed scatter model are solid with their natural material, and animated ones push what they hit. You only name "physics" on the things that should fall; a floor plane or road is solid automatically.
 - Never animate the position or rotation of a dynamic object: the physics decides where it goes.
 - Physics works on these types: ${PHYSICS_TYPES.join(", ")}. A cylinder, cone, capsule or ring acts like a box and a rock like a ball.
+- 2D layers fall too: add "physics": { "body": "dynamic", "velocity": [x, y], "bounce": 0.35, "friction": 0.6 } to a character, animal, svg, image or text layer (pixels per second). Once a layer falls, every solid layer and the edges of the picture collide, and an animated layer is a moving platform.
 - Weight comes from the material and the size, never from numbers you type. Materials: ${MATERIAL_NAMES.join(", ")}. A "foam" ball is light, an "iron" ball is heavy, "rubber" bounces, "ice" slides.
 - A "water" object makes dynamic things float or sink by their material: wood, pine, foam and ice float; iron, steel, stone and lead sink.
 - Do not write a "sim" field: Scene Studio works the motion out itself.

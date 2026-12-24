@@ -56,8 +56,8 @@ const GROUND_COLOUR: Record<GroundName, string> = { grass: "#5f8f4e", sand: "#d8
 const HOUSE_COLOURS = ["#d9b99b", "#b8c4d6", "#e4c9a8", "#c9d6b8"];
 const FEMALE = new Set(["girl", "woman"]);
 const MALE = new Set(["boy", "man"]);
-/** Physics shapes the solver knows (physics-plan.ts). Other things that fall are animated instead. */
-const PHYSICAL = new Set(["box", "sphere", "cylinder", "cone", "capsule", "torus", "crate", "rock"]);
+/** Physics shapes the solver knows (physics-plan.ts): every solid built-in, catalogue model and kit falls for real. */
+const PHYSICAL = new Set(["box", "sphere", "cylinder", "cone", "capsule", "torus", "crate", "rock", "house", "character", "asset", "tree", "bush", "car", "streetlamp", "pipe"]);
 const SPEED: Record<string, number> = { walk: 1.3, run: 3.6, chase: 3.6, follow: 1.3, slide: 5, roll: 2.4 };
 
 interface Inst {
@@ -445,7 +445,7 @@ export function composeScene(brief: Brief, options: { seed?: number } = {}): Com
       f.obj.physics = { body: "dynamic", material: f.entry.material ?? "default" };
       if (b === "bounce" && brief.look === "cartoon") f.obj.motion = "squash";
     } else {
-      // things the physics does not know (a person, a car): they drop in
+      // things with no solid shape (a title, a drawing): they drop in
       const x = takeSlot();
       f.obj.position = vec(x, 0, 0);
       if (f.entry.type === "character") f.obj.clip = "Fall";

@@ -512,6 +512,22 @@ function readPhysics(ctx: Ctx, input: unknown, path: string): PhysicsSettings | 
   return { body: oneOf(ctx, input, "body", path, PHYSICS_BODIES, "dynamic"), material, velocity: vec3(ctx, input, "velocity", path, [0, 0, 0]) };
 }
 
+function readLayerPhysics(ctx: Ctx, input: unknown, path: string): SceneLayer["physics"] {
+  if (input === undefined) return undefined;
+  if (!isRec(input)) {
+    ctx.error("wrong-type", path, `"physics" must be an object but ${describe(input)} was given.`, `Write physics as { "body": "dynamic", "velocity": [200, 0] }.`);
+    return undefined;
+  }
+  checkKnown(ctx, input, path, ["body", "velocity", "gravity", "bounce", "friction"]);
+  return {
+    body: oneOf(ctx, input, "body", path, PHYSICS_BODIES, "dynamic"),
+    velocity: vec2(ctx, input, "velocity", path, [0, 0]),
+    gravity: num(ctx, input, "gravity", path, 2400, 0, 20000),
+    bounce: num(ctx, input, "bounce", path, 0.35, 0, 1),
+    friction: num(ctx, input, "friction", path, 0.6, 0, 1),
+  };
+}
+
 function readObjects(ctx: Ctx, input: unknown): SceneObject[] {
   if (input === undefined) return [];
   if (!Array.isArray(input)) {
@@ -636,7 +652,7 @@ function readLayers(ctx: Ctx, input: unknown, duration: number, frame: { width: 
       ctx.error("wrong-type", path, `Each layer must be an object but ${describe(item)} was given.`, `Write a layer as { "id": "title", "type": "text", "text": "Hello" }.`);
       return;
     }
-    checkKnown(ctx, item, path, ["id", "type", "plane", "position", "size", "anchor", "scale", "rotation", "opacity", "start", "end", "visible", "color", "text", "font", "fontSize", "strokeColor", "strokeWidth", "asset", "svg", "depth", "animal", "variant", "coat", "pose", "look", "turn", "character"]);
+    checkKnown(ctx, item, path, ["id", "type", "plane", "position", "size", "anchor", "scale", "rotation", "opacity", "start", "end", "visible", "color", "text", "font", "fontSize", "strokeColor", "strokeWidth", "asset", "svg", "depth", "animal", "variant", "coat", "pose", "look", "turn", "character", "physics"]);
     const id = str(ctx, item, "id", path, LIMITS.maxIdLength);
     if (id === undefined) {
       if (!has(item, "id")) ctx.error("missing-field", `${path}.id`, `This layer has no "id".`, `Give every layer a unique "id" such as "title".`);
@@ -697,6 +713,8 @@ function readLayers(ctx: Ctx, input: unknown, duration: number, frame: { width: 
     if (type === "animal") readAnimal(ctx, item, path, layer);
     if (type === "character") layer.character = readCharacter(ctx, item.character, `${path}.character`);
     if (has(item, "depth") && item.depth !== undefined) layer.depth = num(ctx, item, "depth", path, 0, 0, 1);
+    const layerPhysics = readLayerPhysics(ctx, item.physics, `${path}.physics`);
+    if (layerPhysics) layer.physics = layerPhysics;
     if (type === "text" && (layer.text === undefined || layer.text.trim() === "")) ctx.error("missing-field", `${path}.text`, `Text layer "${id}" has no "text".`, `Add the words to show.`);
     if (type === "image" && layer.asset === undefined) ctx.error("missing-field", `${path}.asset`, `Image layer "${id}" has no "asset".`, `Set "asset" to a library image or an uploaded file name.`);
     out.push(layer);

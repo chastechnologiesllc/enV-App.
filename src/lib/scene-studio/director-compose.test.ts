@@ -78,7 +78,7 @@ test("a standalone tower stays a real subject and gets a multi-storey collapse s
   const tower = scene.objects.find((object: any) => object.id === "tower");
   assert.equal(tower?.type, "house");
   assert.ok((tower?.params?.floors ?? 0) >= 8);
-  assert.ok(scene.animations.some((animation: any) => animation.target === "tower" && animation.property === "position"));
+  assert.equal(tower?.physics?.body, "dynamic", "the collapse is simulated, not keyframed");
   assert.match(String(tower?.asset ?? ""), /^library\/nature_batch\d+_\d+_tower$/, "the tower should use a real catalogue GLB");
 });
 

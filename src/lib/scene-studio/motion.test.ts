@@ -87,7 +87,7 @@ test("motionBodyOf: the extent follows what is drawn, with the scale applied", (
   assert.deepEqual(motionBodyOf({ ...unit, type: "box", size: [1, 2, 1], scale: [1, 3, 1] }), { height: 6, bottom: -3 });
   assert.deepEqual(motionBodyOf({ ...unit, type: "crate", size: [1, 1, 1] }), { height: 1, bottom: 0 }); // a crate's origin is at its base
   assert.deepEqual(motionBodyOf({ ...unit, type: "tree", params: { height: 8 } }), { height: 8, bottom: 0 });
-  assert.deepEqual(motionBodyOf({ ...unit, type: "bush", size: [2, 1, 2] }), { height: 1, bottom: -0.5 });
+  assert.deepEqual(motionBodyOf({ ...unit, type: "bush", size: [2, 1, 2] }), { height: 1, bottom: 0 }); // a bush stands on its origin too
 });
 
 // ---- squash and stretch -------------------------------------------------------------------------------------------------

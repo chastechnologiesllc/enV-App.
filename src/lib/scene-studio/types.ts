@@ -168,6 +168,21 @@ export interface SceneLayer {
   character?: LayerCharacter;
   /** 2.5D parallax: 0 = nearest (slides most when the camera moves) to 1 = infinitely far (never moves). Unset = pinned to the picture. */
   depth?: number;
+  /** Marks the layer as part of the 2D physics simulation (falling, bouncing, landing on other layers). */
+  physics?: LayerPhysicsSettings;
+}
+
+/** 2D layer physics, in picture pixels. Once any layer is dynamic, every solid layer and the picture edges collide. */
+export interface LayerPhysicsSettings {
+  body: (typeof PHYSICS_BODIES)[number];
+  /** Pixels per second when the simulation starts. */
+  velocity: Vec2;
+  /** Pixels per second squared, downward. */
+  gravity: number;
+  /** 0 (lands dead) to 1 (bounces back to the same height). */
+  bounce: number;
+  /** 0 (ice) to 1 (grips): how fast sideways sliding dies on a surface. */
+  friction: number;
 }
 
 /** A sound laid out along the time axis (works in any scene; 1D content is line-based, see `look.preset = "line"`). */

@@ -21,6 +21,7 @@
  *    "clip" keyframe) × clipSpeed. Renderers loop it by the clip's length.
  */
 import { activeShotAt, cameraShake, layerOnScreen, sampleTrack, timeAtFrame } from "./animation.ts";
+import { simulateLayerPhysics } from "./layer-physics.ts";
 import { lookIsOrthographic } from "./look-plan.ts";
 import { createMotion, motionBodyOf } from "./motion.ts";
 import type { MotionPose } from "./motion.ts";
@@ -182,6 +183,11 @@ export function createFrameSampler(scene: Scene, options: FrameSamplerOptions = 
     if (options.sim && o.physics?.body === "dynamic") p = options.sim.sample(o.id, time)?.position ?? p;
     return p;
   };
+  // 2D layer physics is worked out once, deterministically, for the whole scene (layer-physics.ts).
+  const layerPhysics = simulateLayerPhysics(scene, (layer, time) => {
+    const track = tracks.get(layer.id)?.get("position");
+    return (track ? asVec2(sampleTrack(track, time)) : undefined) ?? layer.position;
+  });
   const motions = new Map<string, (time: number) => MotionPose>();
   if (options.motion !== false) {
     for (const o of scene.objects) {
@@ -270,6 +276,8 @@ export function createFrameSampler(scene: Scene, options: FrameSamplerOptions = 
       const visible = asBool(get(l.id, "visible")) ?? l.visible;
       if (!layerOnScreen({ start: l.start, end: l.end, visible }, time)) continue;
       let position = asVec2(get(l.id, "position")) ?? l.position;
+      const simulated = layerPhysics.get(l.id);
+      if (simulated) position = simulated[Math.min(frame, simulated.length - 1)] ?? position;
       if (l.depth !== undefined) {
         // 2.5D parallax: a layer with a depth slides against the camera's movement, the nearer the more
         const shift = parallax(camera.position, scene.camera.position, l.depth, scene.settings.height);

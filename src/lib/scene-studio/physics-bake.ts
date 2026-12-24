@@ -115,8 +115,8 @@ export class PhysicsBaker {
     for (const planned of this.plan.bodies) {
       const o = scene.objects[planned.index];
       const material = getMaterial(planned.material);
-      const q = quaternionOf(o);
-      const centre = this.add(o.position, rotate(q, planned.shape.offset));
+      const q = planned.quaternion ?? quaternionOf(o);
+      const centre = this.add(planned.position ?? o.position, rotate(q, planned.shape.offset));
       const body = this.world.addBody({
         id: planned.id,
         kind: planned.kind,

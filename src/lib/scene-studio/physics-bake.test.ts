@@ -51,7 +51,7 @@ test("a static plane and a road are slabs behind their surface; a moving road is
   assert.ok(road.ok && road.shape.type === "box" && road.shape.half[0] === 4 && road.shape.half[2] === 50 && road.offset[1] === -1);
   assert.equal(physicsShapeFor({ ...unit, type: "road" }, "dynamic").ok, false);
   const car = physicsShapeFor({ ...unit, type: "car" }, "dynamic");
-  assert.ok(!car.ok && /cannot take part in physics yet/.test(car.reason));
+  assert.ok(car.ok && car.shape.type === "box" && car.offset[1] > 0);
 });
 
 // ---- the plan and its warnings --------------------------------------------------------------------------------------------

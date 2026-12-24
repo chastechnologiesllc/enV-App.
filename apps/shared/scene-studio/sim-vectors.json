@@ -3,16 +3,16 @@
   "file": "sims/crate-drop.sim",
   "scene": "scenes/valid/10-physics-baked-crate-drop.json",
   "byteLength": 2981,
-  "sha256": "e7cf04c65dfb6b17a291223c65e5e54af0b5267b2c7990413f21a1e6a17012cc",
+  "sha256": "64b30fdeb3e4ba2c515500015b01dd9257b3c52acd5169f8e818a13d1e399728",
   "header": {
     "version": 1,
     "bodyCount": 2,
     "frameCount": 150,
     "fps": 30,
     "solverHz": 240,
-    "inputHash": "6b1a2785e89b96821db756bc52ca8f53efbce884511b1fb338d230a5ff7cbcba"
+    "inputHash": "9dc1024fb275750c052f86bca7e58dc69ad5702afc50fb90a6d410dad9368580"
   },
-  "sceneInputHash": "6b1a2785e89b96821db756bc52ca8f53efbce884511b1fb338d230a5ff7cbcba",
+  "sceneInputHash": "9dc1024fb275750c052f86bca7e58dc69ad5702afc50fb90a6d410dad9368580",
   "tracks": [
     {
       "id": "crate",
