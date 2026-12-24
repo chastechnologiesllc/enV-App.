@@ -161,7 +161,7 @@
     "discovery:search-golden:check": "node --experimental-strip-types --import ./scripts/register-ts-alias.mjs scripts/generate-search-golden.mjs --check",
     "discovery:check": "npm run discovery:inventory:check && npm run discovery:knowledge-index:check && npm run discovery:seo-offline:check && npm run discovery:search-golden:check && node --experimental-strip-types --import ./scripts/register-ts-alias.mjs scripts/evaluate-search-quality.mjs --gate && node --experimental-strip-types --import ./scripts/register-ts-alias.mjs scripts/evaluate-phrasing-hypotheses.mjs --gate && node --test scripts/discovery-inventory.test.mjs scripts/related-tools-baseline.test.mjs scripts/search-demand-core.test.mjs && node --experimental-strip-types --import ./scripts/register-ts-alias.mjs --test src/lib/discovery-collections.test.ts src/lib/discovery-filters.test.ts",
     "audit:discovery:full": "node --experimental-strip-types --import ./scripts/register-ts-alias.mjs scripts/audit-full-public-discovery.mjs",
-    "test:scene-studio": "node --experimental-strip-types --test src/lib/scene-studio/*.test.ts",
+    "test:scene-studio": "node --experimental-strip-types --test src/lib/scene-studio/*.test.ts src/lib/scene-studio/kits/*.test.ts",
     "build:scene-studio-library": "node scripts/build-scene-studio-library.mjs",
     "test:scene-studio-library": "node scripts/build-scene-studio-library.mjs --check",
     "report:scene-studio-conversion": "node scripts/report-scene-studio-conversion.mjs",

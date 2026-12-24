@@ -29,6 +29,8 @@ import type { Quality, Scene } from "@/lib/scene-studio/types";
 import { addMixSource, assertCompleteSpeechAudio, assertRequiredAudioMix, buildSpeechTimeline, hasSound, mouthTrackFor, normalizeMix, SilentVoiceEngine } from "@/lib/scene-studio/voice";
 import type { VoiceEngine } from "@/lib/scene-studio/voice";
 import { prepareDepth } from "./scene-studio-depth";
+import { drawAnimals } from "./scene-studio-animals";
+import type { AnimalPictures } from "./scene-studio-animals";
 import { MediaLoader, mixSequenceAudio } from "./scene-studio-media";
 import type { MediaBlobs } from "./scene-studio-media";
 
@@ -56,6 +58,7 @@ export interface PainterOptions {
   signal?: AbortSignal;
   /** Depth maps for the sequence's 2.5D camera (see scene-studio-depth.ts). */
   depth?: DepthStore;
+  onAnimals?(done: number, total: number): void;
 }
 
 /** Shares bytes among objects in one renderer without retaining a cancelled loader for a later retry. */
@@ -84,6 +87,7 @@ export class FramePainter {
   /** Layer pictures and the sequence's pictures together, by file name: what the 2D painter reads. */
   private readonly allImages = new Map<string, Drawable>();
   private loader: MediaLoader | null = null;
+  private animals: AnimalPictures | null = null;
   private renderer: SceneRenderer | null = null;
   private readonly options: PainterOptions;
   /** The scene as the 2D painter sees it: a paper look puts its paper colour where the background colour was. */
@@ -139,6 +143,10 @@ export class FramePainter {
       }
     }
     if (this.options.signal?.aborted) throw abortError();
+    if (scene.layers.some((layer) => layer.type === "animal")) {
+      this.animals = await drawAnimals(scene, width / scene.settings.width, quality, this.options.onAnimals, this.options.signal);
+      for (const [name, image] of this.animals.images) this.images.set(name, image);
+    }
     if (scene.objects.length === 0) return;
     // a sequence on the back plane is drawn by the 2D painter behind the 3D picture, so that picture must be see-through
     const behind = scene.layers.some((l) => l.plane === "back") || (plan !== undefined && plan.beats.length > 0 && plan.plane === "back");
@@ -194,7 +202,7 @@ export class FramePainter {
     composeFrame({
       ctx,
       scene: this.composed,
-      layers: state.layers,
+      layers: this.animals ? state.layers.map((layer) => layer.type === "animal" ? { ...layer, type: "image" as const, asset: this.animals!.assetFor(layer.id, state.time) } : layer) : state.layers,
       picture3d: this.renderer ? this.renderer.canvas : null,
       transparent3d: this.renderer !== null && (scene.layers.some((l) => l.plane === "back") || (sequence !== null && plan!.plane === "back")),
       time: state.time,
@@ -225,7 +233,8 @@ export class FramePainter {
     this.loader?.dispose();
     this.loader = null;
     this.allImages.clear();
-    for (const image of this.images.values()) (image as ImageBitmap).close?.();
+    for (const [name, image] of this.images) if (!name.startsWith("animal:")) (image as ImageBitmap).close?.();
+    this.animals = null;
     this.images.clear();
   }
 }
@@ -384,7 +393,7 @@ export async function exportSceneVideo(options: VideoExportOptions): Promise<Vid
   }
   // downloading the 3D models and opening the pictures can take a while on a slow connection: Cancel must still work
   const painter = await abortable(
-    FramePainter.create({ scene, plans, files, width, height, quality: scene.export.quality, lines: spokenLines, mouths, sim: options.sim, plan, blobs: options.blobs, lowMemory: options.lowMemory, depth, signal }),
+    FramePainter.create({ scene, plans, files, width, height, quality: scene.export.quality, lines: spokenLines, mouths, sim: options.sim, plan, blobs: options.blobs, lowMemory: options.lowMemory, depth, onAnimals: (done, total) => options.onStage(`Drawing the animals: ${done} of ${total}`), signal }),
     signal,
     (late) => late.dispose(),
   );

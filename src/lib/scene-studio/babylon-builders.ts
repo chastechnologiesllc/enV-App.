@@ -31,6 +31,7 @@ import { dressPerson } from "./babylon-human.ts";
 import { TUNE_KEYS } from "./body-tune.ts";
 import { buildGroundSurface, buildScatter } from "./babylon-scenery.ts";
 import type { DressedPerson } from "./babylon-human.ts";
+import { inspectSuppliedHumanKit } from "./human-kit-adapter.ts";
 
 export interface AssetBytes {
   /** The file's bytes, or null when it is not available. */
@@ -642,6 +643,10 @@ async function loadModel(kit: Kit, o: SceneObject, p: ObjectPlan, fitHeight: num
   if (p.asset.kind === "none" || !p.asset.available) return null;
   const bytes = await kit.ctx.assets.get(p.asset.name);
   if (!bytes) return null;
+  const suppliedHumanKit = p.asset.kind === "upload" ? inspectSuppliedHumanKit(bytes) : undefined;
+  if (suppliedHumanKit) {
+    kit.ctx.notes.push("The uploaded human kit is shown from its adult default scene with its adult-authored animations only. Scene Studio does not expose this kit's child scene, wardrobe fitting, morph/body/face controls, or per-part colour and texture controls. The GLB remains user-supplied and is not bundled by enV; its supplied catalogue attributes the Monk Skin Tone swatches to Ellis Monk / Google (CC BY 4.0, https://skintone.google), but does not provide item-level source and license proof for every included mesh, hair, clothing, and texture. Verify those rights before redistributing the model.");
+  }
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "model/gltf-binary" }));
   try {
     const result = await B.SceneLoader.ImportMeshAsync("", "", url, kit.ctx.scene, undefined, ".glb");
@@ -697,7 +702,7 @@ async function loadModel(kit: Kit, o: SceneObject, p: ObjectPlan, fitHeight: num
       if (material instanceof B.PBRMaterial) useStandardFalloff(material);
       else if (material instanceof B.MultiMaterial) for (const sub of material.subMaterials) if (sub instanceof B.PBRMaterial) useStandardFalloff(sub);
     }
-    if (p.type === "character" && !person) {
+    if (p.type === "character" && !person && !suppliedHumanKit) {
       const keys = Array.isArray(p.params.appearanceKeys) ? p.params.appearanceKeys.filter((value): value is string => typeof value === "string") : [];
       const requested = new Set(keys);
       const appearance = {
@@ -730,15 +735,25 @@ async function loadModel(kit: Kit, o: SceneObject, p: ObjectPlan, fitHeight: num
         kit.ctx.notes.push("The model \"" + p.asset.name + "\" keeps its authored hair shape; this GLB does not expose a procedural hair-style control.");
       }
     }
-    for (const g of result.animationGroups) g.stop();
-    const driven = p.type === "character" ? (person ? { humanoid: person.humanoid, joints: person.joints } : humanoidDriver(bytes, result.transformNodes)) : undefined;
+    const groups = suppliedHumanKit
+      ? result.animationGroups.filter((group) => suppliedHumanKit.adultAnimationNames.includes(group.name) && group.targetedAnimations.length > 0)
+      : result.animationGroups;
+    for (const g of result.animationGroups) {
+      g.stop();
+      if (suppliedHumanKit && !groups.includes(g)) g.dispose();
+    }
+    const driven = p.type === "character"
+      ? person
+        ? { humanoid: person.humanoid, joints: person.joints }
+        : suppliedHumanKit ? undefined : humanoidDriver(bytes, result.transformNodes)
+      : undefined;
     // A character with neither usable clips nor a compatible humanoid rig must go through
     // the engine's built-in character builder below, not remain frozen in the GLB bind pose.
-    if (p.type === "character" && result.animationGroups.length === 0 && !driven) {
+    if (p.type === "character" && groups.length === 0 && !driven) {
       kit.ctx.notes.push("The model \"" + p.asset.name + "\" has no usable animation clips or compatible humanoid rig, so the built-in animated character was used instead.");
       return null;
     }
-    return { kit, groups: result.animationGroups, driven, person };
+    return { kit, groups, driven, person };
   } catch {
     return null;
   } finally {

@@ -35,6 +35,7 @@ import { DEPTH_ALIASES, DEPTH_MOVES, CAPTION_POSITIONS, MEDIA_FITS, MEDIA_KINDS,
 import type { DepthMove, RestyleName, SceneBeat, SceneDepth, SceneMedia, SceneRestyle, SceneSequence } from "./media-types.ts";
 import { fitSvg, parseSvg } from "./svg-subset.ts";
 import type { SvgDoc } from "./svg-subset.ts";
+import { resolveAnimal } from "./kits/animals.ts";
 import type {
   AnimationTrack,
   AudioTrack,
@@ -633,7 +634,7 @@ function readLayers(ctx: Ctx, input: unknown, duration: number, frame: { width: 
       ctx.error("wrong-type", path, `Each layer must be an object but ${describe(item)} was given.`, `Write a layer as { "id": "title", "type": "text", "text": "Hello" }.`);
       return;
     }
-    checkKnown(ctx, item, path, ["id", "type", "plane", "position", "size", "anchor", "scale", "rotation", "opacity", "start", "end", "visible", "color", "text", "font", "fontSize", "strokeColor", "strokeWidth", "asset", "svg", "depth"]);
+    checkKnown(ctx, item, path, ["id", "type", "plane", "position", "size", "anchor", "scale", "rotation", "opacity", "start", "end", "visible", "color", "text", "font", "fontSize", "strokeColor", "strokeWidth", "asset", "svg", "depth", "animal", "variant", "coat", "pose", "look", "turn"]);
     const id = str(ctx, item, "id", path, LIMITS.maxIdLength);
     if (id === undefined) {
       if (!has(item, "id")) ctx.error("missing-field", `${path}.id`, `This layer has no "id".`, `Give every layer a unique "id" such as "title".`);
@@ -668,9 +669,9 @@ function readLayers(ctx: Ctx, input: unknown, duration: number, frame: { width: 
       id,
       type,
       plane: oneOf(ctx, item, "plane", path, LAYER_PLANES, "front"),
-      position: vec2(ctx, item, "position", path, type === "svg" ? [frame.width / 2, frame.height / 2] : [0, 0]),
-      size: vec2(ctx, item, "size", path, type === "text" ? [0, 0] : svgDoc && svgFit ? [svgDoc.width * svgFit.scale, svgDoc.height * svgFit.scale] : [100, 100]),
-      anchor: vec2(ctx, item, "anchor", path, [0.5, 0.5]),
+      position: vec2(ctx, item, "position", path, type === "animal" ? [frame.width / 2, frame.height * 0.8] : type === "svg" ? [frame.width / 2, frame.height / 2] : [0, 0]),
+      size: vec2(ctx, item, "size", path, type === "animal" ? [Math.min(frame.width, frame.height) * 0.6, Math.min(frame.width, frame.height) * 0.5] : type === "text" ? [0, 0] : svgDoc && svgFit ? [svgDoc.width * svgFit.scale, svgDoc.height * svgFit.scale] : [100, 100]),
+      anchor: vec2(ctx, item, "anchor", path, type === "animal" && !/^fly/i.test(String(item.pose ?? "")) ? [0.5, 0.93] : [0.5, 0.5]),
       scale: has(item, "scale") && item.scale !== undefined ? scale2Value(ctx, item.scale, `${path}.scale`, "scale") ?? [1, 1] : [1, 1],
       rotation: num(ctx, item, "rotation", path, 0, -36000, 36000),
       opacity: num(ctx, item, "opacity", path, 1, 0, 1),
@@ -691,12 +692,32 @@ function readLayers(ctx: Ctx, input: unknown, duration: number, frame: { width: 
     if (asset !== undefined && !checkAssetRef(ctx, asset, `${path}.asset`)) asset = undefined;
     if (asset !== undefined) layer.asset = asset;
     if (type === "svg" && svgText !== undefined) layer.svg = svgText;
+    if (type === "animal") readAnimal(ctx, item, path, layer);
     if (has(item, "depth") && item.depth !== undefined) layer.depth = num(ctx, item, "depth", path, 0, 0, 1);
     if (type === "text" && (layer.text === undefined || layer.text.trim() === "")) ctx.error("missing-field", `${path}.text`, `Text layer "${id}" has no "text".`, `Add the words to show.`);
     if (type === "image" && layer.asset === undefined) ctx.error("missing-field", `${path}.asset`, `Image layer "${id}" has no "asset".`, `Set "asset" to a library image or an uploaded file name.`);
     out.push(layer);
   });
   return out;
+}
+
+
+/** Validate an animal layer against the shipped procedural kit; unknown animals fail closed. */
+function readAnimal(ctx: Ctx, item: Rec, path: string, layer: SceneLayer) {
+  const animal = str(ctx, item, "animal", path, 60);
+  if (animal === undefined) {
+    if (!has(item, "animal")) ctx.error("missing-field", `${path}.animal`, `Animal layer "${layer.id}" has no "animal".`, `Name a ready animal such as "dog", "lion" or "eagle".`);
+    return;
+  }
+  layer.animal = animal;
+  for (const key of ["variant", "coat", "pose", "look"] as const) {
+    const value = str(ctx, item, key, path, 40);
+    if (value !== undefined) layer[key] = value;
+  }
+  if (has(item, "turn") && item.turn !== undefined) layer.turn = num(ctx, item, "turn", path, 40, -3600, 3600);
+  const { request, notes } = resolveAnimal({ animal, variant: layer.variant, coat: layer.coat, pose: layer.pose, look: layer.look, turn: layer.turn });
+  if (!request) ctx.error("bad-choice", `${path}.animal`, `Animal layer "${layer.id}": ${notes.join(" ")}`, `Use a ready animal such as "dog", "lion", "goat", "chicken" or "eagle".`);
+  else for (const note of notes) ctx.warn("animal-choice", path, `Animal layer "${layer.id}": ${note}`, `Change the value, or leave it out.`);
 }
 
 function readAudio(ctx: Ctx, input: unknown, duration: number): AudioTrack[] {

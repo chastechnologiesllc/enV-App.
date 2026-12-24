@@ -134,6 +134,13 @@ export interface SceneLayer {
   asset?: string;
   /** `svg` layers: the picture, as SVG text (a safe subset, see svg-subset.ts). */
   svg?: string;
+  /** `animal` layers are rendered from the built-in animal kits. */
+  animal?: string;
+  variant?: string;
+  coat?: string;
+  pose?: string;
+  look?: string;
+  turn?: number;
   /** 2.5D parallax: 0 = nearest (slides most when the camera moves) to 1 = infinitely far (never moves). Unset = pinned to the picture. */
   depth?: number;
 }

@@ -36,7 +36,7 @@
           "minimum": 0.1,
           "maximum": 300,
           "default": 8,
-          "description": "Seconds. fps \u00d7 duration must be at most 9000 frames."
+          "description": "Seconds. fps × duration must be at most 9000 frames."
         },
         "background": {
           "$ref": "#/$defs/color",
@@ -821,7 +821,8 @@
               "ellipse",
               "text",
               "image",
-              "svg"
+              "svg",
+              "animal"
             ]
           },
           "plane": {
@@ -932,6 +933,31 @@
             "minimum": 0,
             "maximum": 1,
             "description": "2.5D parallax: 0 is nearest (slides most when the camera moves) and 1 is infinitely far (never moves). Leave it out to pin the layer to the picture."
+          },
+          "animal": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "variant": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "coat": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "pose": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "look": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "turn": {
+            "type": "number",
+            "minimum": -3600,
+            "maximum": 3600
           }
         }
       }

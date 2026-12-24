@@ -1,0 +1,112 @@
+{
+  "version": "1.1",
+  "settings": {
+    "width": 720,
+    "height": 1280,
+    "fps": 24,
+    "duration": 5,
+    "background": "#bfe3f5"
+  },
+  "layers": [
+    {
+      "id": "sky",
+      "type": "solid",
+      "color": "#bfe3f5"
+    },
+    {
+      "id": "sun",
+      "type": "ellipse",
+      "position": [
+        590,
+        190
+      ],
+      "size": [
+        130,
+        130
+      ],
+      "color": "#ffd45e"
+    },
+    {
+      "id": "ground",
+      "type": "rect",
+      "position": [
+        360,
+        1100
+      ],
+      "size": [
+        720,
+        360
+      ],
+      "color": "#8fbf5a"
+    },
+    {
+      "id": "title",
+      "type": "text",
+      "text": "On the farm",
+      "position": [
+        360,
+        130
+      ],
+      "fontSize": 58,
+      "color": "#2b2420",
+      "start": 0,
+      "end": 6
+    },
+    {
+      "id": "cow",
+      "type": "animal",
+      "animal": "cow",
+      "turn": 30,
+      "position": [
+        250,
+        1010
+      ],
+      "size": [
+        430,
+        340
+      ]
+    },
+    {
+      "id": "goat",
+      "type": "animal",
+      "animal": "goat",
+      "turn": 150,
+      "position": [
+        540,
+        1060
+      ],
+      "size": [
+        300,
+        280
+      ]
+    },
+    {
+      "id": "hen",
+      "type": "animal",
+      "animal": "hen",
+      "turn": 35,
+      "position": [
+        220,
+        1200
+      ],
+      "size": [
+        220,
+        200
+      ]
+    },
+    {
+      "id": "chick",
+      "type": "animal",
+      "animal": "chick",
+      "turn": 140,
+      "position": [
+        430,
+        1215
+      ],
+      "size": [
+        120,
+        120
+      ]
+    }
+  ]
+}

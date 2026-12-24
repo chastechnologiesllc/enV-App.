@@ -1,0 +1,83 @@
+{
+  "version": "1.1",
+  "settings": {
+    "width": 720,
+    "height": 1280,
+    "fps": 24,
+    "duration": 5,
+    "background": "#bfe3f5"
+  },
+  "layers": [
+    {
+      "id": "paper",
+      "type": "solid",
+      "color": "#f0ede4"
+    },
+    {
+      "id": "title",
+      "type": "text",
+      "text": "A lion and a parrot",
+      "position": [
+        360,
+        130
+      ],
+      "fontSize": 58,
+      "color": "#2b2420",
+      "start": 0,
+      "end": 6
+    },
+    {
+      "id": "lion",
+      "type": "animal",
+      "animal": "lion",
+      "pose": "walk",
+      "look": "pencil",
+      "turn": 20,
+      "position": [
+        330,
+        960
+      ],
+      "size": [
+        560,
+        460
+      ]
+    },
+    {
+      "id": "parrot",
+      "type": "animal",
+      "animal": "parrot",
+      "look": "pencil",
+      "turn": 140,
+      "position": [
+        560,
+        1180
+      ],
+      "size": [
+        220,
+        240
+      ]
+    }
+  ],
+  "animations": [
+    {
+      "target": "lion",
+      "property": "position",
+      "keyframes": [
+        {
+          "time": 0,
+          "value": [
+            300,
+            960
+          ]
+        },
+        {
+          "time": 5,
+          "value": [
+            420,
+            960
+          ]
+        }
+      ]
+    }
+  ]
+}

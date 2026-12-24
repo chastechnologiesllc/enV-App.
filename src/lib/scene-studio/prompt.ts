@@ -11,6 +11,7 @@ import { PHYSICS_TYPES } from "./physics-shapes.ts";
 import { BUILDERS, GENERATORS } from "./registry.ts";
 import type { ParamSpec } from "./registry.ts";
 import type { SceneIssue } from "./types.ts";
+import { catalogue } from "./kits/catalogue.ts";
 
 /** Small examples shown to the chatbot. A test checks that each one passes the validator. */
 export const EXAMPLE_3D = {
@@ -312,6 +313,7 @@ TOP-LEVEL FIELDS
 - Pixels. Origin is the top-left corner. +x is right, +y is DOWN. Rotation is in degrees, clockwise.
 - Layer types: ${list(LAYER_TYPES)}. Fields: "plane": "front" | "back", "position": [x, y], "size": [w, h], "anchor": [0 to 1, 0 to 1] (default centre), "scale": number or [x, y], "rotation", "opacity" 0 to 1, "start" and "end" in seconds, "color", "text", "font" (${list(FONTS)}), "fontSize", "strokeColor", "strokeWidth", "asset" (for images), "svg" (the drawing, for layers of type "svg"), "depth" (0 to 1, for parallax).
 - Layers are drawn in list order; later layers sit on top. "solid" fills the whole canvas.
+- "animal" layers draw built-in animated animals. Use { "id": "rex", "type": "animal", "animal": "dog", "pose": "walk" }; select ready species from: ${catalogue().filter((a) => a.status === "ready").map((a) => a.name).join(", ")}. Optional "variant", "coat", "pose", "look" and "turn"; place by feet (or centre if flying).
 
 WHICH FORMAT FOR WHICH DIMENSION
 The scene is always one JSON object. JSON holds the structure, positions, timing and settings; a picture inside it can be drawn in the format that suits its dimension. Use the simplest format that fits, and write only the fields that dimension needs.

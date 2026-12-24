@@ -120,6 +120,8 @@ export interface LayerState {
   strokeWidth: number;
   asset?: string;
   svg?: string;
+  animal?: string;
+  pose?: string;
 }
 
 export interface FrameState {
@@ -288,6 +290,7 @@ export function createFrameSampler(scene: Scene, options: FrameSamplerOptions = 
         strokeWidth: l.strokeWidth,
         asset: l.asset,
         svg: l.svg,
+        ...(l.animal === undefined ? {} : { animal: l.animal, pose: l.pose }),
       });
     }
     return { frame, time, camera, objects, layers };

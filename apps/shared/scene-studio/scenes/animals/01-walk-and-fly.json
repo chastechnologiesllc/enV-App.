@@ -1,0 +1,129 @@
+{
+  "version": "1.1",
+  "settings": {
+    "width": 720,
+    "height": 1280,
+    "fps": 24,
+    "duration": 6,
+    "background": "#bfe3f5"
+  },
+  "layers": [
+    {
+      "id": "sky",
+      "type": "solid",
+      "color": "#bfe3f5"
+    },
+    {
+      "id": "sun",
+      "type": "ellipse",
+      "position": [
+        590,
+        190
+      ],
+      "size": [
+        130,
+        130
+      ],
+      "color": "#ffd45e"
+    },
+    {
+      "id": "ground",
+      "type": "rect",
+      "position": [
+        360,
+        1100
+      ],
+      "size": [
+        720,
+        360
+      ],
+      "color": "#8fbf5a"
+    },
+    {
+      "id": "title",
+      "type": "text",
+      "text": "Out for a walk",
+      "position": [
+        360,
+        130
+      ],
+      "fontSize": 58,
+      "color": "#2b2420",
+      "start": 0,
+      "end": 6
+    },
+    {
+      "id": "rex",
+      "type": "animal",
+      "animal": "dog",
+      "variant": "shepherd",
+      "pose": "walk",
+      "turn": 15,
+      "position": [
+        200,
+        1090
+      ],
+      "size": [
+        380,
+        320
+      ]
+    },
+    {
+      "id": "eagle",
+      "type": "animal",
+      "animal": "eagle",
+      "pose": "fly",
+      "turn": 40,
+      "position": [
+        500,
+        430
+      ],
+      "size": [
+        420,
+        320
+      ]
+    }
+  ],
+  "animations": [
+    {
+      "target": "rex",
+      "property": "position",
+      "keyframes": [
+        {
+          "time": 0,
+          "value": [
+            200,
+            1090
+          ]
+        },
+        {
+          "time": 6,
+          "value": [
+            520,
+            1090
+          ]
+        }
+      ]
+    },
+    {
+      "target": "eagle",
+      "property": "position",
+      "keyframes": [
+        {
+          "time": 0,
+          "value": [
+            500,
+            430
+          ]
+        },
+        {
+          "time": 6,
+          "value": [
+            220,
+            330
+          ]
+        }
+      ]
+    }
+  ]
+}
