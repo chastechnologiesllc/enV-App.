@@ -2,11 +2,22 @@
  * Birds as data for bird.ts. Lengths are proportions of one another; "cm" (adult standing height) sets the real size.
  */
 import type { Vec3 } from "./kit-render.ts";
+import { moreBirds } from "./birds-more.ts";
 
 export type Bill =
-  "cone" | "chick" | "flat" | "hook" | "parrot" | "toucan" | "spear" | "flamingo" | "pelican";
-export type BirdTail = "fan" | "sickle" | "train" | "display" | "tuft" | "stub";
-export type BirdExtra = "comb" | "wattle" | "snood" | "crest" | "disc";
+  | "cone"
+  | "chick"
+  | "flat"
+  | "hook"
+  | "parrot"
+  | "toucan"
+  | "spear"
+  | "flamingo"
+  | "pelican"
+  | "deep";
+export type BirdTail = "fan" | "sickle" | "train" | "display" | "tuft" | "stub" | "fork";
+export type BirdExtra =
+  "comb" | "wattle" | "snood" | "crest" | "disc" | "casque" | "fan-crest" | "quill-crest";
 export type BirdPattern =
   | "plain"
   | "speckled"
@@ -80,7 +91,7 @@ export interface Bird {
 const DARK: Vec3 = [46, 30, 20];
 const ORANGE_EYE: Vec3 = [224, 122, 32];
 
-export const BIRDS: Record<string, Bird> = {
+const CORE: Record<string, Bird> = {
   chicken: {
     name: "Chicken",
     scientific: "Gallus gallus domesticus",
@@ -818,3 +829,5 @@ export const BIRDS: Record<string, Bird> = {
     },
   },
 };
+
+export const BIRDS: Record<string, Bird> = { ...CORE, ...moreBirds(CORE) };

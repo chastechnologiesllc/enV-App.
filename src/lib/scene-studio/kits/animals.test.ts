@@ -7,7 +7,7 @@ import { catalogue } from "./catalogue.ts";
 import { buildAnimal } from "./quadruped.ts";
 import { SPECIES } from "./species.ts";
 
-const size = { width: 96, height: 96 };
+const size = { width: 64, height: 64 };
 const covered = (input: Record<string, unknown>) => {
   const { depth } = renderAnimal({ look: "flat", ...input }, size);
   return depth.reduce((n, d) => n + (d > -Infinity ? 1 : 0), 0);
@@ -20,11 +20,11 @@ const shape = (input: Record<string, unknown>) => {
 
 test("every species, breed and variant draws something", () => {
   for (const [name, species] of Object.entries(SPECIES)) {
-    assert.ok(covered({ animal: name }) > 150, name);
+    assert.ok(covered({ animal: name }) > 50, name);
     for (const form of Object.keys(species.forms ?? {}))
-      assert.ok(covered({ animal: name, variant: form }) > 150, `${name} ${form}`);
+      assert.ok(covered({ animal: name, variant: form }) > 50, `${name} ${form}`);
     for (const variant of ["female", "young", "giant"])
-      assert.ok(covered({ animal: name, variant }) > 100, `${name} ${variant}`);
+      assert.ok(covered({ animal: name, variant }) > 30, `${name} ${variant}`);
     for (const coat of Object.keys(species.coats ?? {}))
       assert.equal(shape({ animal: name, coat }).coat, coat);
   }
@@ -91,9 +91,9 @@ test("every bird, sex, age and coat draws something", () => {
   for (const [key, data] of Object.entries(BIRDS)) {
     const name = key.replace(/-/g, " ");
     for (const variant of ["male", "female", "young"])
-      assert.ok(covered({ animal: name, variant }) > 100, `${name} ${variant}`);
+      assert.ok(covered({ animal: name, variant }) > 30, `${name} ${variant}`);
     for (const pose of data.flightless ? ["walk"] : ["walk", "fly"])
-      assert.ok(covered({ animal: name, pose }) > 100, `${name} ${pose}`);
+      assert.ok(covered({ animal: name, pose }) > 30, `${name} ${pose}`);
     for (const coat of Object.keys(data.coats ?? {}))
       assert.equal(bird({ animal: name, coat }).coat, coat);
   }

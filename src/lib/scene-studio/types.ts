@@ -159,7 +159,7 @@ export interface SceneLayer {
   asset?: string;
   /** `svg` layers: the picture, as SVG text (a safe subset, see svg-subset.ts). */
   svg?: string;
-  /** `animal` layers are rendered from the built-in animal kits. */
+  /** `animal` layers: a ready-made animal from the kits (kits/animals.ts). */
   animal?: string;
   variant?: string;
   coat?: string;

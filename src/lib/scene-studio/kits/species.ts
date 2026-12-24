@@ -3,10 +3,12 @@
  * "cm" (adult male shoulder height) turns it into a real size. Sizes are typical published figures.
  */
 import type { Vec3 } from "./kit-render.ts";
+import { more } from "./species-more.ts";
 
 export type Foot = "paw" | "hoof" | "column";
 export type EarType = "point" | "round" | "flop" | "long" | "leaf" | "fan";
-export type TailType = "long" | "bushy" | "tuft" | "hair" | "short" | "curl" | "puff";
+export type TailType =
+  "long" | "bushy" | "tuft" | "hair" | "short" | "curl" | "puff" | "flat" | "up" | "none";
 export type Pattern =
   | "plain"
   | "stripes"
@@ -18,7 +20,18 @@ export type Pattern =
   | "painted"
   | "panda"
   | "saddle"
-  | "points";
+  | "points"
+  | "mask"
+  | "dorsal"
+  | "cape"
+  | "badger"
+  | "flank"
+  | "thin-stripes"
+  | "rear-stripes"
+  | "lengthwise"
+  | "scales"
+  | "bands"
+  | "red-panda";
 export type Extra =
   | "lion-mane"
   | "horse-mane"
@@ -32,7 +45,18 @@ export type Extra =
   | "hump"
   | "wool"
   | "whiskers"
-  | "beard";
+  | "beard"
+  | "straight-horns"
+  | "lyre-horns"
+  | "spiral-horns"
+  | "wide-horns"
+  | "curl-horns"
+  | "palm-antlers"
+  | "upper-tusks"
+  | "warts"
+  | "quills"
+  | "two-humps"
+  | "snout";
 
 export interface Coat {
   base: Vec3;
@@ -56,6 +80,8 @@ export interface Species {
   body: [number, number, number, number, number];
   /** Rump height compared with the shoulder. */
   slope?: number;
+  /** Height of the back in the same units; lower than 25 for short-legged animals. */
+  stance?: number;
   /** top radius, bottom radius, kind of foot */
   legs: [number, number, Foot];
   /** length, angle above level, base radius, top radius */
@@ -65,7 +91,7 @@ export interface Species {
   /** skull radius, muzzle length, muzzle radius, muzzle drop */
   head: [number, number, number, number];
   eye: [number, Vec3, "slit" | "round" | "bar" | "dark", "front" | "side"];
-  nose: "cat" | "dog" | "grazer" | "disc" | "none";
+  nose: "cat" | "dog" | "grazer" | "disc" | "bill" | "none";
   ears: [EarType, number];
   tail: [TailType, number, number];
   /** Hair length in the same units. */
@@ -73,6 +99,8 @@ export interface Species {
   extras?: Extra[];
   /** Horn, antler or tusk size. */
   horn?: number;
+  /** Females of this kind grow no horns. */
+  femaleHornless?: boolean;
   coat: Coat;
   coats?: Record<string, Coat>;
   /** Named breeds or kinds: only what differs. */
@@ -83,7 +111,7 @@ const BROWN_EYE: Vec3 = [112, 68, 34];
 const DARK_EYE: Vec3 = [62, 40, 26];
 const AMBER: Vec3 = [204, 140, 40];
 
-export const SPECIES: Record<string, Species> = {
+const CORE: Record<string, Species> = {
   dog: {
     name: "Dog",
     scientific: "Canis familiaris",
@@ -749,3 +777,5 @@ export const SPECIES: Record<string, Species> = {
     coat: { base: [194, 150, 100], belly: [214, 180, 134], muzzle: [156, 120, 86] },
   },
 };
+
+export const SPECIES: Record<string, Species> = { ...CORE, ...more(CORE) };

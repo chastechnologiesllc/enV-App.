@@ -105,7 +105,14 @@ export function shapeOf(request: Pick<AnimalShape, "species" | "variant" | "form
   const female = request.variant === "female";
   const size = { male: 1, female: 0.91, young: 0.52, giant: 2 }[request.variant];
   let extras: Extra[] = species.extras ?? [];
-  if (female) extras = extras.filter((e) => e !== "lion-mane" && e !== "antlers");
+  if (female)
+    extras = extras.filter(
+      (e) =>
+        e !== "lion-mane" &&
+        e !== "palm-antlers" &&
+        (e !== "antlers" || request.species === "reindeer") &&
+        !(species.femaleHornless && /horns/.test(e)),
+    );
   if (young)
     extras = extras.filter(
       (e) =>
@@ -117,6 +124,14 @@ export function shapeOf(request: Pick<AnimalShape, "species" | "variant" | "form
           "nose-horns",
           "tusks",
           "beard",
+          "straight-horns",
+          "lyre-horns",
+          "spiral-horns",
+          "wide-horns",
+          "curl-horns",
+          "palm-antlers",
+          "upper-tusks",
+          "warts",
         ].includes(e),
     );
   const s: Species = { ...species, extras, coat };
@@ -139,8 +154,8 @@ export function shapeOf(request: Pick<AnimalShape, "species" | "variant" | "form
     s.ears = [species.ears[0], species.ears[1] * 1.02];
     s.fur = species.fur * 1.25;
   }
-  if (female) s.horn = (species.horn ?? 1) * 0.6;
-  return { species: s, scale: (species.cm / TOP) * size };
+  if (female && !extras.includes("quills")) s.horn = (species.horn ?? 1) * 0.6;
+  return { species: s, scale: (species.cm / (species.stance ?? TOP)) * size };
 }
 
 interface Eye {
@@ -208,8 +223,9 @@ export function buildAnimal(request: AnimalShape): Creature {
   // torso
   const fx = len / 2,
     hx = -len / 2;
-  const fy = TOP - chest,
-    by = TOP + (sp.slope ?? 0) - rump;
+  const back = sp.stance ?? TOP;
+  const fy = back - chest,
+    by = back + (sp.slope ?? 0) - rump;
   const chestAt: Vec3 = [fx - chest * 0.25, fy, 0];
   const rumpAt: Vec3 = [hx + rump * 0.25, by, 0];
   ball("chest", "torso", chestAt, [chest * 1.02, chest, chest * width], 3);
@@ -227,16 +243,20 @@ export function buildAnimal(request: AnimalShape): Creature {
     ball(
       "hump",
       "torso",
-      [-len * 0.04, TOP - 0.2, 0],
-      [len * 0.3, chest * 1.02, chest * width * 0.6],
-      2.6,
+      request.species === "camel"
+        ? [-len * 0.04, back - 0.2, 0]
+        : [len * 0.24, back - chest * 0.3, 0],
+      request.species === "camel"
+        ? [len * 0.3, chest * 1.02, chest * width * 0.6]
+        : [len * 0.3, chest * 0.56, chest * width * 0.66],
+      3,
     );
 
   // legs
   const [top, low, foot] = sp.legs;
-  const elbow = TOP - 2 * chest + Math.min(2, chest * 0.3);
+  const elbow = back - 2 * chest + Math.min(2, chest * 0.3);
   const walking = request.pose === "walk";
-  const stride = (TOP - chest) * 0.22;
+  const stride = (back - chest) * 0.22;
   const paws: { name: string; at: Vec3 }[] = [];
   for (const [end, side, phase] of [
     ["hind", -1, 0],
@@ -487,6 +507,142 @@ export function buildAnimal(request: AnimalShape): Creature {
     toward(surfacePoint(head, C, unit(-back, 0.9, side * 0.4), R * 4), C, 0.15);
   for (const side of [-1, 1]) {
     const tag = side < 0 ? "left" : "right";
+    const horns = (points: Vec3[], r1: number, r2: number) =>
+      chain(`${tag}-horn`, "horn", points, r1, r2, 10, 0.18);
+    if (has("straight-horns")) {
+      const a = crown(side, 0.15),
+        k = R * 2.6 * horn;
+      horns(
+        [
+          a,
+          add(a, -k * 0.32, k * 0.62, side * k * 0.1),
+          add(a, -k * 0.72, k * 1.2, side * k * 0.2),
+        ],
+        R * 0.15,
+        R * 0.025,
+      );
+    }
+    if (has("lyre-horns")) {
+      const a = crown(side, 0.1),
+        k = R * 2 * horn;
+      horns(
+        [
+          a,
+          add(a, -k * 0.2, k * 0.4, side * k * 0.22),
+          add(a, -k * 0.38, k * 0.72, side * k * 0.34),
+          add(a, -k * 0.24, k * 1.05, side * k * 0.22),
+        ],
+        R * 0.17,
+        R * 0.03,
+      );
+    }
+    if (has("spiral-horns")) {
+      const a = crown(side, 0.1),
+        k = R * 2.8 * horn;
+      horns(
+        Array.from({ length: 11 }, (_, i) => {
+          const t = i / 10;
+          return add(
+            a,
+            -k * 0.4 * t + Math.sin(t * 9) * k * 0.11,
+            k * 1.05 * t,
+            side * (k * 0.36 * t + (1 - Math.cos(t * 9)) * k * 0.09),
+          );
+        }),
+        R * 0.2,
+        R * 0.03,
+      );
+    }
+    if (has("wide-horns")) {
+      const a = crown(side, 0.05),
+        k = R * 1.25 * horn;
+      horns(
+        [
+          a,
+          add(a, -k * 0.05, -k * 0.18, side * k * 0.66),
+          add(a, -k * 0.22, 0, side * k * 1.12),
+          add(a, -k * 0.28, k * 0.56, side * k * 0.98),
+        ],
+        R * 0.28,
+        R * 0.04,
+      );
+    }
+    if (has("curl-horns")) {
+      const a = crown(side, 0.25),
+        k = R * 1.5 * horn;
+      horns(
+        Array.from({ length: 9 }, (_, i) => {
+          const t = i / 8,
+            turn = Math.PI / 2 + t * Math.PI * 1.65;
+          return add(
+            a,
+            -k * 0.2 + Math.cos(turn) * k * 0.56,
+            -k * 0.55 + Math.sin(turn) * k * 0.56,
+            side * t * k * 0.5,
+          );
+        }),
+        R * 0.33,
+        R * 0.07,
+      );
+    }
+    if (has("palm-antlers")) {
+      const a = crown(side, 0.2),
+        k = R * 1.9 * horn;
+      const palm = add(a, -k * 0.25, k * 0.55, side * k * 0.85);
+      chain(
+        `${tag}-antler`,
+        "horn",
+        [a, add(a, -k * 0.1, k * 0.2, side * k * 0.45), palm],
+        R * 0.2,
+        R * 0.16,
+        5,
+        0.3,
+      );
+      ball(
+        `${tag}-antler-palm`,
+        "horn",
+        add(palm, 0, k * 0.2, side * k * 0.16),
+        [k * 0.44, k * 0.34, k * 0.09],
+        0.4,
+      );
+      for (let i = 0; i < 5; i++) {
+        const t = i / 4 - 0.5;
+        const from = add(palm, t * k * 0.7, k * 0.42, side * k * 0.18);
+        cone(
+          `${tag}-antler-tine-${i + 1}`,
+          "horn",
+          from,
+          add(from, t * k * 0.3, k * 0.36, side * k * 0.06),
+          R * 0.1,
+          R * 0.03,
+          0.3,
+        );
+      }
+    }
+    if (has("upper-tusks")) {
+      const a = add(nose, -muzzleR * 1.2, -muzzleR * 0.45, side * muzzleR * 0.92);
+      chain(
+        `${tag}-tusk`,
+        "horn",
+        [
+          a,
+          add(a, muzzleR * 0.55, muzzleR * 0.1, side * muzzleR * 0.7),
+          add(a, muzzleR * 0.35, muzzleR * 1.1 * horn, side * muzzleR * 0.9),
+        ],
+        muzzleR * 0.24,
+        muzzleR * 0.05,
+        7,
+        0.12,
+      );
+    }
+    if (has("warts"))
+      ball(
+        `${tag}-wart`,
+        "head",
+        add(C, R * 0.5, -R * 0.28, side * R * 0.82),
+        [R * 0.24, R * 0.2, R * 0.3],
+        0.4,
+      );
     if (has("cow-horns")) {
       const a = crown(side);
       const k = R * horn;
@@ -588,6 +744,37 @@ export function buildAnimal(request: AnimalShape): Creature {
       );
     }
   }
+  if (has("two-humps"))
+    for (const [i, at] of [0.2, -0.22].entries())
+      ball(
+        `hump-${i + 1}`,
+        "torso",
+        [len * at, back + chest * 0.12, 0],
+        [len * 0.19, chest * 0.85, chest * width * 0.55],
+        1.8,
+      );
+  if (has("snout"))
+    chain(
+      "snout",
+      "muzzle",
+      [
+        add(nose, -muzzleR * 0.6, 0, 0),
+        add(nose, muzzleR * 0.7, -muzzleR * 0.35, 0),
+        add(nose, muzzleR * 0.9, -muzzleR * 1.4, 0),
+      ],
+      muzzleR * 0.72,
+      muzzleR * 0.4,
+      5,
+      0.5,
+    );
+  if (sp.nose === "bill")
+    ball(
+      "bill",
+      "horn",
+      add(nose, muzzleR * 0.35, -muzzleR * 0.15, 0),
+      [muzzleR * 1.6, muzzleR * 0.48, muzzleR * 1.25],
+      0.25,
+    );
   if (has("nose-horns")) {
     const front = surfacePoint(head, add(nose, -muzzleR * 1.1, 0, 0), [0.45, 1, 0], R * 4);
     chain(
@@ -743,9 +930,27 @@ export function buildAnimal(request: AnimalShape): Creature {
       add(root, T * 0.14, T * 0.32, 2),
     ],
     puff: [root, add(root, -T * 0.4, T * 0.2, 0)],
+    flat: [
+      add(root, 0, -rump * 0.5, 0),
+      [root[0] - T * 0.9, Math.max(tr * 0.3, root[1] - rump * 0.5 - T * 0.5), 0],
+    ],
+    up: [
+      root,
+      add(root, -T * 0.42, T * 0.06, 0),
+      add(root, -T * 0.52, T * 0.48, 0),
+      add(root, -T * 0.28, T * 0.82, 0),
+      add(root, T * 0.1, T * 0.8, 0),
+    ],
+    none: [root, root],
   };
-  const path = tailPath[tailType];
-  if (tailType === "puff")
+  const ground = (p: Vec3): Vec3 => [p[0], Math.max(tr * 0.75, p[1]), p[2]];
+  const path = tailPath[tailType].map(ground);
+  if (tailType === "none") {
+    // some animals simply have no tail to see
+  } else if (tailType === "flat")
+    cone("tail-paddle", "tail", path[0], path[1], tr * 0.5, tr, 0.6, { flatY: 0.24, span: [0, 1] });
+  else if (tailType === "up") chain("tail", "tail", path, tr * 0.55, tr, 9, 0.8, true);
+  else if (tailType === "puff")
     ball("tail", "tail", add(root, -tr * 0.2, 0, 0), [tr * 0.85, tr * 0.85, tr * 0.85], 0.6);
   else if (tailType === "bushy") {
     chain("tail", "tail", path.slice(0, 4), tr * 0.55, tr, 6, 0.6, true);
@@ -753,7 +958,7 @@ export function buildAnimal(request: AnimalShape): Creature {
       "tail-tip",
       "tail",
       curve(path, 1),
-      add(curve(path, 1), -T * 0.12, -T * 0.14, 0),
+      ground(add(curve(path, 1), -T * 0.12, -T * 0.14, 0)),
       tr,
       tr * 0.2,
       0.8,
@@ -765,7 +970,7 @@ export function buildAnimal(request: AnimalShape): Creature {
       "tail-end",
       "tail",
       curve(path, 1),
-      add(curve(path, 1), T * 0.02, -T * 0.2, 0),
+      ground(add(curve(path, 1), T * 0.02, -T * 0.2, 0)),
       tr * 1.05,
       tr * 0.2,
       0.8,
@@ -787,7 +992,7 @@ export function buildAnimal(request: AnimalShape): Creature {
         "tail-tuft",
         "tail",
         curve(path, 0.97),
-        add(curve(path, 1), -T * 0.01, -T * 0.2, 0),
+        ground(add(curve(path, 1), -T * 0.01, -T * 0.2, 0)),
         tr * 1.9,
         tr * 0.4,
         0.4,
@@ -854,6 +1059,7 @@ export function buildAnimal(request: AnimalShape): Creature {
 
     if (g === "horn") {
       const hoof = part.name.endsWith("hoof") || part.name.endsWith("coronet");
+      if (part.name === "bill") return { color: mark, feature: 0, fur: 0, flow };
       const tusk = part.name.includes("tusk");
       const ridge = noise(q[0] * 2.4, q[1] * 2.4, q[2] * 2.4) - 0.5;
       let c: Vec3 = hoof
@@ -864,7 +1070,9 @@ export function buildAnimal(request: AnimalShape): Creature {
             ? [146, 114, 82]
             : part.name.includes("nose") || (part.name.includes("-horn") && has("nose-horns"))
               ? [112, 104, 94]
-              : [164, 146, 118];
+              : has("wide-horns")
+                ? [72, 62, 52]
+                : [164, 146, 118];
       if (!hoof && (request.species === "cow" || request.species === "goat"))
         c = mix(
           [206, 190, 158],
@@ -1027,6 +1235,121 @@ export function buildAnimal(request: AnimalShape): Creature {
         color = mix(color, belly, step(-0.12, -0.3, h[1]));
     }
     color = mix(color, other, Math.min(1, m));
+
+    // markings that depend on where on the animal we are
+    const trunkish = g === "torso" || g === "neck";
+    const face = g === "head" || g === "muzzle";
+    const tailAt = part.span ? (part.span[0] + part.span[1]) / 2 : 0;
+    const eyeAt = eyes[q[2] < 0 ? 0 : 1].at;
+    if (pattern === "mask") {
+      if (face)
+        color = mix(
+          color,
+          belly,
+          Math.min(1, step(-0.1, -0.45, h[1]) + step(0.3, 0.65, h[1]) * 0.7),
+        );
+      if (
+        face &&
+        h[0] > 0.15 &&
+        Math.hypot(
+          (q[0] - eyeAt[0]) / (R * 0.55),
+          (q[1] - eyeAt[1] + Math.abs(q[2] - eyeAt[2]) * 0.3) / (R * 0.34),
+        ) <
+          1 + wob
+      )
+        color = mark;
+      if (g === "tail") color = mix(color, mark, step(0.1, 0.5, Math.sin(tailAt * 34)));
+    } else if (pattern === "dorsal") {
+      const z = Math.abs(q[2]) + wob * 0.6;
+      if (trunkish && n[1] > 0.15 && z > chest * 0.12 && z < chest * 0.6) color = belly;
+      if (face && h[1] > 0.15 && Math.abs(h[2]) < 0.16) color = belly;
+      if (g === "tail" && n[1] + wob > -0.1) color = belly;
+    } else if (pattern === "cape") {
+      if (
+        (trunkish || g === "tail" || (face && h[1] > 0.05)) &&
+        n[1] + wob * 0.4 + (q[1] - fy) * 0.05 > 0.2
+      )
+        color = mark;
+    } else if (pattern === "badger") {
+      if (face)
+        color =
+          Math.abs(Math.abs(q[2]) - Math.abs(eyeAt[2]) * 0.92) < R * 0.2 + wob * 0.4 && h[1] > -0.25
+            ? mark
+            : belly;
+      if (g === "ear") color = mark;
+    } else if (pattern === "flank") {
+      if (g === "torso") {
+        const low = q[1] - (fy - chest * 0.28 + wob * 0.6);
+        if (low < 0) color = belly;
+        if (Math.abs(low - chest * 0.1) < chest * 0.11) color = mark;
+        if (q[0] < hx - rump * 0.45) color = belly;
+      }
+      if (
+        face &&
+        h[0] > 0.2 &&
+        Math.abs(q[1] - eyeAt[1] + (q[0] - eyeAt[0]) * 0.55) < R * 0.15 &&
+        q[0] > eyeAt[0]
+      )
+        color = mark;
+      else if (face && h[1] < -0.25) color = belly;
+    } else if (pattern === "thin-stripes") {
+      if (g === "torso" && Math.sin(q[0] * 2.3 + wob * 2.5) > 0.9 && q[1] > fy - chest * 0.5)
+        color = mark;
+    } else if (pattern === "rear-stripes") {
+      if (
+        ((g === "leg" && q[1] < fy - 1) ||
+          (g === "torso" && q[0] < hx + rump * 0.1 && q[1] < by + rump * 0.4)) &&
+        Math.sin(q[1] * 2.5 + q[0] * 0.5 + wob * 3) > 0.25
+      )
+        color = belly;
+      if (face && h[1] < 0.2 && h[0] < 1.1) color = mix(color, belly, 0.8);
+    } else if (pattern === "lengthwise") {
+      if ((trunkish || (g === "head" && h[1] > -0.2)) && n[1] > -0.15) {
+        const lane = Math.sin(q[2] * 1.9 + wob * 1.2);
+        if (lane > 0.45) color = mark;
+        else if (lane < -0.75) color = belly;
+      }
+    } else if (pattern === "scales") {
+      if (!face && n[1] > -0.45) {
+        const [d, e, id] = cells(q[0] * 0.8, q[1] * 0.95, q[2] * 0.8);
+        color = mix(
+          mix(coat.base, [236, 214, 180], (id - 0.5) * 0.5 + Math.max(0, 0.3 - d)),
+          mark,
+          step(0.16, 0.04, e - d),
+        );
+        fur = 0;
+      }
+    } else if (pattern === "bands") {
+      if (!face && g !== "leg" && n[1] > -0.35) {
+        const band = Math.abs(q[0]) < len * 0.3 && Math.sin(q[0] * 3.4) > 0.7;
+        const [d] = cells(q[0] * 1.3, q[1] * 1.3, q[2] * 1.3);
+        color = band ? mark : mix(color, mark, step(0.34, 0.22, d) * 0.35);
+        fur = 0;
+      }
+    } else if (pattern === "red-panda") {
+      if (g === "leg" || g === "paw" || (g === "torso" && n[1] < -0.35)) color = mark;
+      if (face) {
+        if (
+          h[1] < -0.2 + wob * 0.3 ||
+          Math.hypot((q[0] - eyeAt[0]) / (R * 0.4), (q[1] - eyeAt[1] - R * 0.36) / (R * 0.2)) < 1
+        )
+          color = belly;
+        if (
+          h[0] > 0 &&
+          Math.abs(q[1] - eyeAt[1] + R * 0.5 + (Math.abs(q[2]) - Math.abs(eyeAt[2])) * 0.5) <
+            R * 0.14 &&
+          Math.abs(q[2]) > R * 0.3
+        )
+          color = mark;
+      }
+      if (g === "ear") color = n[0] > 0.25 ? belly : mark;
+      if (g === "tail") color = mix(color, belly, step(0.3, 0.7, Math.sin(tailAt * 30)) * 0.55);
+    }
+    if (tailType === "flat" && g === "tail") {
+      const [d, e] = cells(q[0] * 1.6, q[1] * 1.6, q[2] * 1.6);
+      color = mix(mark, [30, 24, 22], step(0.14, 0.04, e - d));
+      fur = 0;
+    }
 
     if (g === "mane")
       color = part.name.startsWith("wool")
@@ -1273,7 +1596,20 @@ export function buildAnimal(request: AnimalShape): Creature {
       }
     }
 
-    return { color, feature, fur: fur * S, flow };
+    let lift: number | undefined;
+    // quills: long stiff hair over the back, banded dark and pale
+    if (
+      has("quills") &&
+      (g === "torso" || g === "neck") &&
+      n[1] > -0.3 &&
+      q[0] < fx + chest * 0.25
+    ) {
+      flow = [-1, 0.2, q[2] * 0.12];
+      fur = horn;
+      lift = 0.95;
+      color = mix(mark, belly, step(0.54, 0.62, noise(q[0] * 2.1, q[1] * 2.1, q[2] * 2.1)));
+    }
+    return { color, feature, fur: fur * S, flow, lift };
   };
 
   return { parts: sized, unit: S, pivot: 0, paint, whiskers: whiskers.map((w) => w.map(big)) };

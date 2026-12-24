@@ -723,7 +723,7 @@ function readLayers(ctx: Ctx, input: unknown, duration: number, frame: { width: 
 }
 
 
-/** Validate an animal layer against the shipped procedural kit; unknown animals fail closed. */
+/** The words of an `animal` layer are checked against the kits, so a missing animal is reported and never swapped. */
 function readAnimal(ctx: Ctx, item: Rec, path: string, layer: SceneLayer) {
   const animal = str(ctx, item, "animal", path, 60);
   if (animal === undefined) {

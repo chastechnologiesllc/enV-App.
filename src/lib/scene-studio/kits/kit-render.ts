@@ -47,6 +47,8 @@ export interface Surface {
   fur: number;
   /** Direction the hair lies. */
   flow: Vec3;
+  /** How far hair stands off the body (quills stick out). */
+  lift?: number;
 }
 
 export interface Creature {
@@ -350,7 +352,7 @@ function strandsOf(creature: Creature, all: Prep[]): Strand[] {
         surface.flow[1] - n[1] * along,
         surface.flow[2] - n[2] * along,
       );
-      const lift = 0.22 + roll[3] * 0.18;
+      const lift = surface.lift ?? 0.22 + roll[3] * 0.18;
       const dir = norm(
         tangent[0] + n[0] * lift + (roll[4] - 0.5) * 0.3,
         tangent[1] + n[1] * lift + (roll[5] - 0.5) * 0.3,

@@ -423,6 +423,10 @@ function geometry(
       6,
       0.2,
     );
+  } else if (kind === "deep") {
+    // a puffin's bill: tall, thin from side to side
+    tip = add(B, len, -len * 0.3, 0);
+    cone("bill", "horn", add(B, -d * 0.3, 0, 0), tip, d, d * 0.1, 0.2, { flatZ: 0.42 });
   } else {
     tip = add(B, len, -len * 0.5, 0);
     cone("bill", "horn", B, tip, d, d * 0.36, 0.2, { flatY: 0.55 });
@@ -519,6 +523,46 @@ function geometry(
     }
   }
 
+  if (extras.includes("casque"))
+    cone(
+      "casque-bill",
+      "horn",
+      add(B, -h * 0.2, d * 0.7, 0),
+      add(B, len * 0.5, d * 0.62, 0),
+      d * 0.55,
+      d * 0.14,
+      0.25,
+      { flatZ: 0.55 },
+    );
+  if (extras.includes("fan-crest"))
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 8) * 1.7 - 0.55;
+      const from = add(H, h * (0.35 - i * 0.07), h * 0.8, ((i % 3) - 1) * h * 0.12);
+      cone(
+        `fan-${i + 1}`,
+        "mane",
+        from,
+        add(from, -Math.sin(a) * h * 1.5, Math.cos(a) * h * 1.5, ((i % 3) - 1) * h * 0.4),
+        h * 0.13,
+        h * 0.03,
+        0.12,
+        { flatZ: 0.7 },
+      );
+    }
+  if (extras.includes("quill-crest"))
+    for (let i = 0; i < 6; i++) {
+      const from = add(H, -h * 0.6, h * (0.5 - i * 0.12), ((i % 3) - 1) * h * 0.2);
+      cone(
+        `quill-${i + 1}`,
+        "mane",
+        from,
+        add(from, -h * (1.5 + (i % 2) * 0.5), h * (0.55 - i * 0.2), ((i % 3) - 1) * h * 0.5),
+        h * 0.08,
+        h * 0.04,
+        0.1,
+      );
+    }
+
   // wings
   const [fold, spread] = bird.wing;
   for (const side of [-1, 1]) {
@@ -601,7 +645,7 @@ function geometry(
   const root = at(-L * 0.5 - r * 0.45, r * 0.25);
   const wanted = ((fly ? 2 : bird.tilt - lifted) * Math.PI) / 180;
   const down =
-    fly || tailKind !== "fan"
+    fly || (tailKind !== "fan" && tailKind !== "fork")
       ? wanted
       : Math.min(wanted, Math.asin(Math.max(-1, Math.min(1, (root[1] - 1) / T))));
   const feather = (name: string, yaw: number, length: number, wide: number, from = root) =>
@@ -641,7 +685,14 @@ function geometry(
     }
   };
   if (tailKind === "fan") fan(T > 12 ? 5 : 7, fly ? 1.25 : T > 12 ? 0.25 : 0.6, T);
-  else if (tailKind === "stub")
+  else if (tailKind === "fork") {
+    for (const side of [-1, 1]) {
+      const tag = side < 0 ? "left" : "right";
+      feather(`tail-streamer-${tag}`, side * (fly ? 0.42 : 0.14), T, T * 0.05 + 0.35);
+      feather(`tail-feather-${tag}`, side * (fly ? 0.2 : 0.06), T * 0.62, T * 0.07 + 0.35);
+    }
+    feather("tail-centre", 0, T * 0.45, T * 0.09 + 0.35);
+  } else if (tailKind === "stub")
     cone(
       "tail-stub",
       "tail",
@@ -832,6 +883,7 @@ export function buildBird(shape: BirdShape): Creature & { middle?: number } {
         const t =
           ((q[0] - bill.from[0]) * dx + (q[1] - bill.from[1]) * dy) / (dx * dx + dy * dy || 1);
         if (coat.beakTip) c = mix(c, coat.beakTip, step(0.72, 0.8, t));
+        if (bird.bill[0] === "deep" && t < 0.34) c = t > 0.27 ? [240, 214, 120] : [86, 96, 118];
         const nostril = Math.hypot(
           (t - 0.24) * 2.2,
           (q[1] - (bill.from[1] + dy * t)) / (bird.bill[2] || 1) - 0.3,
@@ -854,6 +906,8 @@ export function buildBird(shape: BirdShape): Creature & { middle?: number } {
             : mix(coat.body, [20, 16, 16], 0.4)
           : [204, 40, 36];
       if (shape.species === "guinea-fowl" && part.name.startsWith("crest")) c = [190, 150, 100];
+      if (part.name.startsWith("fan-")) c = coat.mark ?? coat.body;
+      if (part.name.startsWith("quill-")) c = [36, 32, 36];
       return { color: mix(c, [30, 0, 0], Math.max(0, -fine) * 0.3), feature: 0, fur: 0, flow };
     }
 
@@ -1057,11 +1111,13 @@ export function buildBird(shape: BirdShape): Creature & { middle?: number } {
       // bare or coloured skin round the eye
       if (g === "head" && coat.face && !chick && !disc && pattern !== "streaked") {
         const reachFace =
-          shape.species === "macaw" || shape.species === "parrot"
-            ? 3.2
-            : shape.species === "swan"
-              ? 2.2
-              : 2.4;
+          shape.species === "puffin"
+            ? 4.4
+            : shape.species === "macaw" || shape.species === "parrot"
+              ? 3.2
+              : shape.species === "swan"
+                ? 2.2
+                : 2.4;
         const patch =
           shape.species === "kingfisher"
             ? Math.hypot(
