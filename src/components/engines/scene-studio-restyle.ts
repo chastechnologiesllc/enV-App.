@@ -2,16 +2,34 @@
  * Browser-only: redraws one picture or clip frame in a restyle (src/lib/scene-studio/restyle-plan.ts) and leaves it in a canvas
  * of the same size.
  *
- * - One small WebGL context does all of them (a browser only allows a few), with two textures whose size follows the picture.
+ * - One small WebGL context does all of them (a browser only allows a few), with textures whose size follows the picture.
  * - Without WebGL, or if the context is lost, the same arithmetic runs in plain code on a smaller copy of the picture, so it
  *   still works, only much slower and a little softer. `slow` says so, and the loader tells the person once.
+ * - Where the detectors found faces, their features are drawn on top (lib/scene-studio/face-art.ts).
  */
+import { faceShapes } from "@/lib/scene-studio/face-art";
+import type { FaceShape, Point, Rgb } from "@/lib/scene-studio/face-art";
 import { restylePixels } from "@/lib/scene-studio/restyle-cpu";
-import type { RestyleUniforms } from "@/lib/scene-studio/restyle-plan";
-import { RESTYLE_SMOOTH_SHADER, RESTYLE_SMOOTH_UNIFORMS, RESTYLE_STYLE_SHADER, RESTYLE_STYLE_UNIFORMS, RESTYLE_VERTEX_SHADER } from "@/lib/scene-studio/restyle-shader";
+import type { GuidePicture } from "@/lib/scene-studio/restyle-cpu";
+import { ART_CODES } from "@/lib/scene-studio/restyle-plan";
+import type { FaceLook, RestyleUniforms } from "@/lib/scene-studio/restyle-plan";
+import {
+  RESTYLE_BLUR_SHADER, RESTYLE_BLUR_UNIFORMS, RESTYLE_DOG_H_SHADER, RESTYLE_DOG_H_UNIFORMS, RESTYLE_DOG_V_SHADER, RESTYLE_DOG_V_UNIFORMS,
+  RESTYLE_PREP_SHADER, RESTYLE_PREP_UNIFORMS, RESTYLE_SMOOTH_SHADER, RESTYLE_SMOOTH_UNIFORMS, RESTYLE_STYLE_SHADER, RESTYLE_STYLE_UNIFORMS, RESTYLE_VERTEX_SHADER,
+} from "@/lib/scene-studio/restyle-shader";
+import { FACE_OVAL, facePoints } from "@/lib/scene-studio/swap-guide";
 
 /** The longest side the plain-code version works on: beyond this a frame takes seconds. */
 const CPU_MAX_SIDE = 640;
+
+/** What is known about who is in one picture, and how its faces are to be drawn. */
+export interface Sight {
+  /** The guide as a small picture (swap-guide.ts `guidePicture`). */
+  guide?: GuidePicture;
+  /** Each face's points, as fractions of the picture. */
+  faces?: Float32Array[];
+  face?: FaceLook;
+}
 
 interface Program {
   program: WebGLProgram;
@@ -21,10 +39,8 @@ interface Program {
 interface Gpu {
   gl: WebGLRenderingContext;
   canvas: HTMLCanvasElement;
-  smooth: Program;
-  style: Program;
-  source: WebGLTexture;
-  middle: WebGLTexture;
+  programs: Record<"prep" | "kuwahara" | "blur" | "dogH" | "dogV" | "style", Program>;
+  textures: Record<"source" | "base" | "ping" | "pong" | "dog" | "ink" | "guide", WebGLTexture>;
   frame: WebGLFramebuffer;
   buffer: WebGLBuffer;
   size: string;
@@ -82,27 +98,86 @@ function createGpu(): Gpu | null {
   const options = { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: "low-power" as const };
   const gl = (canvas.getContext("webgl2", options) ?? canvas.getContext("webgl", options)) as WebGLRenderingContext | null;
   if (!gl) return null;
-  const smooth = compile(gl, RESTYLE_VERTEX_SHADER, RESTYLE_SMOOTH_SHADER, RESTYLE_SMOOTH_UNIFORMS);
-  const style = compile(gl, RESTYLE_VERTEX_SHADER, RESTYLE_STYLE_SHADER, RESTYLE_STYLE_UNIFORMS);
-  const source = texture(gl);
-  const middle = texture(gl);
+  const make = (fragment: string, names: readonly string[]) => compile(gl, RESTYLE_VERTEX_SHADER, fragment, names);
+  const programs = {
+    prep: make(RESTYLE_PREP_SHADER, RESTYLE_PREP_UNIFORMS),
+    kuwahara: make(RESTYLE_SMOOTH_SHADER, RESTYLE_SMOOTH_UNIFORMS),
+    blur: make(RESTYLE_BLUR_SHADER, RESTYLE_BLUR_UNIFORMS),
+    dogH: make(RESTYLE_DOG_H_SHADER, RESTYLE_DOG_H_UNIFORMS),
+    dogV: make(RESTYLE_DOG_V_SHADER, RESTYLE_DOG_V_UNIFORMS),
+    style: make(RESTYLE_STYLE_SHADER, RESTYLE_STYLE_UNIFORMS),
+  };
+  const textures = { source: texture(gl), base: texture(gl), ping: texture(gl), pong: texture(gl), dog: texture(gl), ink: texture(gl), guide: texture(gl) };
   const frame = gl.createFramebuffer();
   const buffer = gl.createBuffer();
-  if (!smooth || !style || !source || !middle || !frame || !buffer) return null;
+  if (Object.values(programs).some((p) => !p) || Object.values(textures).some((t) => !t) || !frame || !buffer) return null;
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   // one triangle that covers the whole picture
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  return { gl, canvas, smooth, style, source, middle, frame, buffer, size: "" };
+  return { gl, canvas, programs: programs as Gpu["programs"], textures: textures as Gpu["textures"], frame, buffer, size: "" };
+}
+
+/** A smooth line through points: each one bends the curve, which passes through the middles between them. */
+function trace(ctx: CanvasRenderingContext2D, points: readonly Point[], closed: boolean): void {
+  const middle = (a: Point, b: Point): Point => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const n = points.length;
+  ctx.beginPath();
+  if (closed) {
+    ctx.moveTo(...middle(points[n - 1], points[0]));
+    for (let i = 0; i < n; i++) ctx.quadraticCurveTo(points[i][0], points[i][1], ...middle(points[i], points[(i + 1) % n]));
+    ctx.closePath();
+    return;
+  }
+  ctx.moveTo(points[0][0], points[0][1]);
+  for (let i = 1; i < n - 1; i++) ctx.quadraticCurveTo(points[i][0], points[i][1], ...middle(points[i], points[i + 1]));
+  ctx.lineTo(points[n - 1][0], points[n - 1][1]);
+}
+
+const css = (c: Rgb, alpha = 1): string => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${alpha})`;
+
+function paint(ctx: CanvasRenderingContext2D, shape: FaceShape): void {
+  ctx.save();
+  if (shape.kind !== "glow" && shape.clip) {
+    trace(ctx, shape.clip, true);
+    ctx.clip();
+  }
+  if (shape.kind === "fill") {
+    trace(ctx, shape.points, true);
+    ctx.fillStyle = css(shape.colour);
+    ctx.fill();
+  } else if (shape.kind === "stroke") {
+    trace(ctx, shape.points, false);
+    ctx.strokeStyle = css(shape.colour);
+    ctx.lineWidth = shape.width;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke();
+  } else if (shape.kind === "circle") {
+    ctx.beginPath();
+    ctx.arc(shape.centre[0], shape.centre[1], shape.radius, 0, Math.PI * 2);
+    ctx.fillStyle = css(shape.colour);
+    ctx.fill();
+  } else {
+    const [x, y] = shape.centre;
+    const fade = ctx.createRadialGradient(x, y, 0, x, y, shape.radius);
+    fade.addColorStop(0, css(shape.colour, shape.alpha));
+    fade.addColorStop(1, css(shape.colour, 0));
+    ctx.fillStyle = fade;
+    ctx.fillRect(x - shape.radius, y - shape.radius, shape.radius * 2, shape.radius * 2);
+  }
+  ctx.restore();
 }
 
 export class Restyler {
   private gpu: Gpu | null | undefined;
   private scratch: HTMLCanvasElement | null = null;
+  private crop: HTMLCanvasElement | null = null;
+  private layer: HTMLCanvasElement | null = null;
   /** True once a picture has had to be drawn in plain code. */
   slow = false;
 
   /** Draws `source` restyled into `out` (which is given the source's size). False when nothing could be drawn. */
-  render(source: Source, uniforms: RestyleUniforms, out: HTMLCanvasElement): boolean {
+  render(source: Source, uniforms: RestyleUniforms, out: HTMLCanvasElement, sight: Sight = {}): boolean {
     const width = source.width;
     const height = source.height;
     if (!(width > 0) || !(height > 0)) return false;
@@ -110,30 +185,36 @@ export class Restyler {
     if (out.height !== height) out.height = height;
     const target = out.getContext("2d");
     if (!target) return false;
+    let drawn = false;
     try {
       if (this.gpu === undefined) this.gpu = createGpu();
-      if (this.gpu && !this.gpu.gl.isContextLost() && this.draw(this.gpu, source, uniforms, width, height)) {
+      if (this.gpu && !this.gpu.gl.isContextLost() && this.draw(this.gpu, source, uniforms, width, height, sight.guide)) {
         target.drawImage(this.gpu.canvas, 0, 0);
-        return true;
+        drawn = true;
       }
     } catch {
       /* fall through to the plain-code version */
     }
-    return this.drawPlain(source, uniforms, out, target);
+    if (!drawn && !this.drawPlain(source, uniforms, out, target, sight.guide)) return false;
+    if (sight.faces?.length && sight.face && sight.face !== "none") this.drawFaces(source, uniforms, target, sight.faces, sight.face);
+    return true;
   }
 
-  private draw(gpu: Gpu, source: Source, u: RestyleUniforms, width: number, height: number): boolean {
+  private draw(gpu: Gpu, source: Source, u: RestyleUniforms, width: number, height: number, guide: GuidePicture | undefined): boolean {
     const gl = gpu.gl;
     const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
     if (width > limit || height > limit) return false;
+    const { programs, textures } = gpu;
     const size = `${width}x${height}`;
     if (gpu.size !== size) {
       gpu.canvas.width = width;
       gpu.canvas.height = height;
-      gl.bindTexture(gl.TEXTURE_2D, gpu.middle);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      for (const t of [textures.base, textures.ping, textures.pong, textures.dog, textures.ink]) {
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      }
       gl.bindFramebuffer(gl.FRAMEBUFFER, gpu.frame);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, gpu.middle, 0);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, textures.base, 0);
       if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return false;
       gpu.size = size;
     }
@@ -141,48 +222,86 @@ export class Restyler {
     gl.bindBuffer(gl.ARRAY_BUFFER, gpu.buffer);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.activeTexture(gl.TEXTURE0);
-
-    // pass 1: the picture, smoothed, into the middle texture
-    gl.bindTexture(gl.TEXTURE_2D, gpu.source);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, textures.source);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source as TexImageSource);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, gpu.frame);
-    gl.useProgram(gpu.smooth.program);
-    const a = gpu.smooth.uniforms;
-    gl.uniform1i(a.uTex, 0);
-    gl.uniform2f(a.uSize, width, height);
-    gl.uniform1f(a.uRadius, u.radius);
-    gl.uniform1f(a.uFlip, 0);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindTexture(gl.TEXTURE_2D, textures.guide);
+    if (guide) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, guide.width, guide.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array((guide.data as Uint8ClampedArray).buffer, (guide.data as Uint8ClampedArray).byteOffset, guide.width * guide.height * 4));
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 0, 0, 255]));
 
-    // pass 2: the style, onto the canvas
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.bindTexture(gl.TEXTURE_2D, gpu.middle);
-    gl.useProgram(gpu.style.program);
-    const b = gpu.style.uniforms;
-    gl.uniform1i(b.uTex, 0);
-    gl.uniform2f(b.uSize, width, height);
-    gl.uniform1f(b.uFlip, 1);
-    gl.uniform1f(b.uTone, u.tone);
-    gl.uniform1f(b.uBands, u.bands);
-    gl.uniform1f(b.uSaturation, u.saturation);
-    gl.uniform4f(b.uEdge, u.edge[0], u.edge[1], u.edge[2], u.edge[3]);
-    gl.uniform3f(b.uLineColour, u.lineColour[0], u.lineColour[1], u.lineColour[2]);
-    gl.uniform1f(b.uHatch, u.hatch);
-    gl.uniform4f(b.uHatchParams, u.hatchParams[0], u.hatchParams[1], u.hatchParams[2], u.hatchParams[3]);
-    gl.uniform2f(b.uHalftone, u.halftone[0], u.halftone[1]);
-    gl.uniform3f(b.uPaperColour, u.paperColour[0], u.paperColour[1], u.paperColour[2]);
-    gl.uniform1f(b.uGrain, u.grain);
-    gl.uniform2f(b.uWobble, u.wobble[0], u.wobble[1]);
-    gl.uniform2f(b.uPhase, u.phase[0], u.phase[1]);
-    gl.uniform1f(b.uInk, u.ink);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // one pass: `inputs` are sampled, the result goes into `into` (or onto the canvas)
+    const run = (program: Program, into: WebGLTexture | null, inputs: WebGLTexture[], set: (u: Program["uniforms"]) => void): void => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, into ? gpu.frame : null);
+      if (into) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, into, 0);
+      gl.useProgram(program.program);
+      inputs.forEach((t, i) => {
+        gl.activeTexture(gl.TEXTURE0 + i);
+        gl.bindTexture(gl.TEXTURE_2D, t);
+      });
+      gl.uniform1i(program.uniforms.uTex, 0);
+      gl.uniform1f(program.uniforms.uFlip, into ? 0 : 1);
+      set(program.uniforms);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+
+    run(programs.prep, textures.base, [textures.source], (a) => gl.uniform3f(a.uLevels, u.levels[0], u.levels[1], u.levels[2]));
+    let smooth = textures.base;
+    if (u.radius >= 0.5 && u.art === ART_CODES.oil) {
+      run(programs.kuwahara, textures.ping, [textures.base], (a) => {
+        gl.uniform2f(a.uSize, width, height);
+        gl.uniform1f(a.uRadius, u.radius);
+      });
+      smooth = textures.ping;
+    } else if (u.radius >= 0.5) {
+      for (let pass = 0; pass < u.passes; pass++) {
+        const across = (x: number, y: number) => (a: Program["uniforms"]) => {
+          gl.uniform2f(a.uStep, x, y);
+          gl.uniform1f(a.uRadius, u.radius);
+          gl.uniform1f(a.uRange, u.range);
+        };
+        run(programs.blur, textures.ping, [smooth], across(u.stride / width, 0));
+        run(programs.blur, textures.pong, [textures.ping], across(0, u.stride / height));
+        smooth = textures.pong;
+      }
+    }
+    run(programs.dogH, textures.dog, [textures.base, smooth], (a) => {
+      gl.uniform1i(a.uSmooth, 1);
+      gl.uniform2f(a.uStep, 1 / width, 0);
+      gl.uniform1f(a.uSigma, u.sigma);
+    });
+    run(programs.dogV, textures.ink, [textures.dog], (a) => {
+      gl.uniform2f(a.uStep, 0, 1 / height);
+      gl.uniform1f(a.uSigma, u.sigma);
+      gl.uniform4f(a.uEdge, u.edge[0], u.edge[1], u.edge[2], u.edge[3]);
+    });
+    run(programs.style, null, [smooth, textures.ink, textures.guide, textures.base], (b) => {
+      gl.uniform1i(b.uLines, 1);
+      gl.uniform1i(b.uGuide, 2);
+      gl.uniform1i(b.uBase, 3);
+      gl.uniform2f(b.uSize, width, height);
+      gl.uniform1f(b.uTone, u.tone);
+      gl.uniform1f(b.uArt, u.art);
+      gl.uniform1f(b.uBands, u.bands);
+      gl.uniform1f(b.uSaturation, u.saturation);
+      gl.uniform3f(b.uLineColour, u.lineColour[0], u.lineColour[1], u.lineColour[2]);
+      gl.uniform1f(b.uHatch, u.hatch);
+      gl.uniform4f(b.uHatchParams, u.hatchParams[0], u.hatchParams[1], u.hatchParams[2], u.hatchParams[3]);
+      gl.uniform2f(b.uHalftone, u.halftone[0], u.halftone[1]);
+      gl.uniform3f(b.uPaperColour, u.paperColour[0], u.paperColour[1], u.paperColour[2]);
+      gl.uniform1f(b.uGrain, u.grain);
+      gl.uniform2f(b.uWobble, u.wobble[0], u.wobble[1]);
+      gl.uniform2f(b.uPhase, u.phase[0], u.phase[1]);
+      gl.uniform1f(b.uInk, u.ink);
+      gl.uniform1f(b.uScale, u.scale);
+      gl.uniform1f(b.uRing, u.ring);
+    });
+    gl.activeTexture(gl.TEXTURE0);
     return !gl.isContextLost();
   }
 
   /** The plain-code version, on a copy no larger than `CPU_MAX_SIDE`, stretched back over the picture. */
-  private drawPlain(source: Source, u: RestyleUniforms, out: HTMLCanvasElement, target: CanvasRenderingContext2D): boolean {
+  private drawPlain(source: Source, u: RestyleUniforms, out: HTMLCanvasElement, target: CanvasRenderingContext2D, guide: GuidePicture | undefined): boolean {
     const shrink = Math.min(1, CPU_MAX_SIDE / Math.max(source.width, source.height));
     const w = Math.max(2, Math.round(source.width * shrink));
     const h = Math.max(2, Math.round(source.height * shrink));
@@ -199,12 +318,17 @@ export class Restyler {
         ...u,
         size: [w, h],
         radius: Math.min(u.radius, 1),
+        passes: Math.min(u.passes, 1),
+        stride: 1,
+        sigma: Math.max(0.9, u.sigma * shrink),
+        scale: u.scale * shrink,
+        ring: u.ring * shrink,
         edge: [u.edge[0], u.edge[1], u.edge[2], Math.max(1, u.edge[3] * shrink)],
         hatchParams: [Math.max(3, u.hatchParams[0] * shrink), Math.max(1, u.hatchParams[1] * shrink), u.hatchParams[2], u.hatchParams[3]],
         halftone: [u.halftone[0], Math.max(4, u.halftone[1] * shrink)],
         wobble: [u.wobble[0] * shrink, u.wobble[1] * shrink],
       };
-      pixels.data.set(restylePixels(pixels.data, w, h, small));
+      pixels.data.set(restylePixels(pixels.data, w, h, small, guide));
       ctx.putImageData(pixels, 0, 0);
       target.drawImage(scratch, 0, 0, out.width, out.height);
       this.slow = true;
@@ -212,6 +336,62 @@ export class Restyler {
     } catch {
       return false;
     }
+  }
+
+  /** Draws each face's eyes, brows, nose and mouth over the finished picture, coloured from the untouched one. */
+  private drawFaces(source: Source, u: RestyleUniforms, target: CanvasRenderingContext2D, faces: Float32Array[], look: Exclude<FaceLook, "none">): void {
+    const { width, height } = source;
+    const crop = (this.crop ??= document.createElement("canvas"));
+    const ctx = crop.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+    const rgb = (c: readonly number[]): Rgb => [c[0] * 255, c[1] * 255, c[2] * 255];
+    const levels = { lo: u.levels[0], hi: u.levels[1], gamma: u.levels[2] };
+    for (const face of faces) {
+      // only the part of the picture round this face is read back
+      const oval = facePoints(face, FACE_OVAL, width, height);
+      const xs = oval.map((p) => p[0]);
+      const ys = oval.map((p) => p[1]);
+      const pad = (Math.max(...xs) - Math.min(...xs)) * 0.35;
+      const left = Math.max(0, Math.floor(Math.min(...xs) - pad));
+      const top = Math.max(0, Math.floor(Math.min(...ys) - pad));
+      const w = Math.min(width, Math.ceil(Math.max(...xs) + pad)) - left;
+      const h = Math.min(height, Math.ceil(Math.max(...ys) + pad)) - top;
+      if (w < 2 || h < 2) continue;
+      crop.width = w;
+      crop.height = h;
+      ctx.drawImage(source, left, top, w, h, 0, 0, w, h);
+      const inCrop = face.map((v, i) => (i % 2 === 0 ? (v * width - left) / w : (v * height - top) / h));
+      const shapes = faceShapes(ctx.getImageData(0, 0, w, h), inCrop, { look, ink: rgb(u.lineColour), paper: rgb(u.paperColour) }, levels);
+      this.lay(target, shapes, u, left, top, w, h);
+    }
+  }
+
+  /**
+   * Puts one face's shapes on the picture in the manner of the style: in blocks for pixel art, let through like a wash for
+   * watercolour, and as they are otherwise.
+   */
+  private lay(target: CanvasRenderingContext2D, shapes: FaceShape[], u: RestyleUniforms, left: number, top: number, w: number, h: number): void {
+    const block = u.art === ART_CODES.pixel ? Math.max(2, Math.floor(u.size[1] / 130 + 0.5)) : 1;
+    const layer = block > 1 ? (this.layer ??= document.createElement("canvas")) : null;
+    const ctx = layer?.getContext("2d");
+    target.save();
+    if (u.art === ART_CODES.watercolour) target.globalAlpha = 0.72;
+    if (layer && ctx) {
+      // drawn small on the same grid as the picture's blocks, then enlarged without smoothing
+      const x = Math.floor(left / block) * block;
+      const y = Math.floor(top / block) * block;
+      layer.width = Math.ceil((left + w - x) / block);
+      layer.height = Math.ceil((top + h - y) / block);
+      ctx.scale(1 / block, 1 / block);
+      ctx.translate(left - x, top - y);
+      for (const shape of shapes) paint(ctx, shape);
+      target.imageSmoothingEnabled = false;
+      target.drawImage(layer, x, y, layer.width * block, layer.height * block);
+    } else {
+      target.translate(left, top);
+      for (const shape of shapes) paint(target, shape);
+    }
+    target.restore();
   }
 
   dispose(): void {
@@ -222,5 +402,7 @@ export class Restyler {
     }
     this.gpu = null;
     this.scratch = null;
+    this.crop = null;
+    this.layer = null;
   }
 }

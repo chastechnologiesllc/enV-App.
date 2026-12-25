@@ -29,10 +29,14 @@ export type SequencePlane = (typeof SEQUENCE_PLANES)[number];
 
 /**
  * How a photo or clip is redrawn on the device (the `restyle` field). `none` keeps the picture as it is. `line` is the 1D
- * look (outlines only), `flat` and `cartoon` are the 2D looks, `pencil` and `ink` are hand-drawn on paper, `comic` is
- * colour with ink lines and printed dots. Plain per-pixel drawing: no AI model, nothing to download.
+ * look (outlines only), `flat` and `cartoon` are the 2D looks, `anime` is two-tone shading with large drawn eyes,
+ * `watercolour` and `oil` are painted, `pencil` and `ink` are hand-drawn on paper, `comic` is colour with ink lines and
+ * printed dots, `popart` is bold colour and big dots, `pixel` is blocks, `neon` is glowing lines on black and `chalk` is
+ * a blackboard drawing. The drawing itself is plain per-pixel work (no picture-making AI). Where the video is made, two
+ * small detectors also find people and faces so that faces are drawn with care (swap-model.ts); without them the looks
+ * still work.
  */
-export const RESTYLE_NAMES = ["none", "cartoon", "flat", "pencil", "ink", "line", "comic"] as const;
+export const RESTYLE_NAMES = ["none", "cartoon", "anime", "flat", "comic", "watercolour", "oil", "popart", "pixel", "neon", "chalk", "pencil", "ink", "line"] as const;
 export type RestyleName = (typeof RESTYLE_NAMES)[number];
 
 /** Other words a person or a small model may write for a restyle; the validator reads them as the name on the right. */
@@ -41,7 +45,21 @@ export const RESTYLE_ALIASES: Readonly<Record<string, RestyleName>> = {
   graphite: "pencil",
   "pencil drawing": "pencil",
   toon: "cartoon",
-  anime: "cartoon",
+  "anime character": "anime",
+  "anime style": "anime",
+  watercolor: "watercolour",
+  "water colour": "watercolour",
+  "water color": "watercolour",
+  "oil painting": "oil",
+  "oil paint": "oil",
+  painting: "oil",
+  "pop art": "popart",
+  "pixel art": "pixel",
+  pixelated: "pixel",
+  "8 bit": "pixel",
+  glow: "neon",
+  chalkboard: "chalk",
+  blackboard: "chalk",
   outline: "line",
   outlines: "line",
   lines: "line",

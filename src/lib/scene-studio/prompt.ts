@@ -228,7 +228,7 @@ A beat is one photo or clip with its words and movement (or just the text "photo
 - "restyle": redraw this photo or clip as a drawing (see DRAWN LOOKS).
 - "depth": move a camera through this photo or clip (see 2.5D CAMERA).
 DRAWN LOOKS FOR THEIR PHOTOS AND VIDEOS ("restyle")
-- Names: ${list(RESTYLE_NAMES)}. "line" is outlines only (1D), "flat" and "cartoon" are 2D, "pencil" and "ink" are hand-drawn on paper, "comic" has ink lines and printed dots, "none" keeps the picture as it is.
+- Names: ${list(RESTYLE_NAMES)}. "anime" is two-tone shading with large drawn eyes, "line" is outlines only (1D), "flat" and "cartoon" are 2D, "watercolour" and "oil" are painted, "popart" is bold colour and big dots, "pixel" is blocks, "neon" is glowing lines on black, "chalk" is a blackboard drawing, "pencil" and "ink" are hand-drawn on paper, "comic" has ink lines and printed dots, "none" keeps the picture as it is.
 - Put it in "sequence" for every photo and video, on a "media" entry for one file, or on a beat for one moment. The beat wins, then the file, then the sequence.
 - Or tune it (each 0 to 1): { "style": "pencil", "lines": 0.7, "detail": 0.4, "wobble": 0.3, "paper": "cream" }. "paper": "none", "white", "cream", "grey" or "kraft".
 - It redraws the pixels of the person's own photos and videos. It does not turn them into 3D characters or change what they show. The "look" block changes only 3D objects and drawn layers, never their files.

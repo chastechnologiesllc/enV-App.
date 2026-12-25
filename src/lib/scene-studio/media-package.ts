@@ -83,6 +83,16 @@ export function looksLikeMediaPackage(names: readonly string[]): boolean {
 
 const ENUMS = { motion: MEDIA_MOTIONS, transition: MEDIA_TRANSITIONS, fit: MEDIA_FITS, captionPosition: CAPTION_POSITIONS } as const;
 
+/**
+ * Whether the words ask for file names to be written on the pictures ("use the file names as captions"). Otherwise a file's
+ * name is never put on the picture: most are not meant to be read by anyone ("final edit v2", "my dance").
+ */
+export function wantsFileNames(text: string): boolean {
+  return text
+    .split(/[\r\n!?;]+|\.(?=\s|$)/)
+    .some((s) => /\bfile[\s_-]?names?\b/i.test(s) && /\b(?:captions?|titles?|labels?|text|write|show|put)\b/i.test(s) && !/\b(?:no|not|don't|dont|never|without|remove|hide|stop)\b/i.test(s.replace(/’/g, "'")));
+}
+
 /** One row of a captions table, as a beat. */
 function beatFromRow(row: Record<string, string>, problems: string[], line: number): SceneBeat {
   const beat: SceneBeat = {};
@@ -177,7 +187,8 @@ export function arrangePackage(input: ArrangeInput): Arranged {
   const allWords = [...scriptTexts, input.prompt && !scriptTexts.includes(input.prompt) ? input.prompt : ""].join("\n");
   const asked = requestedLook(allWords);
   const askedDepth = requestedDepth(allWords);
-  const unused = script.ignored.filter((l) => !requestedLook(l).look && !requestedLook(l).notYet && !requestedDepth(l));
+  const fileNames = wantsFileNames(allWords);
+  const unused = script.ignored.filter((l) => !requestedLook(l).look && !requestedLook(l).notYet && !requestedDepth(l) && !wantsFileNames(l));
   if (unused.length > 0) notes.push(`These lines of your description were not used as instructions: ${unused.slice(0, 3).map((l) => `"${l}"`).join(", ")}${unused.length > 3 ? ` and ${unused.length - 3} more` : ""}.`);
   if (leftOut.length > 0) notes.push(`${leftOut.slice(0, 3).join(", ")} ${leftOut.length === 1 ? "was" : "were"} not used (a text file with no matching picture and no instructions in it).`);
 
@@ -234,7 +245,7 @@ export function arrangePackage(input: ArrangeInput): Arranged {
         if (lastFolder !== "") beats.push({ title: sectionTitle(lastFolder), duration: 2.5 });
       }
       const beat: SceneBeat = { media: m.id };
-      const caption = list?.[i] ?? cues?.[i]?.text ?? sidecar.get(m.file) ?? captionFromName(m.file);
+      const caption = list?.[i] ?? cues?.[i]?.text ?? sidecar.get(m.file) ?? (fileNames ? captionFromName(m.file) : undefined);
       if (caption) beat.caption = caption;
       if (cues?.[i]) beat.duration = clampNumber(cues[i].end - cues[i].start, MEDIA_RANGES.duration);
       beats.push(beat);
@@ -285,7 +296,7 @@ export function arrangePackage(input: ArrangeInput): Arranged {
   });
   if (moved) notes.push("2.5D camera: it moves through your photos and clips. The first video that uses it downloads about 30 MB (the depth model and what runs it). You can change it in the + menu.");
   // said out loud rather than quietly swapped for something else
-  if (asked.notYet && !look) problems.push(`${asked.notYet} is not possible for photos and clips yet, so no look was added. The drawn looks in the + menu are cartoon, 2D flat colour, pencil, ink, 1D line art and comic.`);
+  if (asked.notYet && !look) problems.push(`${asked.notYet} is not possible for photos and clips yet, so no look was added. The drawn looks in the + menu are anime, cartoon, comic, 2D flat colour, watercolour, oil painting, pop art, pixel art, neon, chalkboard, pencil, ink and 1D line art.`);
   if (script.sequence.captions && Object.keys(script.sequence.captions).length > 0) sequence.captions = script.sequence.captions;
   if (script.noCaptions) {
     for (const b of beats) delete b.caption;

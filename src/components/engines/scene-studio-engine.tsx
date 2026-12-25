@@ -186,11 +186,18 @@ type VoiceBuildProgress = {
 /** The drawn looks by the names people know them by, for the + menu. */
 const LOOK_LABELS: Record<Exclude<RestyleName, "none">, string> = {
   cartoon: "Cartoon",
+  anime: "Anime",
   flat: "2D flat colour",
+  comic: "Comic",
+  watercolour: "Watercolour",
+  oil: "Oil painting",
+  popart: "Pop art",
+  pixel: "Pixel art",
+  neon: "Neon",
+  chalk: "Chalkboard",
   pencil: "Pencil",
   ink: "Ink",
   line: "1D line art",
-  comic: "Comic",
 };
 
 /** The 2.5D camera moves, for the + menu. */
@@ -895,7 +902,9 @@ export function SceneStudioEngine() {
     setAttachmentMenuOpen(false);
     setVoiceMenuOpen(false);
     let sceneText = text.trim();
-    if (sceneText === "") {
+    // an emptied box with photos or clips added is still a wish for them ("clear it, pick a look, build")
+    const onlyFiles = sceneText === "" && [...uploadNames].some((name) => ["image", "video"].includes(guessMediaKind(name) ?? ""));
+    if (sceneText === "" && !onlyFiles) {
       flash("problem", "Add a scene.");
       return;
     }
@@ -912,7 +921,7 @@ export function SceneStudioEngine() {
       return;
     } else {
       const visual = [...uploadNames].map((name) => guessMediaKind(name)).filter((kind) => kind === "image" || kind === "video");
-      if (visual.length >= 2 || visual.includes("video") || (visual.length === 1 && (chosenLook || chosenDepth || requestedLook(withoutReferences(sceneText)).look || (requestedDepth(withoutReferences(sceneText)) ?? "none") !== "none"))) {
+      if (onlyFiles || visual.length >= 2 || visual.includes("video") || (visual.length === 1 && (chosenLook || chosenDepth || requestedLook(withoutReferences(sceneText)).look || (requestedDepth(withoutReferences(sceneText)) ?? "none") !== "none"))) {
         // two or more pictures or clips (or one that is to be drawn or given depth): they are the story, laid out in file-name order and the person's own words
         const arranged = arrangePackage({ files: packageFilesOf(sceneText), prompt: withoutReferences(sceneText), ...(chosenLook ? { look: chosenLook } : {}), ...(chosenDepth ? { depth: chosenDepth } : {}) });
         setText(arranged.sceneText);
@@ -1544,7 +1553,7 @@ export function SceneStudioEngine() {
                 </Button>
                 <Button size="sm" className="h-11 w-11 shrink-0 rounded-full p-0 [&_svg]:size-5"
                   aria-label={preparingBuild ? "Preparing voices before building video" : "Build video from this scene"}
-                  disabled={text.trim() === "" || preparingBuild} onClick={() => void startBuild()}>
+                  disabled={(text.trim() === "" && !hasVisuals) || preparingBuild} onClick={() => void startBuild()}>
                   {preparingBuild
                     ? <span className="text-[10px] font-semibold">…</span>
                     : <ArrowUp className="size-5" strokeWidth={2.4} />}

@@ -69,7 +69,7 @@ test("a photo that does not exist is reported with a suggestion, and the beat is
   assert.ok(a.problems.some((p) => /photo 7/.test(p)), a.problems.join("|"));
 });
 
-test("folders become chapters, and sidecar notes and file-name words become captions", () => {
+test("folders become chapters, and sidecar notes become captions", () => {
   const files: PackageFile[] = [
     png("01 Primary school/first-day.jpg", 1600, 900),
     { name: "01 Primary school/first-day.txt", text: "Mum took me\nin a blue uniform" },
@@ -82,6 +82,14 @@ test("folders become chapters, and sidecar notes and file-name words become capt
   assert.equal(beats[1].caption, "Mum took me in a blue uniform");
   assert.equal(beats[2].caption, undefined, "IMG_0002 is not a caption");
   assert.equal((a.scene.settings as { width: number }).width, 1280, "landscape photos make a landscape video");
+});
+
+test("a file's name is never written on the picture unless the words ask for it", () => {
+  const files = [{ name: "my_dance.mp4", info: { kind: "video" as const, bytes: 10, width: 640, height: 360, duration: 4 } }, png("first-day-at-school.jpg")];
+  const captions = (prompt?: string) => (arrangePackage({ files, ...(prompt === undefined ? {} : { prompt }) }).scene.sequence as { beats: { caption?: string }[] }).beats.map((b) => b.caption);
+  for (const prompt of [undefined, "", "swap to anime", "make it a cartoon", "don't use the file names as captions", "no file name captions please"]) assert.deepEqual(captions(prompt), [undefined, undefined], String(prompt));
+  assert.deepEqual(captions("use the file names as captions"), ["First day at school", "My dance"]);
+  assert.ok(!arrangePackage({ files, prompt: "use the file names as captions" }).notes.some((n) => n.includes("not used as instructions")));
 });
 
 test("a captions table, a captions list and a subtitle file each caption the pictures", () => {

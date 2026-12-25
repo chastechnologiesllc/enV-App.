@@ -29,6 +29,8 @@ import type { Quality, Scene } from "@/lib/scene-studio/types";
 import { addMixSource, assertCompleteSpeechAudio, assertRequiredAudioMix, buildSpeechTimeline, hasSound, mouthTrackFor, normalizeMix, SilentVoiceEngine } from "@/lib/scene-studio/voice";
 import type { VoiceEngine } from "@/lib/scene-studio/voice";
 import { prepareDepth } from "./scene-studio-depth";
+import { prepareGuides } from "./scene-studio-guide";
+import type { GuideStore } from "@/lib/scene-studio/swap-guide";
 import { drawAnimals } from "./scene-studio-animals";
 import type { AnimalPictures } from "./scene-studio-animals";
 import { MediaLoader, mixSequenceAudio } from "./scene-studio-media";
@@ -58,6 +60,8 @@ export interface PainterOptions {
   signal?: AbortSignal;
   /** Depth maps for the sequence's 2.5D camera (see scene-studio-depth.ts). */
   depth?: DepthStore;
+  /** Where the people and faces are, for the drawn looks. */
+  guide?: GuideStore;
   onAnimals?(done: number, total: number): void;
 }
 
@@ -122,7 +126,7 @@ export class FramePainter {
   private async setup(): Promise<void> {
     const { scene, plans, files, width, height, quality, plan, blobs } = this.options;
     if (this.options.signal?.aborted) throw abortError();
-    if (plan && blobs && plan.beats.length > 0) this.loader = new MediaLoader({ blobs, plan, frame: { width, height }, lowMemory: this.options.lowMemory, fps: scene.settings.fps, seed: scene.settings.seed, quality, depth: this.options.depth });
+    if (plan && blobs && plan.beats.length > 0) this.loader = new MediaLoader({ blobs, plan, frame: { width, height }, lowMemory: this.options.lowMemory, fps: scene.settings.fps, seed: scene.settings.seed, quality, depth: this.options.depth, guide: this.options.guide });
     // pictures used by 2D layers
     for (const layer of scene.layers) {
       if (this.options.signal?.aborted) throw abortError();
@@ -277,7 +281,7 @@ export interface VideoExportOptions {
   onStage(label: string): void;
   onProgress(done: number, total: number): void;
   onVoiceProgress?(completed: number, total: number, speaker: string, text: string): void;
-  /** What the 2.5D depth step is doing; an empty label says it has finished. */
+  /** What the 2.5D depth step, or the face finding of a drawn look, is doing; an empty label says it has finished. */
   onDepth?(label: string, count?: string): void;
   signal: AbortSignal;
 }
@@ -391,9 +395,17 @@ export async function exportSceneVideo(options: VideoExportOptions): Promise<Vid
     notes.push(...prepared.notes);
     options.onDepth?.("");
   }
+  // drawn looks: find the people and faces first too, and let the detectors go before the video is drawn
+  let guide: GuideStore | undefined;
+  if (plan && options.blobs && plan.beats.some((b) => b.restyle)) {
+    const prepared = await abortable(prepareGuides({ plan, blobs: options.blobs, lowMemory: options.lowMemory, signal, onProgress: options.onDepth }), signal);
+    guide = prepared.store;
+    notes.push(...prepared.notes);
+    options.onDepth?.("");
+  }
   // downloading the 3D models and opening the pictures can take a while on a slow connection: Cancel must still work
   const painter = await abortable(
-    FramePainter.create({ scene, plans, files, width, height, quality: scene.export.quality, lines: spokenLines, mouths, sim: options.sim, plan, blobs: options.blobs, lowMemory: options.lowMemory, depth, onAnimals: (done, total) => options.onStage(`Drawing the animals: ${done} of ${total}`), signal }),
+    FramePainter.create({ scene, plans, files, width, height, quality: scene.export.quality, lines: spokenLines, mouths, sim: options.sim, plan, blobs: options.blobs, lowMemory: options.lowMemory, depth, guide, onAnimals: (done, total) => options.onStage(`Drawing the animals: ${done} of ${total}`), signal }),
     signal,
     (late) => late.dispose(),
   );

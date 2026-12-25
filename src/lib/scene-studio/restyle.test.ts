@@ -204,7 +204,7 @@ test("restyle is read as a name, another word for one, or a name with tunes", ()
 });
 
 test("a restyle that cannot be read is reported with the choices, and unknown tunes are ignored", () => {
-  const bad = scene({ restyle: "watercolour", beats: [{ media: "p1" }] });
+  const bad = scene({ restyle: "claymation", beats: [{ media: "p1" }] });
   assert.ok(!bad.ok);
   assert.ok(bad.issues.some((i) => i.path === "$.sequence.restyle" && i.code === "bad-choice" && i.fix.includes('"pencil"')), JSON.stringify(bad.issues));
   assert.ok(scene({ beats: [{ media: "p1", restyle: 3 }] }).issues.some((i) => i.path === "$.sequence.beats[0].restyle" && i.code === "wrong-type"));
@@ -268,7 +268,7 @@ test("a look asked for in ordinary words is understood", () => {
     ["make my photos pencil drawings", "pencil"],
     ["turn this video into a cartoon", "cartoon"],
     ["swap my video to animation", "cartoon"],
-    ["create an anime version of these photos", "cartoon"],
+    ["create an anime version of these photos", "anime"],
     ["I want my pictures to look like comic books", "comic"],
     ["make an ink drawing from my photos", "ink"],
     ["change everything to line art", "line"],
@@ -276,6 +276,18 @@ test("a look asked for in ordinary words is understood", () => {
     ["in comic style", "comic"],
     ["as a sketch", "pencil"],
     ["No music, make them cartoons.", "cartoon"],
+    ["swap to anime", "anime"],
+    ["Swap to anime please bro", "anime"],
+    ["change it into an anime character", "anime"],
+    ["turn this to watercolour", "watercolour"],
+    ["switch to oil painting", "oil"],
+    ["convert all of them to pop art", "popart"],
+    ["make it pixel art", "pixel"],
+    ["use neon", "neon"],
+    ["I want a chalkboard look", "chalk"],
+    ["swap to cartoon", "cartoon"],
+    ["anime", "anime"],
+    ["restyle to sketch", "pencil"],
   ];
   for (const [text, look] of asks) assert.deepEqual(requestedLook(text), { look }, text);
 });
@@ -295,6 +307,12 @@ test("captions, beat lines, refusals and passing mentions are not read as a look
     "we lived in a flat",
     "make my photos 3 seconds each",
     "a story about my cartoon drawing class and the friends we made there",
+    "don't swap to anime",
+    "we painted the house",
+    "our trip to the neon city",
+    "I want ink on my fingers",
+    "swap to the new house",
+    "make anime night with my friends",
   ];
   for (const text of not) assert.deepEqual(requestedLook(text), {}, text);
 });

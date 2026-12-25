@@ -18,10 +18,17 @@ export interface RequestedLook {
 const TARGETS: ReadonlyArray<readonly [RegExp, RestyleName | "3D"]> = [
   [/(?<![\w.])3[\s-]?d\b|\bthree[\s-]dimensional\b/, "3D"],
   [/\bline[\s-]?(?:art|drawings?)\b|\boutline drawings?\b|\boutlines only\b|(?<![\w.])1[\s-]?d\b/, "line"],
+  [/\banime\b/, "anime"],
+  [/\bwater[\s-]?colou?r(?:ed|s)?\b/, "watercolour"],
+  [/\bpop[\s-]?art\b/, "popart"],
+  [/\bpixel(?:[\s-]?art|l?ated)?\b|\b8[\s-]?bit\b/, "pixel"],
+  [/\bneon\b/, "neon"],
+  [/\bchalk(?:[\s-]?board)?\b|\bblackboard\b/, "chalk"],
+  [/\boil[\s-]?paint(?:ing|ed)?s?\b|\bpaint(?:ing|ed)s?\b/, "oil"],
   [/\bpen[\s-]and[\s-]ink\b|\binked\b|\bink\b/, "ink"],
   [/\bpencil(?:led)?\b|\bsketch(?:es|ed|y)?\b|\bgraphite\b/, "pencil"],
   [/\bcomics?(?:[\s-]books?)?\b|\bmanga\b|\bhalftone\b/, "comic"],
-  [/\bcartoons?\b|\bcartooni[sz]ed?\b|\btoon(?:ed)?\b|\banime\b|\banimation\b|\banimated\b/, "cartoon"],
+  [/\bcartoons?\b|\bcartooni[sz]ed?\b|\btoon(?:ed)?\b|\banimation\b|\banimated\b/, "cartoon"],
   [/(?<![\w.])2[\s-]?d\b|\bflat\b|\bposter\b/, "flat"],
   [/\bdrawings?\b|\bhand[\s-]?drawn\b|\bdrawn\b/, "pencil"],
 ];
@@ -33,6 +40,11 @@ const SUFFIX = /^(?:[\s-]*)(?:style[ds]?|look|version|effect|filter)\b/;
 /** "... drawing of my photos", "... sketch from this clip". */
 const OF = /^(?:(?:drawings?|sketch(?:es)?|art)\s+)?(?:out\s+)?(?:of|from)\b/;
 const NOT = /\b(?:no|not|don't|dont|do not|never|without|avoid|instead of)\b/;
+/** "swap to anime", "change it into a cartoon", "I want anime": nothing is named, because it is whatever was added. */
+const BARE_ASK =
+  /^(?:(?:please|pls|plz|now|just|so|ok|okay|hey|bro|then|can you|could you)[\s,]+)*(?:(?:swap|change|convert|turn|switch|transform|restyle|redraw)(?:\s+(?:it|this|that|them|these|everything|all(?:\s+of\s+(?:it|them|these))?))?(?:\s+over)?\s+(?:to|into|as|in)|i\s+(?:want|need)|give me|use|apply|make|do)\s+(?:(?:an?|the|this|that)\s+)?(?:[23]d\s+)?$/;
+/** What may follow a look asked for that way: "... look please bro". */
+const BARE_AFTER = /^(?:[\s-]*(?:drawings?|sketch(?:es)?|art|styled?|look|version|effect|filter|characters?|one))*(?:[\s,]*(?:please|pls|plz|now|thanks|thank you|bro))*[\s.,]*$/;
 /** "Photo 2: ...", "Video 1 ...", "Title: ...": one beat, read by the script reader, not a wish for the whole story. */
 const BEAT_LINE = /^(?:[-*•]\s*)?(?:the\s+)?(?:(?:photo|picture|pic|image|video|clip|screenshot|shot|slide|music|song|sound|voice)s?\s*(?:no\.?\s*|number\s*|#\s*)?(?:\d|one\b|two\b|three\b|four\b|five\b|first\b|last\b|final\b)|(?:title|intro|opening|chapter|ending|outro|caption|say|text)\s*[:=\-–—])/;
 
@@ -61,6 +73,8 @@ function fromSentence(said: string): RequestedLook {
       (ASK.test(before) && (SUFFIX.test(after) || OF.test(after)) && hasObject(after)) ||
       // "make my photos pencil drawings", "turn this video into a cartoon"
       (ASK.test(before) && near(before)) ||
+      // "swap to anime"
+      (BARE_ASK.test(`${before} `) && BARE_AFTER.test(after)) ||
       // "my photos should look like comics"
       (hasObject(before) && /\b(?:look(?:ing)?\s+like|as|into)\s+(?:an?\s+)?$/.test(`${before} `) && words(before) <= 7);
     if (!asked) continue;

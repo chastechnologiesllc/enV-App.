@@ -1,12 +1,15 @@
 /**
  * Redrawing a photo or a video clip as a drawing, on the device (the `restyle` field of a beat, a media entry or the sequence).
  *
- * No AI model and nothing to download: every pixel is worked out from its neighbours in two small passes.
- *   1. Smoothing. A Kuwahara filter: round each pixel, look at four windows that touch it, and take the average of the
- *      calmest one. Flat areas stay flat, edges stay sharp, and the picture looks painted instead of blurred.
- *   2. The style. Steps of light (cartoon, flat, comic), graphite shading with hatching (pencil), solid ink (ink), or nothing
- *      but lines (line). Outlines are found with a Sobel filter on the smoothed light, so they follow the real shapes. Paper
- *      grain and the hand-drawn wobble (redrawn on twos) come last.
+ * The drawing uses no picture-making AI: every pixel is worked out from its neighbours in a few small passes.
+ *   1. Tone. Haze and dimness are corrected with one black point, white point and gamma for the whole clip.
+ *   2. Smoothing. An edge-keeping (bilateral) blur, so skin, walls and cloth become even while outlines stay sharp. Oil
+ *      paint uses a Kuwahara filter instead: the average of the calmest of four windows, which looks brushed.
+ *   3. Lines. The difference of two blurs, which gives thin, clean strokes where one tone meets another.
+ *   4. The style. Steps of light (cartoon, flat, comic), two-tone shading (anime), paint (watercolour, oil), big dots (pop
+ *      art), blocks (pixel), glow (neon), chalk, graphite (pencil), solid ink, or nothing but lines. Where the detectors have
+ *      found people (swap-guide.ts), the outline goes round them, the background is calmer and faces are shaded gently; then
+ *      face-art.ts draws the faces. Paper grain and the hand-drawn wobble (redrawn on twos) come last.
  *
  * This file is the plan: plain numbers for one style at one picture size (pure, tested, the same on every platform). The
  * GPU shader is in restyle-shader.ts; restyle-cpu.ts does the same arithmetic on plain arrays, for tests and for phones
@@ -29,7 +32,15 @@ export const MAX_SMOOTH_RADIUS = 3;
 /** The light a pixel needs, relative to the paper, to stay paper in the ink style. */
 export const INK_LEVEL = 0.42;
 
+/** The way the colours are put down, on top of `tone`. The numbers are what the style shader reads. */
+export const ART_CODES = { classic: 0, anime: 1, watercolour: 2, oil: 3, popart: 4, pixel: 5, neon: 6, chalk: 7 } as const;
+export type ArtName = keyof typeof ART_CODES;
+/** How faces are drawn over the finished picture (face-art.ts), or not at all. */
+export type FaceLook = "colour" | "anime" | "mono" | "none";
+
 interface Recipe {
+  art?: ArtName;
+  face: FaceLook;
   tone: Tone;
   /** Steps of light (0 = smooth). */
   bands: number;
@@ -52,19 +63,32 @@ const D = LOOK_PRESET_DEFAULTS;
 
 /** Design choices (not measurements) in the same spirit as the scene's looks: the line weight, paper and wobble come from them. */
 const RECIPES: Record<Exclude<RestyleName, "none">, Recipe> = {
-  cartoon: { tone: "colour", bands: 4, saturation: 1.3, lines: 0.6, lineWeight: D.cartoon.lineWeight, lineColour: "#141414", detail: 0.5, hatch: 0, halftone: 0, paper: D.cartoon.paper, wobble: D.cartoon.wobble },
-  flat: { tone: "colour", bands: 3, saturation: 1.15, lines: 0.35, lineWeight: D.flat.lineWeight, lineColour: "#1a1a1a", detail: 0.3, hatch: 0, halftone: 0, paper: D.flat.paper, wobble: D.flat.wobble },
-  pencil: { tone: "graphite", bands: 5, saturation: 1, lines: 0.5, lineWeight: D.pencil.lineWeight, lineColour: "#3a3a3a", detail: 0.5, hatch: 0.7, halftone: 0, paper: D.pencil.paper, wobble: D.pencil.wobble },
-  ink: { tone: "ink", bands: 0, saturation: 1, lines: 0.7, lineWeight: D.ink.lineWeight, lineColour: "#080808", detail: 0.5, hatch: 1, halftone: 0, paper: D.ink.paper, wobble: D.ink.wobble },
-  line: { tone: "none", bands: 0, saturation: 1, lines: 0.8, lineWeight: D.line.lineWeight, lineColour: "#111111", detail: 0.5, hatch: 0, halftone: 0, paper: "white", wobble: D.line.wobble },
-  comic: { tone: "colour", bands: 4, saturation: 1.35, lines: 0.7, lineWeight: 4, lineColour: "#101010", detail: 0.5, hatch: 0, halftone: 0.8, paper: "none", wobble: 0 },
+  cartoon: { face: "colour", tone: "colour", bands: 6, saturation: 1.3, lines: 0.6, lineWeight: D.cartoon.lineWeight, lineColour: "#141414", detail: 0.5, hatch: 0, halftone: 0, paper: D.cartoon.paper, wobble: D.cartoon.wobble },
+  anime: { art: "anime", face: "anime", tone: "colour", bands: 3, saturation: 1.45, lines: 0.6, lineWeight: 3, lineColour: "#2b1b24", detail: 0.3, hatch: 0, halftone: 0, paper: "none", wobble: 0 },
+  flat: { face: "colour", tone: "colour", bands: 4, saturation: 1.15, lines: 0.35, lineWeight: D.flat.lineWeight, lineColour: "#1a1a1a", detail: 0.3, hatch: 0, halftone: 0, paper: D.flat.paper, wobble: D.flat.wobble },
+  comic: { face: "colour", tone: "colour", bands: 5, saturation: 1.35, lines: 0.7, lineWeight: 4, lineColour: "#101010", detail: 0.5, hatch: 0, halftone: 0.8, paper: "none", wobble: 0 },
+  watercolour: { art: "watercolour", face: "colour", tone: "colour", bands: 7, saturation: 1.2, lines: 0.4, lineWeight: 3, lineColour: "#4b3a36", detail: 0.5, hatch: 0, halftone: 0, paper: "white", wobble: 0.3 },
+  oil: { art: "oil", face: "none", tone: "colour", bands: 0, saturation: 1.3, lines: 0, lineWeight: 2, lineColour: "#2a1c14", detail: 0.2, hatch: 0, halftone: 0, paper: "none", wobble: 0 },
+  popart: { art: "popart", face: "colour", tone: "colour", bands: 3, saturation: 1.9, lines: 0.75, lineWeight: 5, lineColour: "#0b0b0b", detail: 0.3, hatch: 0, halftone: 0.85, paper: "none", wobble: 0 },
+  pixel: { art: "pixel", face: "colour", tone: "colour", bands: 7, saturation: 1.25, lines: 0.55, lineWeight: 2, lineColour: "#121016", detail: 0.35, hatch: 0, halftone: 0, paper: "none", wobble: 0 },
+  neon: { art: "neon", face: "mono", tone: "colour", bands: 0, saturation: 2, lines: 0.8, lineWeight: 3, lineColour: "#eafcff", detail: 0.35, hatch: 0, halftone: 0, paper: "none", wobble: 0 },
+  chalk: { art: "chalk", face: "mono", tone: "colour", bands: 0, saturation: 1, lines: 0.75, lineWeight: 3, lineColour: "#f3f3ec", detail: 0.45, hatch: 0.7, halftone: 0, paper: "none", wobble: 0.2 },
+  pencil: { face: "mono", tone: "graphite", bands: 5, saturation: 1, lines: 0.5, lineWeight: D.pencil.lineWeight, lineColour: "#3a3a3a", detail: 0.5, hatch: 0.7, halftone: 0, paper: D.pencil.paper, wobble: D.pencil.wobble },
+  ink: { face: "mono", tone: "ink", bands: 0, saturation: 1, lines: 0.7, lineWeight: D.ink.lineWeight, lineColour: "#080808", detail: 0.5, hatch: 1, halftone: 0, paper: D.ink.paper, wobble: D.ink.wobble },
+  line: { face: "mono", tone: "none", bands: 0, saturation: 1, lines: 0.8, lineWeight: D.line.lineWeight, lineColour: "#111111", detail: 0.5, hatch: 0, halftone: 0, paper: "white", wobble: D.line.wobble },
 };
+/** The dark ground of the looks that draw light on dark. */
+const GROUNDS: Partial<Record<ArtName, string>> = { neon: "#07060f", chalk: "#2b4a3d" };
 
 export interface RestylePlan {
   style: Exclude<RestyleName, "none">;
   tone: Tone;
-  /** Kuwahara window size in pixels: 0 = none, up to `MAX_SMOOTH_RADIUS`. */
+  art: ArtName;
+  face: FaceLook;
+  /** Smoothing window size in pixels: 0 = none, up to `MAX_SMOOTH_RADIUS`. */
   smoothRadius: number;
+  /** How many times the edge-keeping blur is run (oil paint runs its own filter once). */
+  passes: number;
   bands: number;
   saturation: number;
   edge: { amount: number; low: number; high: number; stepPx: number; colour: string };
@@ -117,12 +141,16 @@ export function planRestyle(restyle: SceneRestyle & { style: Exclude<RestyleName
     halftone = 0;
   }
 
-  const ground = paper === "none" ? "#ffffff" : PAPER_COLOURS[paper];
+  const art = recipe.art ?? "classic";
+  const ground = GROUNDS[art] ?? (paper === "none" ? "#ffffff" : PAPER_COLOURS[paper]);
   const lowEdge = 0.22 + (0.03 - 0.22) * lines;
   return {
     style: restyle.style,
     tone: recipe.tone,
+    art,
+    face: recipe.face,
     smoothRadius,
+    passes: smoothRadius === 0 ? 0 : quality === "low" || art === "oil" ? 1 : 2,
     bands: recipe.bands,
     saturation: recipe.saturation,
     edge: {
@@ -147,9 +175,22 @@ export interface RestyleUniforms {
   size: [number, number];
   radius: number;
   tone: number;
+  art: number;
   bands: number;
   saturation: number;
-  /** Strength, lowest and highest edge size that counts, and the distance in pixels the edge filter looks. */
+  passes: number;
+  /** Pixels between two taps of the smoothing, and how different two colours may be and still be smoothed together. */
+  stride: number;
+  range: number;
+  /** Width in pixels of the finer of the two blurs the lines come from. */
+  sigma: number;
+  /** Picture height / 720: the size of strokes, dots and blocks. */
+  scale: number;
+  /** Black point, white point and gamma. */
+  levels: [number, number, number];
+  /** How far round a pixel a face's fine dark detail is looked for (0 = no faces). */
+  ring: number;
+  /** Strength, lowest and highest edge size that counts, and the distance in pixels the lines are thickened by. */
   edge: [number, number, number, number];
   lineColour: [number, number, number];
   hatch: number;
@@ -164,14 +205,30 @@ export interface RestyleUniforms {
   ink: number;
 }
 
+/** What the detectors saw in this picture, when they ran. */
+export interface Seen {
+  levels?: { lo: number; hi: number; gamma: number };
+  /** The width of the widest face, in pixels of the picture. */
+  faceWidth?: number;
+}
+
 /** The uniforms for one frame. The wobble depends only on the scene seed and the frame number, never the clock, so a scrub or an export repeats exactly. */
-export function restyleUniforms(plan: RestylePlan, size: { width: number; height: number }, frameNumber: number, sceneSeed: number): RestyleUniforms {
+export function restyleUniforms(plan: RestylePlan, size: { width: number; height: number }, frameNumber: number, sceneSeed: number, seen: Seen = {}): RestyleUniforms {
+  const scale = Math.max(1, size.height) / 720;
   return {
     size: [size.width, size.height],
     radius: plan.smoothRadius,
     tone: TONE_CODES[plan.tone],
+    art: ART_CODES[plan.art],
     bands: plan.bands,
     saturation: plan.saturation,
+    passes: plan.passes,
+    stride: Math.max(1, Math.round(scale)),
+    range: plan.art === "anime" ? 0.12 : 0.1,
+    sigma: clamp(0.4 + plan.edge.stepPx * 0.75, 0.9, 2.4),
+    scale,
+    levels: seen.levels ? [seen.levels.lo, seen.levels.hi, seen.levels.gamma] : [0, 1, 1],
+    ring: seen.faceWidth ? clamp(seen.faceWidth * 0.06, 2, 24) : 0,
     edge: [plan.edge.amount, plan.edge.low, plan.edge.high, plan.edge.stepPx],
     lineColour: hexToRgb(plan.edge.colour),
     hatch: plan.hatch.strength,

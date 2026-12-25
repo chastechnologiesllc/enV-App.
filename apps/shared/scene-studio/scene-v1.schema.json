@@ -1484,11 +1484,18 @@
       "enum": [
         "none",
         "cartoon",
+        "anime",
         "flat",
+        "comic",
+        "watercolour",
+        "oil",
+        "popart",
+        "pixel",
+        "neon",
+        "chalk",
         "pencil",
         "ink",
-        "line",
-        "comic"
+        "line"
       ]
     },
     "restyle": {

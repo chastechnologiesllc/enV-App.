@@ -7,7 +7,7 @@
  *   frame. Exporting waits for every seek, so the video is exact; previewing never waits.
  * - Sounds are decoded one file at a time while the export mixes them, and released.
  * - A beat with a `restyle` gets a redrawn copy of its picture or clip frame (scene-studio-restyle.ts), kept only while it
- *   is on screen.
+ *   is on screen. What the detectors found in it (scene-studio-guide.ts) is used when there is a `guide`.
  * - A beat with a `depth` (2.5D) gets a moved copy of that picture for each frame (scene-studio-depth.ts).
  *
  * The planning (what, when, how long) is in src/lib/scene-studio/sequence-plan.ts; the sizes and choices are in
@@ -19,6 +19,8 @@ import type { DepthStore } from "@/lib/scene-studio/depth-plan";
 import { imageSizeOf } from "@/lib/scene-studio/image-size";
 import { DEFAULT_PIXEL_BUDGET_MP, LOW_MEMORY_PIXEL_BUDGET_MP, fitDecodeSize, megapixels, neededKeys, pickEvictions } from "@/lib/scene-studio/media-budget";
 import { isRestyled, planRestyle, restyleKey, restyleStamp, restyleUniforms } from "@/lib/scene-studio/restyle-plan";
+import { autoLevels, faceBox, guidePicture } from "@/lib/scene-studio/swap-guide";
+import type { Guide, GuideStore, Levels } from "@/lib/scene-studio/swap-guide";
 import { drawAt, duckEnvelope, mixClipInto } from "@/lib/scene-studio/sequence-plan";
 import type { MediaDraw, SequenceAudioClip, SequencePlan } from "@/lib/scene-studio/sequence-plan";
 import type { Quality } from "@/lib/scene-studio/types";
@@ -45,9 +47,14 @@ export interface MediaLoaderOptions {
   quality?: Quality;
   /** The depth maps for the 2.5D camera, worked out before the video is made. */
   depth?: DepthStore;
+  /** Where the people and faces are in the pictures a drawn look redraws, worked out before the video is made. */
+  guide?: GuideStore;
 }
 
 type Held = { drawable: Drawable; megapixels: number; lastNeeded: number };
+
+/** The longer side of the small picture that tells the drawing where people and faces are. */
+const GUIDE_SIDE = 480;
 
 const SEEK_TIMEOUT_MS = 2500;
 
@@ -91,6 +98,9 @@ export class MediaLoader {
   private warper: DepthWarper | null = null;
   /** The 2.5D copies of the pictures on screen, by depth view key. */
   private readonly moved = new Map<string, { canvas: HTMLCanvasElement; stamp: string }>();
+  /** The guide pictures of what is on screen, and the tone correction of files the detectors did not look at. */
+  private readonly guidePictures = new Map<string, { stamp: string; data: Uint8ClampedArray; width: number; height: number }>();
+  private readonly tones = new Map<string, Levels>();
   private readonly versions = new WeakMap<object, number>();
   private nextVersion = 1;
   private readonly said = new Set<string>();
@@ -162,12 +172,16 @@ export class MediaLoader {
       const plan = planRestyle({ ...d.restyle, style: d.restyle.style }, source, this.opts.quality);
       for (const note of plan.notes) this.say(note);
       const version = d.kind === "video" ? `${this.versionOf(source)}@${this.videos.get(d.key)?.shown ?? 0}` : `${this.versionOf(source)}`;
-      const stamp = restyleStamp(plan, version, frameNumber, seed);
+      const found = this.opts.guide?.at(d.key, d.kind === "video" ? d.mediaTime ?? 0 : 0);
+      const stamp = `${restyleStamp(plan, version, frameNumber, seed)}|${found?.stamp ?? ""}`;
       const held = this.redrawn.get(key);
       if (held && held.stamp === stamp) continue;
       const canvas = held?.canvas ?? newCanvas(source.width, source.height);
       this.restyler ??= new Restyler();
-      const drawn = this.restyler.render(source as unknown as CanvasImageSource & { width: number; height: number }, restyleUniforms(plan, source, frameNumber, seed), canvas);
+      const picture = source as unknown as CanvasImageSource & { width: number; height: number };
+      const faceWidth = found ? Math.max(0, ...found.faces.map((face) => faceBox(face).width)) * source.width : 0;
+      const uniforms = restyleUniforms(plan, source, frameNumber, seed, { levels: found?.levels ?? this.toneOf(d.key, picture), faceWidth });
+      const drawn = this.restyler.render(picture, uniforms, canvas, found ? { guide: this.guideOf(key, found, source), faces: found.faces, face: plan.face } : {});
       if (drawn) {
         this.redrawn.set(key, { canvas, stamp });
         this.images.set(key, canvas as unknown as Drawable);
@@ -179,9 +193,35 @@ export class MediaLoader {
     for (const key of [...this.redrawn.keys()]) {
       if (wanted.has(key)) continue;
       this.redrawn.delete(key);
+      this.guidePictures.delete(key);
       this.images.delete(key);
     }
     if (this.restyler?.slow) this.say("This device has no WebGL for the drawn look, so it was drawn a slower, softer way.");
+  }
+
+  /** The guide for one moment as a small picture, remade only when what was found changes. */
+  private guideOf(key: string, found: Guide, size: { width: number; height: number }): { data: Uint8ClampedArray; width: number; height: number } {
+    const k = Math.min(1, GUIDE_SIDE / Math.max(size.width, size.height));
+    const width = Math.max(1, Math.round(size.width * k));
+    const height = Math.max(1, Math.round(size.height * k));
+    const stamp = `${found.stamp}|${width}x${height}`;
+    let held = this.guidePictures.get(key);
+    if (!held || held.stamp !== stamp) this.guidePictures.set(key, (held = { stamp, data: guidePicture(found, width, height), width, height }));
+    return held;
+  }
+
+  /** The tone correction of a file nobody looked at beforehand (a preview): worked out once, so a clip never pulses. */
+  private toneOf(file: string, source: CanvasImageSource & { width: number; height: number }): Levels | undefined {
+    let levels = this.tones.get(file);
+    if (levels) return levels;
+    const k = Math.min(1, 96 / Math.max(source.width, source.height));
+    const small = newCanvas(Math.max(1, Math.round(source.width * k)), Math.max(1, Math.round(source.height * k)));
+    const ctx = small.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return undefined;
+    ctx.drawImage(source, 0, 0, small.width, small.height);
+    levels = autoLevels([ctx.getImageData(0, 0, small.width, small.height).data]);
+    this.tones.set(file, levels);
+    return levels;
   }
 
   // ---- 2.5D -------------------------------------------------------------------------------------------------
@@ -395,6 +435,7 @@ export class MediaLoader {
     this.restyler?.dispose();
     this.restyler = null;
     this.redrawn.clear();
+    this.guidePictures.clear();
     this.warper?.dispose();
     this.warper = null;
     this.moved.clear();
