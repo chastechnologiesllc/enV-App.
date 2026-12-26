@@ -100,7 +100,7 @@ export interface LayerAssets {
 function drawCharacter(ctx: Ctx2D, c: NonNullable<LayerState["character"]>, time: number, tall: number): void {
   const picture = characterPicture({
     person: { age: c.age, sex: c.sex, heightCm: c.heightCm, weight: c.weight, muscle: c.muscle, skin: c.skin, face: { beard: c.beard ? "full" : "none" }, hair: { color: c.hair }, outfit: { top: c.color, bottomColor: c.trousers } },
-    outfit: c.outfit, cartoon: c.cartoon, shape: c.shape, face: c.face, wear: c.wear, style: c.style, band: c.accent, look: c.look as Parameters<typeof characterPicture>[0] extends { look?: infer L } | undefined ? L : never,
+    outfit: c.outfit, cartoon: c.cartoon, timeline: c.timeline, pushes: c.pushes, wind: c.wind, shape: c.shape, face: c.face, wear: c.wear, style: c.style, band: c.accent, look: c.look as Parameters<typeof characterPicture>[0] extends { look?: infer L } | undefined ? L : never,
     action: c.action, facing: c.facing, expression: c.expression, time, fit: true,
   });
   // not cached: a moving person is a new picture every frame

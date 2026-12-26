@@ -122,11 +122,14 @@ export interface LayerCharacter {
   beard: boolean;
   look: string;
   cartoon?: string;
+  timeline?: { at: number; action: LayerCharacter["action"]; expression?: LayerCharacter["expression"] }[];
+  pushes?: { at: number; force: number }[];
+  wind?: number;
   shape?: Record<string, number | string | boolean>;
   face?: Record<string, number | string | boolean>;
   wear?: Record<string, number | string | boolean>;
   style?: Record<string, number | string | boolean>;
-  action: "idle" | "wave" | "talk" | "jump" | "flex" | "walk" | "run";
+  action: import("./character-kit/motion.ts").Action | "run";
   /** Which way the person faces; walk/run and physics movement face sideways automatically unless set. */
   facing?: "front" | "back" | "left" | "right";
   expression: "neutral" | "happy" | "sad" | "surprised" | "angry";

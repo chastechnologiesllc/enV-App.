@@ -193,6 +193,7 @@ export function armsDown(items: MasterItem[]): MasterItem[] {
   const right = items.filter((i) => ["upperR", "foreR", "handR"].includes(i.p));
   const left = right.map((i) => ({ ...i, p: i.p.replace(/R$/, "L"), d: flip(i.d) }));
   const at = items.findIndex((i) => i.p === "armL");
+  if (at < 0) return items;
   return [...items.slice(0, at), ...left, ...items.slice(at).filter((i) => i.p !== "armL")];
 }
 

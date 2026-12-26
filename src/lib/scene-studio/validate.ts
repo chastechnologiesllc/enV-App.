@@ -745,7 +745,7 @@ function readAnimal(ctx: Ctx, item: Rec, path: string, layer: SceneLayer) {
 function readCharacter(ctx: Ctx, input: unknown, path: string): LayerCharacter {
   const item = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
   if (input !== undefined && item !== input) ctx.error("wrong-type", path, `"character" must be an object but ${describe(input)} was given.`, `Write it as { "sex": "male", "age": 30 }.`);
-  checkKnown(ctx, item, path, ["sex", "age", "heightCm", "weight", "muscle", "skin", "hair", "outfit", "color", "trousers", "accent", "beard", "look", "action", "facing", "expression", "cartoon", "shape", "face", "wear", "style"]);
+  checkKnown(ctx, item, path, ["sex", "age", "heightCm", "weight", "muscle", "skin", "hair", "outfit", "color", "trousers", "accent", "beard", "look", "action", "facing", "expression", "cartoon", "shape", "face", "wear", "style", "timeline", "pushes", "wind"]);
   const colour = (key: string, fallback: string): string => {
     const value = color(ctx, item, key, path, fallback) ?? fallback;
     return /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
@@ -780,6 +780,30 @@ function readCharacter(ctx: Ctx, input: unknown, path: string): LayerCharacter {
     checkKnown(ctx, given as Record<string, unknown>, `${path}.${group}`, Object.keys(CONTROLS[group]));
     // the kit clamps numbers and ignores unknown choices; only plain values are kept
     character[group] = Object.fromEntries(Object.entries(given).filter(([key, v]) => key in CONTROLS[group] && ["number", "string", "boolean"].includes(typeof v))) as Record<string, number | string | boolean>;
+  }
+  if (item.timeline !== undefined) {
+    const list = Array.isArray(item.timeline) ? item.timeline.slice(0, 40) : [];
+    if (!Array.isArray(item.timeline)) ctx.error("wrong-type", `${path}.timeline`, `"timeline" must be a list but ${describe(item.timeline)} was given.`, `Write [ { "at": 0, "action": "idle" }, { "at": 2, "action": "wave" } ].`);
+    character.timeline = list.map((entry, i) => {
+      const beat = entry && typeof entry === "object" && !Array.isArray(entry) ? (entry as Record<string, unknown>) : {};
+      const where = `${path}.timeline[${i}]`;
+      checkKnown(ctx, beat, where, ["at", "action", "expression"]);
+      return {
+        at: num(ctx, beat, "at", where, 0, 0, 600),
+        action: oneOf(ctx, beat, "action", where, ACTIONS, "idle"),
+        ...(beat.expression !== undefined ? { expression: oneOf(ctx, beat, "expression", where, ["neutral", "happy", "sad", "surprised", "angry"] as const, "neutral") } : {}),
+      };
+    });
+  }
+  if (item.wind !== undefined) character.wind = num(ctx, item, "wind", path, 0, -1, 1);
+  if (item.pushes !== undefined) {
+    if (!Array.isArray(item.pushes)) ctx.error("wrong-type", `${path}.pushes`, `"pushes" must be a list but ${describe(item.pushes)} was given.`, `Write [ { "at": 2, "force": 3 } ].`);
+    else character.pushes = item.pushes.slice(0, 20).map((entry, i) => {
+      const push = entry && typeof entry === "object" && !Array.isArray(entry) ? (entry as Record<string, unknown>) : {};
+      const where = `${path}.pushes[${i}]`;
+      checkKnown(ctx, push, where, ["at", "force"]);
+      return { at: num(ctx, push, "at", where, 0, 0, 600), force: num(ctx, push, "force", where, 1, -5, 5) };
+    });
   }
   if (item.heightCm !== undefined) character.heightCm = num(ctx, item, "heightCm", path, 170, 40, 275);
   return character;

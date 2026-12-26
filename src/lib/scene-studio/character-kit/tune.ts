@@ -441,12 +441,12 @@ export function wearItems(items: MasterItem[], w: Settings): MasterItem[] {
         : bottom === "skirt"
           ? [
               solid(
-                "legs",
+                "skirt",
                 "M 338,566 L 462,566 C 482,640 512,740 524,830 C 460,856 340,856 276,830 C 288,740 318,640 338,566 Z",
                 "$p",
               ),
-              line("legs", "M 376,600 L 356,842", 2),
-              line("legs", "M 424,600 L 444,842", 2),
+              line("skirt", "M 376,600 L 356,842", 2),
+              line("skirt", "M 424,600 L 444,842", 2),
             ]
           : [];
     out = replace(out, "legs", [...both((d) => solid("legs", d, "$s"), leg), ...cover]);

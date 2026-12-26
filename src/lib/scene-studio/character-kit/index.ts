@@ -24,18 +24,26 @@ export const LOOKS = [
   "chibi",
 ] as const;
 export type LookName = (typeof LOOKS)[number];
-export const ACTIONS = ["idle", "wave", "talk", "jump", "flex", "walk", "run"] as const;
-/** Which way the person faces: front, back (face hidden, hair and outfit back), or sideways in profile. */
+import { ACTIONS, motionAt } from "./motion.ts";
+import type { Action, Beat, Physique, Push } from "./motion.ts";
+export { ACTIONS, motionAt };
+export type { Action, Beat, Push };
+export type Expression = "neutral" | "happy" | "sad" | "surprised" | "angry";
+/** Which way the person faces: front, back (face hidden), or sideways in profile. */
 export const FACINGS = ["front", "back", "left", "right"] as const;
 export type Facing = (typeof FACINGS)[number];
-export type Action = (typeof ACTIONS)[number];
-export type Expression = "neutral" | "happy" | "sad" | "surprised" | "angry";
 export type Viseme = "rest" | "A" | "E" | "O" | "MBP";
 export const OUTFITS = ["casual", "suit"] as const;
 export * from "./tune.ts";
 export interface CharacterOptions extends Tuning {
   /** A ready-made funny shape; your own settings win over it. */
   cartoon?: string;
+  /** A performance: moves from one action to the next without snapping. Replaces `action`. */
+  timeline?: readonly Beat[];
+  /** Shoves at given moments; a hard one knocks the person over and they get up again. */
+  pushes?: readonly Push[];
+  /** -1 to 1: blows hair and clothes, and leans the body a little. */
+  wind?: number;
   outfit?: (typeof OUTFITS)[number];
   person?: HumanInput;
   band?: string;
@@ -195,44 +203,6 @@ function shapeOf(spec: ReturnType<typeof mergeSpec>, chibi: boolean, tune: Setti
   return { body: b, morph };
 }
 
-const headAngle = (action: Action, t: number) =>
-  action === "talk"
-    ? -4 + 2.2 * Math.sin(t * 5)
-    : action === "wave"
-      ? -5 - 3 * Math.min(1, t / 0.35)
-      : -5 + 1.6 * Math.sin(t * 1.3);
-function jumpAt(action: Action, t: number) {
-  if (action !== "jump") return { air: 0, crouch: 0 };
-  const u = (t % 1.2) / 1.2;
-  return {
-    air: u > 0.25 && u < 0.75 ? Math.sin(((u - 0.25) / 0.5) * Math.PI) : 0,
-    crouch:
-      u <= 0.25
-        ? Math.sin((u / 0.25) * Math.PI)
-        : u >= 0.75
-          ? Math.sin(((u - 0.75) / 0.25) * Math.PI)
-          : 0,
-  };
-}
-/** Hair and earrings lag behind the head and the jump. Fixed steps, so the same time always gives the same picture. */
-function swingAt(action: Action, t: number) {
-  const dt = 1 / 60;
-  let angle = 0,
-    av = 0,
-    lift = 0,
-    lv = 0;
-  for (let i = 1; i <= Math.round(t / dt); i++) {
-    const now = i * dt;
-    const turning = (headAngle(action, now) - headAngle(action, now - dt)) / dt;
-    const rising = (jumpAt(action, now).air - jumpAt(action, now - dt).air) / dt;
-    av += (-90 * angle - 7 * av - turning * 14 - rising * 9 * Math.sign(Math.sin(now * 3))) * dt;
-    angle += av * dt;
-    lv += (-140 * lift - 9 * lv + rising * 2.2) * dt;
-    lift += lv * dt;
-  }
-  return { angle: Math.max(-22, Math.min(22, angle)), lift: Math.max(-0.12, Math.min(0.12, lift)) };
-}
-
 const mirror = (d: string) => write(d, ([x, y]) => [800 - x, y]);
 const stroke = (p: string, d: string, w: number, s = INK): MasterItem => ({
   p,
@@ -279,10 +249,8 @@ export function characterPicture(options: CharacterOptions = {}): {
   svg: string;
   view: { x: number; y: number; width: number; height: number };
 } {
-  const look = options.look ?? "anime",
-    action = options.action ?? "idle",
-    facing = options.facing ?? (action === "walk" || action === "run" ? "right" : "front"),
-    expression = options.expression ?? "neutral";
+  const look = options.look ?? "anime";
+  let expression: Expression = "neutral";
   const t =
     Math.floor(Math.max(0, Math.min(600, options.time ?? 0)) * FPS[look] + 1e-6) / FPS[look];
   const spec = mergeSpec(DEFAULT, options.person ?? {});
@@ -305,12 +273,43 @@ export function characterPicture(options: CharacterOptions = {}): {
   const infant = spec.age < 1.5,
     newborn = spec.age < 0.25;
   if (spec.age < 2.5) spec.outfit = { ...spec.outfit, bottomColor: spec.outfit.top };
-  const viseme =
-    options.viseme ??
-    (action === "talk"
-      ? (["A", "MBP", "E", "O", "rest", "E"] as const)[Math.floor(t * 8) % 6]
-      : "rest");
-  const blink = newborn || t % 3.4 > 3.28;
+  const beats: readonly Beat[] = options.timeline?.length
+    ? options.timeline
+    : [{ at: 0, action: options.action ?? "idle" }];
+  const facing =
+    options.facing ??
+    (beats.some((b) => b.action === "walk" || b.action === "run") ? "right" : "front");
+  // weight from height and build; the soft amounts are already zero for children's chest and hips
+  const physique: Physique = {
+    age: body.spec.age,
+    heightCm: body.height,
+    girth:
+      (shape.belly as number) > 1 || body.spec.weight > 0
+        ? 1 + Math.max(0, body.spec.weight) * 0.4 + ((shape.belly as number) - 1) * 0.3
+        : 1,
+    massKg:
+      (19 +
+        Math.min(1, body.spec.age / 18) * 3 +
+        body.spec.weight * 12 +
+        body.spec.muscle * 6 +
+        ((shape.belly as number) - 1) * 6) *
+      (body.height / 100) ** 2 *
+      (body.spec.age < 3 ? 0.8 : 1),
+    softBelly: body.soft.belly + ((shape.belly as number) - 1) * 8,
+    softChest: body.soft.bust + ((shape.bust as number) - 1) * 6,
+    softButt: body.soft.butt + ((shape.butt as number) - 1) * 6,
+  };
+  const motion = motionAt(
+    beats,
+    t,
+    (Math.round(spec.age * 7 + (male ? 3 : 0)) % 17) + 1,
+    physique,
+    { pushes: options.pushes, wind: options.wind },
+  );
+  const doing = motion.action;
+  expression = options.expression ?? motion.expression;
+  const viseme = options.viseme ?? motion.mouth;
+  const blink = newborn || motion.blink;
 
   // ---- colours -------------------------------------------------------------------------------------------------
   const tone = (c: string) => ({ "": c, S: mix(c, "#3a0f14", 0.28), H: mix(c, "#fff0dc", 0.28) });
@@ -366,29 +365,6 @@ export function characterPicture(options: CharacterOptions = {}): {
   };
 
   // ---- the rig: where each part's points go --------------------------------------------------------------------
-  const { air, crouch } = jumpAt(action, t);
-  const swing = swingAt(action, t);
-  const ease = Math.min(1, t / 0.35);
-  const a1 =
-    action === "flex"
-      ? 0
-      : action === "wave"
-        ? -82 * ease
-        : action === "talk"
-          ? -10 * ease
-          : action === "jump"
-            ? -115 * air
-            : 1.5 * Math.sin(t * 1.1);
-  const a2 =
-    action === "wave"
-      ? (-78 + 18 * Math.sin(t * 9)) * ease
-      : action === "talk"
-        ? (-68 + 12 * Math.sin(t * 4)) * ease
-        : action === "jump"
-          ? -25 * air
-          : 0;
-  const a3 = action === "wave" ? 8 * Math.sin(t * 9 + 0.6) * ease : 0;
-  const breathe = -2.2 * Math.sin(t * 2);
   const rough =
     style.sketch !== undefined
       ? (styled.sketch as number)
@@ -416,7 +392,7 @@ export function characterPicture(options: CharacterOptions = {}): {
   const place = (part: string, p: P): P => {
     if (infant) {
       // the master head, smaller, with full cheeks and a short chin, on a body already drawn in place
-      if (!HEAD.has(part) && part !== "beard") return p;
+      if (!HEAD.has(part) && part !== "beard") return [p[0], p[1] - motion.breath * 1.5];
       const k = newborn ? 0.62 : 0.74,
         chin = newborn ? 1004 : 985;
       const cheek = 1 + 0.16 * Math.max(0, Math.min(1, (p[1] - 215) / 60));
@@ -445,7 +421,7 @@ export function characterPicture(options: CharacterOptions = {}): {
           (x - centre) *
             (1 +
               (part.startsWith("upper")
-                ? 0.72 + (action === "flex" ? 0.85 : 0.22) * swell(452, 34)
+                ? 0.72 + (doing === "flex" ? 0.85 : 0.22) * swell(452, 34)
                 : 0.55 + 0.2 * swell(530, 26)) *
                 m);
       x += side * 12 * m;
@@ -460,72 +436,98 @@ export function characterPicture(options: CharacterOptions = {}): {
     if (part === "puff")
       q = [
         q[0],
-        pivot("puff", [400, 150])[1] + (q[1] - pivot("puff", [400, 150])[1]) * (1 + swing.lift),
+        pivot("puff", [400, 150])[1] + (q[1] - pivot("puff", [400, 150])[1]) * (1 + motion.puff),
       ];
     if (part === "coilL" || part === "coilR")
       q = turn(
         q,
         pivot(part, [part === "coilL" ? 320 : 481, 206]),
-        swing.angle * Math.min(1, Math.max(0, (p[1] - 206) / 90)),
+        motion.hair * Math.min(1, Math.max(0, (p[1] - 206) / 90)),
       );
     if (part === "earring")
-      q = turn(q, pivot(part, [p[0] < 400 ? 315 : 485, 277]), swing.angle * 1.4);
+      q = turn(q, pivot(part, [p[0] < 400 ? 315 : 485, 277]), motion.hair * 1.4);
     if (part === "browL" || part === "browR") {
-      const side = part === "browL" ? 1 : -1;
+      const brow = part === "browL" ? 1 : -1;
       const tilt = expression === "angry" ? 13 : expression === "sad" ? -13 : 0;
-      q = turn(q, pivot(part, [side > 0 ? 362 : 438, 209]), tilt * side);
+      q = turn(q, pivot(part, [brow > 0 ? 362 : 438, 209]), tilt * brow);
       q = [q[0], q[1] + (expression === "surprised" ? -9 : expression === "angry" ? 4 : 0)];
     }
-    if (HEAD.has(part) || part === "beard" || part === "hat" || part === "glasses")
-      q = turn(q, pivot("face", [400, CHIN]), headAngle(action, t));
-    if (part === "handR") q = turn(q, pivot("handR", [529, 595]), a3);
-    if (part === "handR" || part === "foreR") q = turn(q, pivot("foreR", [515, 503]), a2);
-    if (part === "handR" || part === "foreR" || part === "upperR")
-      q = turn(q, pivot("upperR", [492, 405]), a1);
-    const still = part === "legs" || part === "shoes";
-    const flare = side && /^(upper|fore|hand)/.test(part) ? body.spec.muscle * 7 : 0;
-    if (side < 0 && flare) q = turn(q, pivot("upperL", [308, 405]), flare);
-    if (side > 0 && flare) q = turn(q, pivot("upperR", [492, 405]), -flare);
-    if (action === "flex" && side && /^(upper|fore|hand)/.test(part)) {
-      // double biceps: upper arms out level, forearms up, both sides mirrored
-      const up = -side * ease;
-      if (!part.startsWith("upper"))
-        q = turn(
-          q,
-          pivot("foreR".replace("R", side > 0 ? "R" : "L"), [400 + side * 115, 503]),
-          92 * up,
-        );
-      q = turn(
-        q,
-        pivot(side > 0 ? "upperR" : "upperL", [400 + side * 92, 405]),
-        (96 - body.spec.muscle * 7) * up,
-      );
+    if (HEAD.has(part) || part === "beard" || part === "hat" || part === "glasses") {
+      q = turn(q, pivot("face", [400, CHIN]), motion.head);
+      q = [q[0], q[1] + motion.nod];
     }
-    q = [q[0], GROUND - (GROUND - q[1] - (still ? 0 : breathe)) * (1 - 0.06 * crouch) - air * 120];
-    // ---- gait and facing: walk/run swing the arms and legs and bob; sideways narrows the body into
-    // profile with the face shifted toward the direction of travel; back hides the face (items below).
-    const gait = action === "walk" || action === "run";
-    if (gait && !infant) {
-      const freq = action === "run" ? 11 : 6.5;
-      const amp = action === "run" ? 1 : 0.62;
-      const phase = Math.sin(t * freq);
-      const bob = Math.abs(Math.cos(t * freq)) * 14 * amp;
-      if (side && /^(upper|fore|hand)/.test(part)) {
-        q = turn(q, pivot(side > 0 ? "upperR" : "upperL", [400 + side * 92, 405]), side * phase * 34 * amp);
+    if (side && /^(upper|fore|hand)/.test(part)) {
+      // hand, then forearm, then the whole arm; a positive angle raises the arm outward on both sides
+      const end = side > 0 ? "R" : "L";
+      const at = (name: string, x: number, y: number) =>
+        pivot(`${name}${end}`, [400 + side * x, y]);
+      const joint = (name: "upper" | "fore" | "hand") => motion[`${name}${end}`];
+      if (part.startsWith("hand")) q = turn(q, at("hand", 129, 595), -side * joint("hand"));
+      if (!part.startsWith("upper")) q = turn(q, at("fore", 115, 503), -side * joint("fore"));
+      q = turn(q, at("upper", 92, 405), -side * (joint("upper") + body.spec.muscle * 7));
+    }
+    // ---- the whole body: weight, knees, steps, breath ----
+    const ramp = (v: number) => Math.max(0, Math.min(1, v));
+    const near = (at: number, wide: number) => Math.exp(-(((p[1] - at) / wide) ** 2));
+    const hipY = morph([400, HIP])[1],
+      legScale = (GROUND - hipY) / (GROUND - HIP);
+    let [bx, by] = q;
+    const leg = part === "legs" || part === "shoes";
+    const outer = ramp(Math.abs(p[0] - 400) / 28),
+      right = p[0] > 400;
+    const lift = (right ? motion.liftR : motion.liftL) * outer * 70 * legScale;
+    const drop = motion.dip * 80 * legScale;
+    if (part !== "shoes") {
+      // how far down the leg this point is: 1 at the hip and above, 0 on the ground
+      const high = leg ? ramp((GROUND - p[1]) / (GROUND - HIP)) : 1;
+      bx += motion.sway * high;
+      by += drop * high;
+      if (leg) {
+        bx +=
+          (right ? 1 : -1) *
+          outer *
+          (motion.dip * 40 + (right ? motion.liftR : motion.liftL) * 16) *
+          near(870, 110);
+        by -= lift * (1 - high);
       }
-      if (part === "legs") q = [q[0] + phase * 26 * amp, q[1]];
-      if (part === "shoes") q = [q[0] - phase * 30 * amp, q[1] - Math.max(0, phase) * 10 * amp];
-      if (!still) q = [q[0], q[1] - bob];
-      // a forward lean, stronger at a run
-      q = turn(q, [400, GROUND], (action === "run" ? 7 : 3.5) * (facing === "left" ? -1 : 1));
+    } else by -= lift;
+    if (!leg) {
+      by -= motion.breath * 2.4;
+      if (part === "torso") {
+        bx =
+          400 +
+          motion.sway +
+          (bx - 400 - motion.sway) * (1 + 0.014 * motion.breath * near(440, 75));
+        // soft parts bounce with their own size; chest and hips are zero for children
+        by +=
+          motion.jiggle *
+          (near(545, 75) * Math.min(1.6, 0.3 + physique.softBelly / 5) +
+            near(455, 32) * Math.min(0.8, physique.softChest / 8));
+        bx +=
+          motion.wobble *
+          (near(545, 75) * Math.min(1.2, 0.2 + physique.softBelly / 6) +
+            near(455, 32) * Math.min(0.5, physique.softChest / 12));
+        bx += motion.cloth * ramp((p[1] - 560) / 220);
+      }
+      if (side || part === "torso") by -= motion.shrug * 20 * near(385, 70);
+    }
+    if (part === "skirt") bx += motion.cloth * ramp((p[1] - 580) / 230) + motion.wobble * 0.4;
+    if (part === "legs" || part === "skirt")
+      by += motion.jiggle * near(660, 60) * Math.min(0.7, physique.softButt / 8);
+    q = [bx, by - motion.hop];
+    // the whole body leans or topples about the outer edge of the feet; the ground shadow stays put
+    if (motion.tilt) {
+      const edge = Math.sign(motion.tilt) * 105 * Math.min(1, Math.abs(motion.tilt) / 16);
+      q = turn(q, [400 + edge, GROUND], motion.tilt);
+      // lying down, the body rests on the floor rather than in it
+      q = [q[0], q[1] - Math.abs(Math.sin((motion.tilt * Math.PI) / 180)) * 48];
     }
     if (facing !== "front" && !infant) {
       const dir = facing === "left" ? -1 : 1;
       const narrow = facing === "back" ? 0.94 : 0.64;
       q = [400 + dir * (q[0] - 400) * narrow, q[1]];
-      if (facing !== "back" && (HEAD.has(part) || part === "beard" || part === "glasses" || part === "hat")) {
+      if (facing !== "back" && (HEAD.has(part) || part === "beard" || part === "glasses" || part === "hat"))
         q = [q[0] + dir * 30, q[1]];
-      }
     }
     if (rough)
       q = [
@@ -542,19 +544,10 @@ export function characterPicture(options: CharacterOptions = {}): {
   if (infant) items = infantItems(items, newborn, !male);
   else if (male) items = maleItems(items, body.spec.age, body.face.beard === "full");
   if (!infant && spec.age >= 88) items = addCane(items);
-  if (
-    !infant &&
-    (options.outfit === "suit" ||
-      body.spec.muscle > 0.5 ||
-      action === "flex" ||
-      shape.armThickness !== 1 ||
-      shape.armLength !== 1)
-  )
-    items = armsDown(items);
-  if (!infant && action === "flex") items = fists(items);
+  if (!infant) items = armsDown(items);
+  if (!infant && (doing === "flex" || doing === "cheer")) items = fists(items);
   if (!infant) {
-    if (wear.top !== "jacket" && wear.top !== "suit") items = armsDown(items);
-    if (wear.top === "suit") items = suitItems(armsDown(items), body.spec.muscle);
+    if (wear.top === "suit") items = suitItems(items, body.spec.muscle);
     items = faceItems(wearItems(items, wear), face, spec.age, ITEMS);
   }
   const replace = (part: string, shapes: MasterItem[]) => {
@@ -585,7 +578,6 @@ export function characterPicture(options: CharacterOptions = {}): {
   if (facing === "back" && !infant)
     items = items.filter((i) => !/^(eye|brow|nose|mouth|blush|glasses|beard|wrinkle)/.test(i.p));
   if ((facing === "left" || facing === "right") && !infant) {
-    // profile: the far eye and brow are hidden behind the head
     const far = facing === "right" ? /^(eyeL|browL)$/ : /^(eyeR|browR)$/;
     items = items.filter((i) => !far.test(i.p));
   }
@@ -618,7 +610,20 @@ export function characterPicture(options: CharacterOptions = {}): {
   let under = "",
     out = "";
   for (const item of items) {
-    const d = write(item.d, mover(item.p));
+    const move = mover(item.p);
+    // pupils and their highlights glance about inside the eye
+    const pupil =
+      item.p.startsWith("eye") &&
+      (item.f.startsWith("url(#iris") || (!item.s && ["#ffffff", "#14070a", INK].includes(item.f)));
+    const d = write(
+      item.d,
+      pupil
+        ? (p) => {
+            const q = move(p);
+            return [q[0] + motion.gaze[0], q[1] + motion.gaze[1]];
+          }
+        : move,
+    );
     const shade = !item.s && /^\$[shjp]S$/.test(item.f);
     const light = !item.s && /^\$[shjp]H$/.test(item.f);
     if ((bare || styled.shading === false) && (shade || light) && !DETAIL.test(item.p)) continue; // brows are drawn in the shade colour and must stay
@@ -719,7 +724,7 @@ export function characterPicture(options: CharacterOptions = {}): {
   const back = options.background
     ? `<rect x="${view.x}" y="${view.y}" width="${view.width}" height="${view.height}" fill="${options.background}"/>`
     : "";
-  const shadow = `<ellipse cx="400" cy="${GROUND + 2}" rx="${Math.round((infant ? 120 : 175) * (1 - 0.35 * air))}" ry="16" fill="#3b2a45" opacity="0.18"/>`;
+  const shadow = `<ellipse cx="400" cy="${GROUND + 2}" rx="${Math.round((infant ? 120 : 175) * (1 - Math.min(0.4, motion.hop / 450)))}" ry="16" fill="#3b2a45" opacity="0.18"/>`;
   return {
     view,
     svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view.x} ${view.y} ${view.width} ${view.height}"><defs>${clips.join("")}${used.join("")}</defs>${back}${shadow}${body_}</svg>`,
