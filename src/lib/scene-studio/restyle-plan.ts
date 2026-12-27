@@ -3,13 +3,13 @@
  *
  * The drawing uses no picture-making AI: every pixel is worked out from its neighbours in a few small passes.
  *   1. Tone. Haze and dimness are corrected with one black point, white point and gamma for the whole clip.
- *   2. Smoothing. An edge-keeping (bilateral) blur, so skin, walls and cloth become even while outlines stay sharp. Oil
- *      paint uses a Kuwahara filter instead: the average of the calmest of four windows, which looks brushed.
- *   3. Lines. The difference of two blurs, which gives thin, clean strokes where one tone meets another.
+ *   2. Painting. On a half-size copy, which way the edges run (the flow) is worked out, and a painterly filter stretched
+ *      along it (anisotropic Kuwahara) turns skin, walls and busy cloth into even paint while edges stay.
+ *   3. Lines. The difference of two blurs taken across each edge and gathered along it, which gives clean running strokes.
  *   4. The style. Steps of light (cartoon, flat, comic), two-tone shading (anime), paint (watercolour, oil), big dots (pop
  *      art), blocks (pixel), glow (neon), chalk, graphite (pencil), solid ink, or nothing but lines. Where the detectors have
- *      found people (swap-guide.ts), the outline goes round them, the background is calmer and faces are shaded gently; then
- *      face-art.ts draws the faces. Paper grain and the hand-drawn wobble (redrawn on twos) come last.
+ *      found people (swap-guide.ts), the background is calmer and faces are shaded gently; then face-art.ts draws the faces.
+ *      Burned-in captions are kept readable. Paper grain and the hand-drawn wobble (redrawn on twos) come last.
  *
  * This file is the plan: plain numbers for one style at one picture size (pure, tested, the same on every platform). The
  * GPU shader is in restyle-shader.ts; restyle-cpu.ts does the same arithmetic on plain arrays, for tests and for phones
@@ -179,9 +179,6 @@ export interface RestyleUniforms {
   bands: number;
   saturation: number;
   passes: number;
-  /** Pixels between two taps of the smoothing, and how different two colours may be and still be smoothed together. */
-  stride: number;
-  range: number;
   /** Width in pixels of the finer of the two blurs the lines come from. */
   sigma: number;
   /** Picture height / 720: the size of strokes, dots and blocks. */
@@ -194,8 +191,6 @@ export interface RestyleUniforms {
   edge: [number, number, number, number];
   lineColour: [number, number, number];
   hatch: number;
-  /** Spacing in pixels, stroke width in pixels, angle in radians, and the tone below which strokes cross. */
-  hatchParams: [number, number, number, number];
   halftone: [number, number];
   paperColour: [number, number, number];
   grain: number;
@@ -223,8 +218,6 @@ export function restyleUniforms(plan: RestylePlan, size: { width: number; height
     bands: plan.bands,
     saturation: plan.saturation,
     passes: plan.passes,
-    stride: Math.max(1, Math.round(scale)),
-    range: plan.art === "anime" ? 0.12 : 0.1,
     sigma: clamp(0.4 + plan.edge.stepPx * 0.75, 0.9, 2.4),
     scale,
     levels: seen.levels ? [seen.levels.lo, seen.levels.hi, seen.levels.gamma] : [0, 1, 1],
@@ -232,7 +225,6 @@ export function restyleUniforms(plan: RestylePlan, size: { width: number; height
     edge: [plan.edge.amount, plan.edge.low, plan.edge.high, plan.edge.stepPx],
     lineColour: hexToRgb(plan.edge.colour),
     hatch: plan.hatch.strength,
-    hatchParams: [plan.hatch.spacingPx, plan.hatch.widthPx, (plan.hatch.angleDeg * Math.PI) / 180, plan.hatch.crossBelow],
     halftone: [plan.halftone.strength, plan.halftone.spacingPx],
     paperColour: hexToRgb(plan.paperColour),
     grain: plan.paperGrain,
@@ -264,4 +256,34 @@ export function pickRestyle(beat: SceneRestyle | undefined, media: SceneRestyle 
 export function restyleStamp(plan: RestylePlan, sourceVersion: string | number, frameNumber: number, sceneSeed: number): string {
   const drawing = plan.wobble.amplitudePx > 0 ? wobblePhase(sceneSeed, frameNumber, plan.wobble.onTwos).join(",") : "";
   return `${sourceVersion}|${plan.style}|${plan.smoothRadius}|${drawing}`;
+}
+
+/** The longest side the painting passes work on: half the picture, and never more than this. */
+export const WORK_SIDE = 640;
+
+/** The size of the smaller copy the painting is worked out on. */
+export function workSize(width: number, height: number): { width: number; height: number } {
+  const scale = Math.min(0.5, WORK_SIDE / Math.max(width, height, 1));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+/** How much local contrast each way of painting gets back. */
+const PUNCH: Record<ArtName, number> = { classic: 0.8, anime: 0.6, watercolour: 0.5, oil: 0.6, popart: 0.8, pixel: 0.6, neon: 0.6, chalk: 0.8 };
+
+/** What the painting and line passes need beyond the look's own numbers; the same for the GPU and the plain-code version. */
+export function paintNumbers(u: RestyleUniforms): { painted: boolean; radii: number[]; punch: number; lineSigma: number; strokes: boolean } {
+  const art = (Object.keys(ART_CODES) as ArtName[]).find((name) => ART_CODES[name] === u.art) ?? "classic";
+  const graphite = u.tone === TONE_CODES.graphite;
+  const ink = u.tone === TONE_CODES.ink;
+  // the reach of the painting ellipse, in pixels of the smaller copy: oil paint is broader
+  const reach = u.radius + (art === "oil" ? 2.5 : 1.5);
+  const painted = u.radius >= 0.5;
+  return {
+    painted,
+    // one painting pass after another: a broad first one, then a finer one that tidies it
+    radii: painted ? Array.from({ length: Math.max(1, u.passes) }, (_, i) => reach * (i ? 0.85 : 1.2)) : [],
+    punch: ink ? 1.4 : graphite ? 0.9 : PUNCH[art],
+    lineSigma: Math.max(0.7, u.sigma * 0.6),
+    strokes: u.hatch > 0 && (graphite || ink || art === "chalk"),
+  };
 }

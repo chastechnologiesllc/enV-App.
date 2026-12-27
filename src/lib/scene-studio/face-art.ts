@@ -151,7 +151,7 @@ export function faceShapes(source: Pixels, face: Float32Array, style: FaceInk, l
     const open = grow(shape);
     const centre = pupil(source, shape);
     const radius = Math.min(opening * 0.72, eyeWidth * 0.24);
-    out.push({ kind: "fill", points: open, colour: colour ? mix(tone(0.7, 1, shape), [222, 224, 230], 0.65) : paper });
+    out.push({ kind: "fill", points: open, colour: colour ? mix(tone(0.7, 1, shape), [222, 224, 230], 0.4) : mix(paper, ink, 0.1) });
     out.push({ kind: "circle", centre, radius, colour: colour ? scale(tone(0, 0.3, shape), 0.7) : ink, clip: open });
     if (colour) out.push({ kind: "circle", centre, radius: radius * 0.5, colour: ink, clip: open });
     out.push({ kind: "circle", centre: [centre[0] - radius * 0.35, centre[1] - radius * 0.35], radius: radius * 0.22, colour: colour ? [250, 250, 250] : paper, clip: open });
@@ -316,7 +316,8 @@ function animeShapes(source: Pixels, face: Float32Array, style: FaceInk, levels:
     const centre: Point = [cx + (looking[0] - cx) * wide, cy + (looking[1] - cy) * 0.6];
     const dark = tone(0, 0.3, shape);
     const iris: Rgb = [Math.min(255, dark[0] * 1.25 + 26), Math.min(255, dark[1] * 1.25 + 18), Math.min(255, dark[2] * 1.25 + 20)];
-    out.push({ kind: "fill", points: open, colour: [250, 249, 252] });
+    // a white with a little of the face in it, so it sits in the face on every skin
+    out.push({ kind: "fill", points: open, colour: mix([250, 249, 252], skin, 0.14) });
     out.push({ kind: "circle", centre, radius, colour: scale(iris, 0.55), clip: open });
     out.push({ kind: "circle", centre: [centre[0], centre[1] + radius * 0.2], radius: radius * 0.78, colour: mix(iris, [255, 255, 255], 0.14), clip: open });
     out.push({ kind: "circle", centre, radius: radius * 0.42, colour: scale(ink, 0.6), clip: open });

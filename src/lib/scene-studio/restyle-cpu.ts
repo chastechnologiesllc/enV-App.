@@ -6,7 +6,7 @@
  * The paper grain, the noise and the wobble use the same hash as the shader, worked in 32-bit floats as a GPU does, so both
  * draw the same grain and match to within a step or two of 8-bit colour.
  */
-import { ART_CODES } from "./restyle-plan.ts";
+import { ART_CODES, paintNumbers, workSize } from "./restyle-plan.ts";
 import type { RestyleUniforms } from "./restyle-plan.ts";
 
 const LR = 0.2126;
@@ -48,87 +48,18 @@ function vnoise(px: number, py: number): number {
   return mix(mix(a, b, fx), mix(c, d, fx), fy) * 2 - 1;
 }
 
-function stripes(px: number, py: number, angle: number, spacing: number, width: number): number {
-  const drift = (Math.sin(px / (spacing * 3.7) + 2 * Math.sin(py / (spacing * 5.3))) + Math.sin(py / (spacing * 2.9))) * spacing * 0.2;
-  const t = (px * Math.cos(angle) + py * Math.sin(angle) + drift) / spacing;
-  const d = Math.min(fract(t), 1 - fract(t)) * spacing;
-  return 1 - smoothstep(width * 0.5, width * 0.5 + 1, d);
-}
-
-/** Steps of light with a short soft join between them. */
-function stepped(lum: number, count: number): number {
-  const x = lum * count;
-  return (Math.floor(x) + smoothstep(0.4, 0.6, fract(x))) / count;
-}
-
-/** Oil paint's smoothing: the Kuwahara filter. Returns RGB as 8-bit steps in 0..1 (the GPU keeps this pass in an 8-bit texture). */
-export function smoothPass(rgba: ArrayLike<number>, width: number, height: number, radius: number): Float32Array {
-  const out = new Float32Array(width * height * 3);
-  const at = (x: number, y: number, o: Float32Array | null, i: number): number => {
-    const cx = x < 0 ? 0 : x >= width ? width - 1 : x;
-    const cy = y < 0 ? 0 : y >= height ? height - 1 : y;
-    return (rgba[(cy * width + cx) * 4 + i] as number) / 255;
-  };
-  const r = Math.round(radius);
-  if (r <= 0) {
-    for (let p = 0; p < width * height; p++) for (let i = 0; i < 3; i++) out[p * 3 + i] = (rgba[p * 4 + i] as number) / 255;
-    return out;
-  }
-  const n = (r + 1) * (r + 1);
-  const sums = new Float64Array(16); // four windows × (r, g, b, light squared)
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      sums.fill(0);
-      for (let i = 0; i <= r; i++) {
-        for (let j = 0; j <= r; j++) {
-          for (let w = 0; w < 4; w++) {
-            const sx = x + (w & 1 ? i : -i);
-            const sy = y + (w & 2 ? j : -j);
-            const cr = at(sx, sy, null, 0);
-            const cg = at(sx, sy, null, 1);
-            const cb = at(sx, sy, null, 2);
-            const l = LR * cr + LG * cg + LB * cb;
-            sums[w * 4] += cr;
-            sums[w * 4 + 1] += cg;
-            sums[w * 4 + 2] += cb;
-            sums[w * 4 + 3] += l * l;
-          }
-        }
-      }
-      let best = 0;
-      let low = Infinity;
-      for (let w = 0; w < 4; w++) {
-        const mean = (LR * sums[w * 4] + LG * sums[w * 4 + 1] + LB * sums[w * 4 + 2]) / n;
-        const variance = sums[w * 4 + 3] / n - mean * mean;
-        if (variance < low) {
-          low = variance;
-          best = w;
-        }
-      }
-      const o = (y * width + x) * 3;
-      for (let i = 0; i < 3; i++) out[o + i] = Math.round(clamp01(sums[best * 4 + i] / n) * 255) / 255;
-    }
-  }
-  return out;
-}
-
-/** Short pencil strokes: noise drawn out along one direction. */
-function strokes(px: number, py: number, angle: number, length: number, width: number): number {
-  const ax = Math.cos(angle);
-  const ay = Math.sin(angle);
-  return smoothstep(-0.1, 0.5, vnoise((px * ax + py * ay) / length, (px * -ay + py * ax) / width));
-}
-
-/** The darkest step is lifted a little, so shadows keep their colour instead of turning into black holes. */
-function toneStep(lum: number, count: number): number {
-  const lift = 0.5 / count;
-  return lift + (1 - lift) * stepped(lum, count);
-}
-
 function dots(px: number, py: number, spacing: number, amount: number): number {
   const rx = (0.9659 * px + 0.2588 * py) / spacing;
   const ry = (-0.2588 * px + 0.9659 * py) / spacing;
   return clamp01((Math.sqrt(amount) * 0.62 - Math.hypot(fract(rx) - 0.5, fract(ry) - 0.5)) * 8);
+}
+
+/** Steps of light: crisp where the light really changes, soft across a gentle slope so that no rings appear. */
+function softStep(lum: number, count: number, slope: number, soft: number): number {
+  const x = lum * count;
+  const half = 0.5 - (0.5 - soft) * smoothstep(0.004, 0.015, slope);
+  const lift = 0.5 / count;
+  return lift + ((1 - lift) * (Math.floor(x) + smoothstep(0.5 - half, 0.5 + half, fract(x)))) / count;
 }
 
 /** More colour for what already has colour; greys, whites and blacks stay as they are. */
@@ -143,6 +74,14 @@ function relight(c: Float64Array, lum: number, target: number): void {
   for (let i = 0; i < 3; i++) c[i] = clamp01(lum * k + (c[i] - lum) * colour);
 }
 
+const light = (r: number, g: number, b: number): number => LR * r + LG * g + LB * b;
+
+/** Muted warm colours (skin of every shade, wood, sand) are sharpened, stepped and coloured less than the rest. */
+function gentleColour(r: number, g: number, b: number): number {
+  const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+  return smoothstep(-0.09, -0.01, r - b) * smoothstep(-0.04, 0.02, r - g) * smoothstep(0.02, 0.06, chroma) * (1 - smoothstep(0.36, 0.55, chroma)) * (1 - smoothstep(0.82, 0.93, light(r, g, b)));
+}
+
 /** Who and where (swap-guide.ts `guidePicture`): red a person, green a face, blue eyes and lips. */
 export interface GuidePicture {
   data: ArrayLike<number>;
@@ -150,7 +89,58 @@ export interface GuidePicture {
   height: number;
 }
 
+/** A picture kept between passes: `channels` numbers a pixel, 0..1, in 8-bit steps like the GPU's textures. */
+export interface Plane {
+  data: Float32Array;
+  width: number;
+  height: number;
+  channels: number;
+}
+
+const plane = (width: number, height: number, channels: number): Plane => ({ data: new Float32Array(width * height * channels), width, height, channels });
 const byte = (v: number): number => Math.round(clamp01(v) * 255) / 255;
+
+/** A texture lookup at a picture position (0..1), with the same linear blending and clamped edges as the GPU. */
+function bilinear(data: ArrayLike<number>, width: number, height: number, channels: number, channel: number, u: number, v: number): number {
+  const fx = u * width - 0.5;
+  const fy = v * height - 0.5;
+  let x0 = Math.floor(fx);
+  let y0 = Math.floor(fy);
+  const tx = fx - x0;
+  const ty = fy - y0;
+  let x1 = x0 + 1;
+  let y1 = y0 + 1;
+  x0 = x0 < 0 ? 0 : x0 >= width ? width - 1 : x0;
+  x1 = x1 < 0 ? 0 : x1 >= width ? width - 1 : x1;
+  y0 = y0 < 0 ? 0 : y0 >= height ? height - 1 : y0;
+  y1 = y1 < 0 ? 0 : y1 >= height ? height - 1 : y1;
+  const top = mix(data[(y0 * width + x0) * channels + channel] as number, data[(y0 * width + x1) * channels + channel] as number, tx);
+  const bottom = mix(data[(y1 * width + x0) * channels + channel] as number, data[(y1 * width + x1) * channels + channel] as number, tx);
+  return mix(top, bottom, ty);
+}
+const read = (p: Plane, channel: number, u: number, v: number): number => bilinear(p.data, p.width, p.height, p.channels, channel, u, v);
+const lightOf = (p: Plane, u: number, v: number): number => light(read(p, 0, u, v), read(p, 1, u, v), read(p, 2, u, v));
+
+/** How much a place is part of a fine stroke: lighter or darker than what lies on both sides of it. */
+function fineStroke(base: Plane, u: number, v: number, scale: number): number {
+  const reachX = Math.max(1, 1.6 * scale) / base.width;
+  const reachY = Math.max(1, 1.6 * scale) / base.height;
+  const l0 = lightOf(base, u, v);
+  let strength = 0;
+  for (let k = 0; k < 4; k++) {
+    const wx = k === 0 ? 1 : k === 1 ? 0 : 0.7;
+    const wy = k === 0 ? 0 : k === 1 ? 1 : k === 2 ? 0.7 : -0.7;
+    const a = lightOf(base, u + wx * reachX, v + wy * reachY) - l0;
+    const b = lightOf(base, u - wx * reachX, v - wy * reachY) - l0;
+    strength = Math.max(strength, Math.min(a, b), Math.min(-a, -b));
+  }
+  return smoothstep(0.16, 0.34, strength);
+}
+
+/** How white a colour is: bright and nearly without colour. */
+function whiteness(r: number, g: number, b: number): number {
+  return smoothstep(0.76, 0.86, light(r, g, b)) * (1 - smoothstep(0.14, 0.22, Math.max(r, g, b) - Math.min(r, g, b)));
+}
 
 /** The tone correction. Returns RGB in 0..1, in 8-bit steps like every picture kept between passes. */
 export function levelsPass(rgba: ArrayLike<number>, width: number, height: number, levels: readonly [number, number, number]): Float32Array {
@@ -162,157 +152,426 @@ export function levelsPass(rgba: ArrayLike<number>, width: number, height: numbe
   return out;
 }
 
-/** The edge-keeping smoothing along one direction (`dx`, `dy` in pixels). */
-export function blurPass(rgb: Float32Array, width: number, height: number, dx: number, dy: number, radius: number, range: number): Float32Array {
-  const out = new Float32Array(rgb.length);
-  const reach = Math.min(6, Math.floor(radius * 2 + 0.5));
-  const spread = Math.max(radius, 1);
-  const near = Array.from({ length: reach + 1 }, (_, i) => Math.exp(-(i * i) / (2 * spread * spread)));
-  const far = 1 / (2 * range * range);
+/** A smaller copy: the mean of four places around each new pixel. */
+export function halfPass(src: Plane, width: number, height: number): Plane {
+  const out = plane(width, height, 3);
+  const dx = 0.25 / width;
+  const dy = 0.25 / height;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const at = (y * width + x) * 3;
-      const cr = rgb[at] as number;
-      const cg = rgb[at + 1] as number;
-      const cb = rgb[at + 2] as number;
-      let r = cr;
-      let g = cg;
-      let b = cb;
-      let total = 1;
-      for (let i = 1; i <= reach; i++) {
-        for (let side = -1; side <= 1; side += 2) {
-          const sx = Math.min(width - 1, Math.max(0, x + side * i * dx));
-          const sy = Math.min(height - 1, Math.max(0, y + side * i * dy));
-          const o = (sy * width + sx) * 3;
-          const vr = rgb[o] as number;
-          const vg = rgb[o + 1] as number;
-          const vb = rgb[o + 2] as number;
-          const w = (near[i] as number) * Math.exp(-((vr - cr) * (vr - cr) + (vg - cg) * (vg - cg) + (vb - cb) * (vb - cb)) * far);
-          r += vr * w;
-          g += vg * w;
-          b += vb * w;
-          total += w;
+      const u = (x + 0.5) / width;
+      const v = (y + 0.5) / height;
+      for (let i = 0; i < 3; i++) out.data[(y * width + x) * 3 + i] = byte((read(src, i, u + dx, v + dy) + read(src, i, u - dx, v - dy) + read(src, i, u + dx, v - dy) + read(src, i, u - dx, v + dy)) * 0.25);
+    }
+  }
+  return out;
+}
+
+/** Which way the light changes at each pixel, as a doubled angle (two numbers) and a strength. */
+export function tensorPass(src: Plane): Plane {
+  const { width, height, data, channels } = src;
+  const out = plane(width, height, 3);
+  const tap = (x: number, y: number, i: number): number => data[((y < 0 ? 0 : y >= height ? height - 1 : y) * width + (x < 0 ? 0 : x >= width ? width - 1 : x)) * channels + i] as number;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let e = 0;
+      let j = 0;
+      let both = 0;
+      for (let i = 0; i < 3; i++) {
+        const gx = (tap(x + 1, y - 1, i) + 2 * tap(x + 1, y, i) + tap(x + 1, y + 1, i) - tap(x - 1, y - 1, i) - 2 * tap(x - 1, y, i) - tap(x - 1, y + 1, i)) * 0.25;
+        const gy = (tap(x - 1, y + 1, i) + 2 * tap(x, y + 1, i) + tap(x + 1, y + 1, i) - tap(x - 1, y - 1, i) - 2 * tap(x, y - 1, i) - tap(x + 1, y - 1, i)) * 0.25;
+        e += gx * gx;
+        j += gy * gy;
+        both += gx * gy;
+      }
+      const m = Math.sqrt(Math.sqrt(e + j + 1e-12));
+      const cube = m * m * m;
+      const o = (y * width + x) * 3;
+      out.data[o] = byte((Math.min(1, Math.max(-1, (e - j) / cube)) * 127 + 128) / 255);
+      out.data[o + 1] = byte((Math.min(1, Math.max(-1, (2 * both) / cube)) * 127 + 128) / 255);
+      out.data[o + 2] = byte(m);
+    }
+  }
+  return out;
+}
+
+/** A plain soft blur along one direction (`dx`, `dy` in pixels). */
+export function softPass(src: Plane, dx: number, dy: number): Plane {
+  const { width, height, data } = src;
+  const out = plane(width, height, 3);
+  const near = Array.from({ length: 5 }, (_, i) => Math.exp(-(i * i) / 8));
+  let total = 1;
+  for (let i = 1; i <= 4; i++) total += 2 * (near[i] as number);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const o = (y * width + x) * 3;
+      for (let c = 0; c < 3; c++) {
+        let sum = data[o + c] as number;
+        for (let i = 1; i <= 4; i++) {
+          const ax = Math.min(width - 1, x + i * dx);
+          const ay = Math.min(height - 1, y + i * dy);
+          const bx = Math.max(0, x - i * dx);
+          const by = Math.max(0, y - i * dy);
+          sum += ((data[(ay * width + ax) * 3 + c] as number) + (data[(by * width + bx) * 3 + c] as number)) * (near[i] as number);
+        }
+        out.data[o + c] = byte(sum / total);
+      }
+    }
+  }
+  return out;
+}
+
+/** The flow at a place: cosine and sine of the direction the light changes in, edge strength, how ordered. */
+function flowAt(tensor: Plane, u: number, v: number, out: Float64Array): Float64Array {
+  const x = (read(tensor, 0, u, v) * 255 - 128) / 127;
+  const y = (read(tensor, 1, u, v) * 255 - 128) / 127;
+  const m = read(tensor, 2, u, v);
+  const len = Math.hypot(x, y);
+  const theta = len > 0.004 ? 0.5 * Math.atan2(y, x) : 0;
+  out[0] = Math.cos(theta);
+  out[1] = Math.sin(theta);
+  out[2] = m;
+  out[3] = clamp01(len / (m + 0.02));
+  return out;
+}
+
+/** The painterly smoothing (anisotropic Kuwahara with polynomial weights), see restyle-shader.ts. */
+export function paintPass(src: Plane, tensor: Plane, radius: number): Plane {
+  const { width, height, data } = src;
+  const out = plane(width, height, 3);
+  const reach = Math.min(6, Math.ceil(2 * radius));
+  const zeta = 2 / radius;
+  const eta = (zeta + 0.92387953) / 0.14644661;
+  const m = new Float64Array(32); // eight slices × (r, g, b, weight)
+  const q = new Float64Array(24);
+  const w = new Float64Array(8);
+  const flow = new Float64Array(4);
+  const square = (z: number): number => (z > 0 ? z * z : 0);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      flowAt(tensor, (x + 0.5) / width, (y + 0.5) / height, flow);
+      const a = radius * Math.min(2, Math.max(1, 1 + flow[3]));
+      const b = radius * Math.min(1, Math.max(0.5, 1 / (1 + flow[3])));
+      const c = -flow[1];
+      const s = flow[0];
+      m.fill(0);
+      q.fill(0);
+      for (let j = -reach; j <= reach; j++) {
+        const row = (y + j < 0 ? 0 : y + j >= height ? height - 1 : y + j) * width;
+        for (let i = -reach; i <= reach; i++) {
+          const px = ((i * c + j * s) / a) * 0.5;
+          const py = ((j * c - i * s) / b) * 0.5;
+          const rr = px * px + py * py;
+          if (rr > 0.25) continue;
+          const at = (row + (x + i < 0 ? 0 : x + i >= width ? width - 1 : x + i)) * 3;
+          let xx = zeta - eta * px * px;
+          let yy = zeta - eta * py * py;
+          w[0] = square(py + xx);
+          w[2] = square(-px + yy);
+          w[4] = square(-py + xx);
+          w[6] = square(px + yy);
+          const rx = 0.70710678 * (px - py);
+          const ry = 0.70710678 * (px + py);
+          xx = zeta - eta * rx * rx;
+          yy = zeta - eta * ry * ry;
+          w[1] = square(ry + xx);
+          w[3] = square(-rx + yy);
+          w[5] = square(-ry + xx);
+          w[7] = square(rx + yy);
+          const g = Math.exp(-3.125 * rr) / ((w[0] as number) + (w[1] as number) + (w[2] as number) + (w[3] as number) + (w[4] as number) + (w[5] as number) + (w[6] as number) + (w[7] as number) + 1e-9);
+          const r0 = data[at] as number;
+          const g0 = data[at + 1] as number;
+          const b0 = data[at + 2] as number;
+          for (let k = 0; k < 8; k++) {
+            const wk = (w[k] as number) * g;
+            if (wk === 0) continue;
+            m[k * 4] += r0 * wk;
+            m[k * 4 + 1] += g0 * wk;
+            m[k * 4 + 2] += b0 * wk;
+            m[k * 4 + 3] += wk;
+            q[k * 3] += r0 * r0 * wk;
+            q[k * 3 + 1] += g0 * g0 * wk;
+            q[k * 3 + 2] += b0 * b0 * wk;
+          }
         }
       }
-      out[at] = byte(r / total);
-      out[at + 1] = byte(g / total);
-      out[at + 2] = byte(b / total);
+      let sr = 0;
+      let sg = 0;
+      let sb = 0;
+      let total = 0;
+      for (let k = 0; k < 8; k++) {
+        const n = m[k * 4 + 3] as number;
+        if (n <= 1e-6) continue;
+        const mr = (m[k * 4] as number) / n;
+        const mg = (m[k * 4 + 1] as number) / n;
+        const mb = (m[k * 4 + 2] as number) / n;
+        const spread = Math.abs((q[k * 3] as number) / n - mr * mr) + Math.abs((q[k * 3 + 1] as number) / n - mg * mg) + Math.abs((q[k * 3 + 2] as number) / n - mb * mb);
+        const weight = 1 / (1 + Math.pow(1000 * spread, 4));
+        sr += mr * weight;
+        sg += mg * weight;
+        sb += mb * weight;
+        total += weight;
+      }
+      const o = (y * width + x) * 3;
+      const calm = total > 1e-12;
+      out.data[o] = byte(calm ? sr / total : (data[o] as number));
+      out.data[o + 1] = byte(calm ? sg / total : (data[o + 1] as number));
+      out.data[o + 2] = byte(calm ? sb / total : (data[o + 2] as number));
     }
   }
   return out;
 }
 
-/** The smoothed picture the style is drawn from. */
-export function smoothing(base: Float32Array, width: number, height: number, u: RestyleUniforms): Float32Array {
-  if (u.radius < 0.5) return base;
-  if (u.art === ART_CODES.oil) {
-    const bytes = new Uint8ClampedArray(width * height * 4);
-    for (let p = 0; p < width * height; p++) for (let i = 0; i < 3; i++) bytes[p * 4 + i] = Math.round((base[p * 3 + i] as number) * 255);
-    return smoothPass(bytes, width, height, u.radius);
-  }
-  let out = base;
-  for (let pass = 0; pass < u.passes; pass++) {
-    out = blurPass(out, width, height, u.stride, 0, u.radius, u.range);
-    out = blurPass(out, width, height, 0, u.stride, u.radius, u.range);
+/** The painterly smoothing of one picture at its own size (RGB in 0..1): what `restylePixels` does to its smaller copy. */
+export function smoothPass(rgba: ArrayLike<number>, width: number, height: number, radius: number): Float32Array {
+  const src = plane(width, height, 3);
+  for (let p = 0; p < width * height; p++) for (let i = 0; i < 3; i++) src.data[p * 3 + i] = (rgba[p * 4 + i] as number) / 255;
+  if (radius <= 0) return src.data;
+  const tensor = softPass(softPass(tensorPass(src), 1, 0), 0, 1);
+  return paintPass(src, tensor, radius + 1.5).data;
+}
+
+/**
+ * The painting brought back to full size along the sharp picture's edges, with a little more local contrast. The fourth
+ * number marks thin bright strokes, from which the burned-in captions are found.
+ */
+export function fullPass(paint: Plane, small: Plane, base: Plane, broad: Plane, painted: boolean, punch: number, scale: number): Plane {
+  const { width, height } = base;
+  const out = plane(width, height, 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const u = (x + 0.5) / width;
+      const v = (y + 0.5) / height;
+      const sharp = [base.data[(y * width + x) * 3] as number, base.data[(y * width + x) * 3 + 1] as number, base.data[(y * width + x) * 3 + 2] as number] as const;
+      let r: number = sharp[0];
+      let g: number = sharp[1];
+      let b: number = sharp[2];
+      if (painted) {
+        const qx = u * small.width - 0.5;
+        const qy = v * small.height - 0.5;
+        const nx = Math.floor(qx + 0.5);
+        const ny = Math.floor(qy + 0.5);
+        let sr = 0;
+        let sg = 0;
+        let sb = 0;
+        let total = 0;
+        for (let j = -1; j <= 1; j++) {
+          for (let i = -1; i <= 1; i++) {
+            const su = (nx + i + 0.5) / small.width;
+            const sv = (ny + j + 0.5) / small.height;
+            const dr = read(small, 0, su, sv) - sharp[0];
+            const dg = read(small, 1, su, sv) - sharp[1];
+            const db = read(small, 2, su, sv) - sharp[2];
+            const weight = Math.exp(-((nx + i - qx) * (nx + i - qx) + (ny + j - qy) * (ny + j - qy)) / 1.2) * Math.exp(-(dr * dr + dg * dg + db * db) / 0.045) + 1e-5;
+            sr += read(paint, 0, su, sv) * weight;
+            sg += read(paint, 1, su, sv) * weight;
+            sb += read(paint, 2, su, sv) * weight;
+            total += weight;
+          }
+        }
+        r = sr / total;
+        g = sg / total;
+        b = sb / total;
+        const more = Math.min(0.12, Math.max(-0.12, (light(r, g, b) - lightOf(broad, u, v)) * punch * mix(1, 0.3, gentleColour(r, g, b))));
+        r = clamp01(r + more);
+        g = clamp01(g + more);
+        b = clamp01(b + more);
+        // fine strokes (small print, stripes, lashes): the smoothing is taken back there
+        const fine = fineStroke(base, u, v, scale) * 0.85;
+        r = mix(r, sharp[0], fine);
+        g = mix(g, sharp[1], fine);
+        b = mix(b, sharp[2], fine);
+      }
+      // thin bright strokes: white, with something darker on both sides, as subtitle letters are even with a soft shadow
+      const l0 = light(sharp[0] as number, sharp[1] as number, sharp[2] as number);
+      const white = whiteness(sharp[0] as number, sharp[1] as number, sharp[2] as number);
+      let ridge = 0;
+      if (white > 0) {
+        for (let n = 0; n < 2; n++) {
+          const reachX = Math.max(1, (n === 0 ? 2 : 4) * scale) / width;
+          const reachY = Math.max(1, (n === 0 ? 2 : 4) * scale) / height;
+          for (let k = 0; k < 4; k++) {
+            const wx = k === 0 ? 1 : k === 1 ? 0 : 0.7;
+            const wy = k === 0 ? 0 : k === 1 ? 1 : k === 2 ? 0.7 : -0.7;
+            const a = l0 - lightOf(base, u + wx * reachX, v + wy * reachY);
+            const c = l0 - lightOf(base, u - wx * reachX, v - wy * reachY);
+            ridge = Math.max(ridge, Math.min(a, c));
+          }
+        }
+      }
+      const o = (y * width + x) * 4;
+      out.data[o] = byte(r);
+      out.data[o + 1] = byte(g);
+      out.data[o + 2] = byte(b);
+      out.data[o + 3] = byte(white * smoothstep(0.05, 0.15, ridge));
+    }
   }
   return out;
 }
 
-/** The lines: where a finer blur of the light is darker than a wider one. Returns the ink, 0..1, one value a pixel. */
-export function linesPass(base: Float32Array, smooth: Float32Array, width: number, height: number, u: RestyleUniforms): Float32Array {
-  const sigma = u.sigma;
+/** The difference of two blurs taken across the edge only, relative to the light there. One number a pixel. */
+export function dogPass(full: Plane, base: Plane, tensor: Plane, sigma: number): Plane {
+  const { width, height } = base;
+  const out = plane(width, height, 1);
   const wide = sigma * 1.6;
-  const reach = Math.min(Math.ceil(2 * wide), 8);
-  const wa = Array.from({ length: reach + 1 }, (_, i) => Math.exp(-(i * i) / (2 * sigma * sigma)));
-  const wb = Array.from({ length: reach + 1 }, (_, i) => Math.exp(-(i * i) / (2 * wide * wide)));
-  let na = 1;
-  let nb = 1;
-  for (let i = 1; i <= reach; i++) {
-    na += 2 * (wa[i] as number);
-    nb += 2 * (wb[i] as number);
-  }
-  // kept with 16 bits each between the two halves, as the GPU does
-  const keep = (v: number): number => {
-    const x = Math.min(0.99999, Math.max(0, v)) * 255;
-    return Math.floor(x) / 255 + Math.round((x - Math.floor(x)) * 255) / 255 / 255;
-  };
-  const lum = new Float32Array(width * height);
-  for (let p = 0; p < width * height; p++) {
-    lum[p] = LR * mix(base[p * 3] as number, smooth[p * 3] as number, 0.65) + LG * mix(base[p * 3 + 1] as number, smooth[p * 3 + 1] as number, 0.65) + LB * mix(base[p * 3 + 2] as number, smooth[p * 3 + 2] as number, 0.65);
-  }
-  const fine = new Float64Array(width * height);
-  const coarse = new Float64Array(width * height);
+  const reach = Math.min(Math.ceil(2 * wide), 6);
+  const flow = new Float64Array(4);
+  const lightAt = (u: number, v: number): number => light(mix(read(full, 0, u, v), read(base, 0, u, v), 0.3), mix(read(full, 1, u, v), read(base, 1, u, v), 0.3), mix(read(full, 2, u, v), read(base, 2, u, v), 0.3));
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const p = y * width + x;
-      let a = lum[p] as number;
+      const u = (x + 0.5) / width;
+      const v = (y + 0.5) / height;
+      flowAt(tensor, u, v, flow);
+      const dx = flow[0] / width;
+      const dy = flow[1] / height;
+      let a = lightAt(u, v);
       let b = a;
+      let na = 1;
+      let nb = 1;
       for (let i = 1; i <= reach; i++) {
-        const both = (lum[y * width + Math.min(width - 1, x + i)] as number) + (lum[y * width + Math.max(0, x - i)] as number);
-        a += both * (wa[i] as number);
-        b += both * (wb[i] as number);
+        const both = lightAt(u + dx * i, v + dy * i) + lightAt(u - dx * i, v - dy * i);
+        const wa = Math.exp(-(i * i) / (2 * sigma * sigma));
+        const wb = Math.exp(-(i * i) / (2 * wide * wide));
+        a += both * wa;
+        b += both * wb;
+        na += 2 * wa;
+        nb += 2 * wb;
       }
-      fine[p] = keep(a / na);
-      coarse[p] = keep(b / nb);
+      const d = (a / na - 0.985 * (b / nb)) / (b / nb + 0.35);
+      // kept with 16 bits, as the GPU does
+      const kept = Math.min(0.99999, Math.max(0, d * 2 + 0.5)) * 255;
+      out.data[y * width + x] = Math.floor(kept) / 255 + Math.round((kept - Math.floor(kept)) * 255) / 255 / 255;
     }
   }
-  const out = new Float32Array(width * height);
-  const [amount, low, high] = u.edge;
+  return out;
+}
+
+/** Ink in the first number: the lines gathered along the flow. Pencil strokes in the other two. */
+export function linesPass(dog: Plane, tensor: Plane, u: RestyleUniforms, strokes: boolean, step: number, full: Plane): Plane {
+  const { width, height } = dog;
+  const out = plane(width, height, 4);
+  const flow = new Float64Array(4);
+  const other = new Float64Array(4);
+  const scale = u.scale;
+  const gap = Math.max(1, 0.9 * scale);
+  const cell = Math.max(1.2, 0.9 * scale);
+  const edgeAt = (x: number, y: number): number => (read(dog, 0, x, y) - 0.5) * 0.5;
+  const farX = Math.max(3, 6 * scale) / width;
+  const farY = Math.max(3, 6 * scale) / height;
+  const stroke = (px: number, py: number, order: number, fixed: number): number => {
+    const follow = smoothstep(0.14, 0.3, flow[2]) * smoothstep(0.35, 0.75, order);
+    const along = Math.atan2(flow[0], -flow[1]);
+    const vx = follow * Math.cos(2 * along) + (1 - follow) * Math.cos(2 * fixed);
+    const vy = follow * Math.sin(2 * along) + (1 - follow) * Math.sin(2 * fixed);
+    const angle = 0.5 * Math.atan2(vy, vx);
+    const dx = Math.cos(angle) * gap;
+    const dy = Math.sin(angle) * gap;
+    let sum = 0;
+    for (let i = -8; i <= 8; i++) sum += vnoise((px + dx * i) / cell + u.phase[0], (py + dy * i) / cell + u.phase[1]);
+    return clamp01(0.5 + (sum / 17) * 1.8);
+  };
+  // a picture without one thin bright stroke skips the lettering lookups, which would all give nothing
+  let anyStroke = false;
+  for (let i = 3; i < full.data.length && !anyStroke; i += 4) anyStroke = (full.data[i] as number) > 0;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const p = y * width + x;
-      let a = fine[p] as number;
-      let b = coarse[p] as number;
-      for (let i = 1; i <= reach; i++) {
-        const down = Math.min(height - 1, y + i) * width + x;
-        const up = Math.max(0, y - i) * width + x;
-        a += ((fine[down] as number) + (fine[up] as number)) * (wa[i] as number);
-        b += ((coarse[down] as number) + (coarse[up] as number)) * (wb[i] as number);
+      const tx = (x + 0.5) / width;
+      const ty = (y + 0.5) / height;
+      flowAt(tensor, tx, ty, flow);
+      let acc = edgeAt(tx, ty);
+      let den = 1;
+      for (let side = 1; side >= -1; side -= 2) {
+        let dx = -flow[1] * side;
+        let dy = flow[0] * side;
+        let ax = tx;
+        let ay = ty;
+        for (let i = 1; i <= 6; i++) {
+          ax += (dx * step) / width;
+          ay += (dy * step) / height;
+          const weight = Math.exp(-(i * i) / 18);
+          acc += edgeAt(ax, ay) * weight;
+          den += weight;
+          flowAt(tensor, ax, ay, other);
+          const turn = -other[1] * dx + other[0] * dy < 0 ? -1 : 1;
+          dx = -other[1] * turn;
+          dy = other[0] * turn;
+        }
       }
-      const d = a / na - 0.985 * (b / nb);
-      out[p] = byte(smoothstep(low * 0.08, high * 0.08, -d) * amount);
+      const order =
+        (flow[3] + flowAt(tensor, tx + farX, ty + farY, other)[3] + flowAt(tensor, tx - farX, ty - farY, other)[3] + flowAt(tensor, tx + farX, ty - farY, other)[3] + flowAt(tensor, tx - farX, ty + farY, other)[3]) * 0.2;
+      const d = (acc / den) * (0.35 + 0.65 * smoothstep(0.25, 0.6, order));
+      const eps = Math.max(u.edge[1] * 0.1, 0.001);
+      const o = (y * width + x) * 4;
+      out.data[o] = byte(smoothstep(0.35 * eps, 1.35 * eps, -d) * u.edge[0]);
+      out.data[o + 1] = byte(strokes ? stroke(x + 0.5, y + 0.5, order, -0.95) : 0.5);
+      out.data[o + 2] = byte(strokes ? stroke(x + 0.5, y + 0.5, order, 0.75) : 0.5);
+      // patches of lettering: many thin bright strokes, turning on and off along more than one row
+      let total = 0;
+      let busy = 0;
+      const gap3 = Math.max(1, 3 * scale);
+      if (anyStroke) {
+        for (let j = -2; j <= 2; j++) {
+          let last = 0;
+          let changes = 0;
+          for (let i = -3; i <= 3; i++) {
+            const s = read(full, 3, tx + (i * gap3) / width, ty + (j * gap3) / height);
+            total += s;
+            const tone = s > 0.5 ? 1 : s < 0.15 ? -1 : 0;
+            if (tone !== 0) {
+              if (last !== 0 && tone !== last) changes++;
+              last = tone;
+            }
+          }
+          if (changes > 1) busy++;
+        }
+      }
+      out.data[o + 3] = byte(smoothstep(0.05, 0.12, total / 35) * Math.min(1, busy * 0.5));
     }
   }
   return out;
 }
 
 /** The look itself. Returns RGBA bytes. */
-export function stylePass(base: Float32Array, smooth: Float32Array, ink: Float32Array, guide: GuidePicture | undefined, width: number, height: number, u: RestyleUniforms): Uint8ClampedArray {
+export function stylePass(base: Plane, full: Plane, lines: Plane, broad: Plane, guide: GuidePicture | undefined, u: RestyleUniforms): Uint8ClampedArray {
+  const { width, height } = base;
   const out = new Uint8ClampedArray(width * height * 4);
   const [w, h] = u.size;
 
-  // a texture lookup at a picture position (0..1), with the same linear blending and clamped edges as the GPU
-  const bilinear = (buf: ArrayLike<number>, bw: number, bh: number, stride: number, channel: number, u0: number, v0: number): number => {
-    const fx = u0 * bw - 0.5;
-    const fy = v0 * bh - 0.5;
-    const x0 = Math.floor(fx);
-    const y0 = Math.floor(fy);
-    const tx = fx - x0;
-    const ty = fy - y0;
-    const cx0 = x0 < 0 ? 0 : x0 >= bw ? bw - 1 : x0;
-    const cx1 = x0 + 1 < 0 ? 0 : x0 + 1 >= bw ? bw - 1 : x0 + 1;
-    const cy0 = y0 < 0 ? 0 : y0 >= bh ? bh - 1 : y0;
-    const cy1 = y0 + 1 < 0 ? 0 : y0 + 1 >= bh ? bh - 1 : y0 + 1;
-    const top = mix(buf[(cy0 * bw + cx0) * stride + channel] as number, buf[(cy0 * bw + cx1) * stride + channel] as number, tx);
-    const bottom = mix(buf[(cy1 * bw + cx0) * stride + channel] as number, buf[(cy1 * bw + cx1) * stride + channel] as number, tx);
-    return mix(top, bottom, ty);
-  };
-  const lumOf = (buf: Float32Array, x: number, y: number): number => LR * bilinear(buf, width, height, 3, 0, x, y) + LG * bilinear(buf, width, height, 3, 1, x, y) + LB * bilinear(buf, width, height, 3, 2, x, y);
-  const lumAt = (x: number, y: number): number => lumOf(smooth, x, y);
-  const baseAt = (x: number, y: number): number => lumOf(base, x, y);
-  const inkAt = (x: number, y: number): number => bilinear(ink, width, height, 1, 0, x, y);
+  const lumAt = (x: number, y: number): number => lightOf(full, x, y);
+  const baseAt = (x: number, y: number): number => lightOf(base, x, y);
+  const inkAt = (x: number, y: number): number => read(lines, 0, x, y);
   // without the detectors everything counts as a person and nothing as a face
   const seenAt = (channel: number, x: number, y: number): number => (guide ? bilinear(guide.data, guide.width, guide.height, 4, channel, x, y) / 255 : channel === 0 ? 1 : 0);
-  const ring = Array.from({ length: 8 }, (_, i) => [Math.cos(i * 0.785398163), Math.sin(i * 0.785398163)] as const);
-  const between = Array.from({ length: 8 }, (_, i) => [Math.cos((i + 0.5) * 0.785398163), Math.sin((i + 0.5) * 0.785398163)] as const);
-  const ringLum = (x: number, y: number, radius: number): number => ring.reduce((sum, [dx, dy]) => sum + lumAt(x + (dx * radius) / w, y + (dy * radius) / h), 0) / 8;
 
   const paper = u.paperColour;
   const line3 = u.lineColour;
-  const paperLum = Math.max(LR * paper[0] + LG * paper[1] + LB * paper[2], 0.05);
+  const paperLum = Math.max(light(paper[0], paper[1], paper[2]), 0.05);
   const block = Math.max(2, Math.floor(h / 130 + 0.5));
   const scale = u.scale;
   const c = new Float64Array(3);
+  const own = new Float64Array(3);
+  // a picture without any patch of lettering skips the caption lookups, which would all give nothing
+  let anyLettering = false;
+  for (let i = 3; i < lines.data.length && !anyLettering; i += 4) anyLettering = (lines.data[i] as number) > 0;
+  /** A burned-in caption: how much a place is a letter, and how much the dark ring right around the letters. */
+  const captionAt = (x: number, y: number): [number, number] => {
+    if (!anyLettering) return [0, 0];
+    const wide = Math.max(1, 3 * scale);
+    let region = 0;
+    for (let j = -1; j <= 1; j++) {
+      for (let i = -1; i <= 1; i++) region = Math.max(region, read(lines, 3, x + (i * wide) / w, y + (j * wide) / h));
+    }
+    region = smoothstep(0, 0.6, region);
+    if (region <= 0) return [0, 0];
+    const near = Math.max(1, 1.6 * scale);
+    let stroke = 0;
+    for (let j = -1; j <= 1; j++) {
+      for (let i = -1; i <= 1; i++) stroke = Math.max(stroke, read(full, 3, x + (i * near) / w, y + (j * near) / h));
+    }
+    stroke = region * smoothstep(0.1, 0.6, stroke);
+    const white = whiteness(read(base, 0, x, y), read(base, 1, x, y), read(base, 2, x, y));
+    return [stroke * white, stroke * (1 - white)];
+  };
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -341,99 +600,107 @@ export function stylePass(base: Float32Array, smooth: Float32Array, ink: Float32
         uvy += (vnoise(qx + (water ? 13.1 : 41.3), qy + (water ? 7.7 : 2.9)) * push) / h;
       }
 
-      c[0] = bilinear(smooth, width, height, 3, 0, uvx, uvy);
-      c[1] = bilinear(smooth, width, height, 3, 1, uvx, uvy);
-      c[2] = bilinear(smooth, width, height, 3, 2, uvx, uvy);
-      let lum = LR * c[0] + LG * c[1] + LB * c[2];
+      c[0] = read(full, 0, uvx, uvy);
+      c[1] = read(full, 1, uvx, uvy);
+      c[2] = read(full, 2, uvx, uvy);
+      let lum = light(c[0], c[1], c[2]);
       const person = seenAt(0, uvx, uvy);
       const face = seenAt(1, uvx, uvy);
-      const feature = seenAt(2, uvx, uvy);
       const back = 1 - person;
+      const gentle = Math.max(gentleColour(c[0], c[1], c[2]), face);
+      const strokeOne = read(lines, 1, uvx, uvy);
+      const strokeTwo = read(lines, 2, uvx, uvy);
 
-      let line = Math.max(inkAt(uvx, uvy), inkAt(uvx + 1 / w, uvy), inkAt(uvx - 1 / w, uvy), inkAt(uvx, uvy + 1 / h), inkAt(uvx, uvy - 1 / h));
-      const calmer = (1 - 0.35 * face) * (0.45 + 0.55 * person);
-      line *= calmer;
-
-      let outline = 0;
-      if (guide) {
-        let low = person;
-        let high = person;
-        for (const [dx, dy] of ring) {
-          const seen = seenAt(0, uvx + (dx * (2 * scale + 0.5)) / w, uvy + (dy * (2 * scale + 0.5)) / h);
-          low = Math.min(low, seen);
-          high = Math.max(high, seen);
-        }
-        outline = smoothstep(0.35, 0.65, high - low);
-      }
-
-      let detail = 0;
-      if (u.ring > 0.5 && face > 0.01) detail = smoothstep(0.06, 0.15, ringLum(uvx, uvy, u.ring) - baseAt(uvx, uvy)) * face * (1 - feature) * 0.9;
-
-      let stroke = Math.max(line, outline, detail);
+      // the lines, a touch thicker for the bold looks
+      const tx = (u.edge[3] * 0.55) / w;
+      const ty = (u.edge[3] * 0.55) / h;
+      let line = Math.max(inkAt(uvx, uvy), inkAt(uvx + tx, uvy), inkAt(uvx - tx, uvy), inkAt(uvx, uvy + ty), inkAt(uvx, uvy - ty));
+      // drawn lines would close up small print and other fine strokes, which already carry their own dark, so they are held back
+      if (line > 0) line = mix(line, inkAt(uvx, uvy) * 0.3, fineStroke(base, uvx, uvy, scale));
+      let stroke = line;
 
       if (u.tone < 0.5) {
+        const ex = 1.5 / w;
+        const ey = 1.5 / h;
+        const east = lumAt(uvx + ex, uvy);
+        const west = lumAt(uvx - ex, uvy);
+        const south = lumAt(uvx, uvy + ey);
+        const north = lumAt(uvx, uvy - ey);
+        const around = (east + west + south + north) * 0.25;
+        const slope = Math.hypot(east - west, south - north) / 3;
+        const stepped = (count: number, soft: number): number => lum + Math.min(0.14, Math.max(-0.14, softStep(around, count, slope, soft) - around));
         if (u.art === ART_CODES.classic) {
           if (u.bands > 0.5) {
-            const broad = mix(lum, ringLum(uvx, uvy, 3 * scale), 0.6);
-            const target = mix(toneStep(broad, u.bands), toneStep(broad, Math.floor(u.bands * 1.6 + 0.5)), face);
+            const soft = u.halftone[0] > 0 || u.bands < 4.5 ? 0.06 : 0.12;
+            const target = stepped(u.bands, soft);
+            own.set(c);
             relight(c, lum, target);
-            lum = target;
+            for (let i = 0; i < 3; i++) c[i] = mix(c[i], own[i], gentle * 0.2);
+            lum = light(c[0], c[1], c[2]);
           }
-          const more = vivid(c, u.saturation);
-          for (let i = 0; i < 3; i++) c[i] = clamp01(mix(lum, c[i], more));
-          const grey = LR * c[0] + LG * c[1] + LB * c[2];
-          for (let i = 0; i < 3; i++) c[i] = mix(c[i], mix(c[i], grey, 0.2) * 0.84 + 0.16, back);
+          const more = vivid(c, u.saturation - 0.4 * gentle);
+          for (let i = 0; i < 3; i++) c[i] = Math.pow(clamp01(mix(lum, c[i], more)), 0.92);
+          // a painter's shadows lean cool and lights lean warm; skin of every shade keeps its own colour in the dark
+          const shade = (1 - smoothstep(0.2, 0.55, lum)) * 0.7 * (1 - gentle);
+          const warm = smoothstep(0.55, 0.85, lum);
+          for (let i = 0; i < 3; i++) c[i] = clamp01(mix(c[i], c[i] * ([0.86, 0.82, 1.08][i] as number) + ([0, 0, 0.05][i] as number), shade) + ([0.05, 0.025, -0.02][i] as number) * warm);
+          const grey = light(c[0], c[1], c[2]);
+          for (let i = 0; i < 3; i++) c[i] = mix(c[i], mix(c[i], grey, 0.15) * 0.9 + 0.1, back * 0.5);
           if (u.halftone[0] > 0) {
-            const k = mix(1, 0.4, dots(px, py, u.halftone[1], clamp01((0.62 - lum) / 0.62)) * u.halftone[0]);
-            for (let i = 0; i < 3; i++) c[i] *= k;
+            for (let i = 0; i < 3; i++) c[i] = clamp01((c[i] - 0.5) * 1.12 + 0.52);
+            const spot = dots(px, py, u.halftone[1], clamp01((0.55 - lum) / 0.55) * (1 - 0.6 * gentle)) * u.halftone[0];
+            for (let i = 0; i < 3; i++) c[i] = mix(c[i], c[i] * 0.4, spot);
           }
         } else if (u.art === ART_CODES.anime) {
-          const broad = mix(lum, ringLum(uvx, uvy, 5 * scale), 0.5) + 0.06 * face;
-          const lit = smoothstep(0.42, 0.5, broad);
-          const mid = smoothstep(0.3, 0.38, broad);
-          const target = clamp01(mix(mix(broad * 0.8 + 0.03, 0.56, mid), 0.82, lit) + (broad - 0.5) * 0.12);
+          const target = lum + (stepped(4, 0.08) - lum) * (1 - 0.6 * gentle);
+          own.set(c);
           relight(c, lum, target);
-          const more = vivid(c, u.saturation);
-          for (let i = 0; i < 3; i++) c[i] = clamp01(mix(target, c[i], more));
-          const shadow = [0.96, 0.92, 1.05];
-          for (let i = 0; i < 3; i++) c[i] = mix(c[i], c[i] * (shadow[i] as number), mid * (1 - lit));
-          let glow = 0;
-          for (const [dx, dy] of ring) glow += Math.max(lumAt(uvx + (dx * 7 * scale) / w, uvy + (dy * 7 * scale) / h) - 0.72, 0);
+          for (let i = 0; i < 3; i++) c[i] = mix(c[i], own[i], gentle * 0.3);
+          lum = light(c[0], c[1], c[2]);
+          const more = vivid(c, u.saturation - 0.35 * gentle);
+          // bright and airy, but skin is not to be lightened
+          for (let i = 0; i < 3; i++) {
+            const plain = clamp01(mix(lum, c[i], more));
+            c[i] = mix(Math.pow(1 - (1 - plain) * 0.93, 0.9), plain, gentle * 0.7);
+          }
+          // the anime colour script: violet shadows, warm lights
+          const shade = (1 - smoothstep(0.22, 0.62, lum)) * 0.85 * (1 - gentle);
+          const warm = smoothstep(0.55, 0.85, lum);
+          for (let i = 0; i < 3; i++) c[i] = clamp01(mix(c[i], c[i] * ([0.8, 0.74, 1.12][i] as number) + ([0.03, 0, 0.09][i] as number), shade) + ([0.07, 0.035, -0.02][i] as number) * warm);
+          const glow = Math.min(0.25, Math.max(0, (lightOf(broad, uvx, uvy) - 0.68) * 0.9));
           const air = [0.86, 0.93, 1];
           for (let i = 0; i < 3; i++) {
-            const lifted = 1 - (1 - clamp01(c[i])) * (0.96 - Math.min(glow * 0.12, 0.3));
-            c[i] = mix(lifted, lifted * 0.82 + (air[i] as number) * 0.18, back);
+            const lifted = 1 - (1 - c[i]) * (1 - glow);
+            c[i] = mix(lifted, lifted * 0.85 + (air[i] as number) * 0.15, back);
           }
-          stroke = Math.max(line, outline, detail * 0.8);
+          stroke = line * 0.95;
         } else if (u.art === ART_CODES.watercolour) {
-          const target = mix(lum, toneStep(lum, u.bands), 0.6);
+          const target = stepped(u.bands, 0.3);
           relight(c, lum, target);
           const more = vivid(c, u.saturation);
-          for (let i = 0; i < 3; i++) c[i] = 1 - (1 - clamp01(mix(target, c[i], more))) * 0.86;
-          const ex = (3 * scale) / w;
-          const ey = (3 * scale) / h;
-          const change = Math.abs(lumAt(uvx + ex, uvy) - lumAt(uvx - ex, uvy)) + Math.abs(lumAt(uvx, uvy + ey) - lumAt(uvx, uvy - ey));
-          const pool = 1 - 0.28 * smoothstep(0.03, 0.22, change);
-          const grainy = vnoise(px / (2.5 * scale), py / (2.5 * scale)) * 0.4 + vnoise(px / (23 * scale), py / (23 * scale)) * 0.6;
-          for (let i = 0; i < 3; i++) c[i] = mix(clamp01(c[i] * pool + grainy * 0.06 * (1.1 - target)), 1, back * 0.25) * (paper[i] as number);
-          stroke = Math.max(line * 0.6, outline * 0.35, detail * 0.6);
+          for (let i = 0; i < 3; i++) c[i] = 1 - (1 - clamp01(mix(target, c[i], more))) * 0.82;
+          const grainy = vnoise(px / (2.5 * scale), py / (2.5 * scale)) * 0.035 + vnoise(px / (23 * scale), py / (23 * scale)) * 0.055;
+          const pool = 1 - 0.3 * smoothstep(0.015, 0.09, slope);
+          for (let i = 0; i < 3; i++) c[i] = Math.min(1, mix(clamp01(c[i] + grainy * (1.1 - target)) * pool, 1, back * 0.2) * (paper[i] as number) * 1.04);
+          stroke = line * 0.5;
         } else if (u.art === ART_CODES.oil) {
-          const ex = (1.5 * scale) / w;
-          const ey = (1.5 * scale) / h;
-          const relief = lumAt(uvx - ex, uvy - ey) - lumAt(uvx + ex, uvy + ey);
+          const rx = (1.5 * scale) / w;
+          const ry = (1.5 * scale) / h;
+          const relief = lumAt(uvx - rx, uvy - ry) - lumAt(uvx + rx, uvy + ry);
           const weave = Math.sin((px * 2.1) / scale) * Math.sin((py * 2.1) / scale) * 0.025;
           for (let i = 0; i < 3; i++) c[i] = clamp01((clamp01(mix(lum, c[i], u.saturation)) - 0.5) * 1.12 + 0.5 + Math.min(0.05, Math.max(-0.05, relief * 0.45)) + weave);
           stroke = 0;
         } else if (u.art === ART_CODES.popart) {
-          const target = toneStep(lum, u.bands);
+          const target = softStep(around, u.bands, slope, 0.06);
+          const front = target > 0.74 ? [1, 0.92, 0.35] : target > 0.5 ? [1, 0.5, 0.15] : target > 0.3 ? [0.86, 0.16, 0.44] : [0.12, 0.09, 0.36];
+          const behind = target > 0.74 ? [1, 0.84, 0.14] : target > 0.5 ? [0.25, 0.8, 0.85] : target > 0.3 ? [0.15, 0.35, 0.8] : [0.1, 0.08, 0.3];
           relight(c, lum, target);
           const more = vivid(c, u.saturation);
-          const ground = smoothstep(0.4, 0.6, back);
-          const bold = target > 0.38 ? [1, 0.84, 0.14] : [0.86, 0.16, 0.44];
-          for (let i = 0; i < 3; i++) c[i] = mix(clamp01(mix(target, c[i], more)), bold[i] as number, ground);
+          const ground = smoothstep(0.35, 0.65, back);
+          for (let i = 0; i < 3; i++) c[i] = mix(mix(front[i] as number, behind[i] as number, ground), clamp01(mix(target, c[i], more)), 0.45);
           if (u.halftone[0] > 0) {
-            const spot = dots(px, py, u.halftone[1] * 1.4, mix(clamp01((0.75 - target) / 0.75), 0.3, ground)) * u.halftone[0];
-            for (let i = 0; i < 3; i++) c[i] = mix(c[i], mix(c[i] * 0.45, 1, ground * 0.7), spot);
+            const spot = dots(px, py, u.halftone[1] * 1.4, clamp01((0.75 - target) / 0.75) * (1 - 0.5 * gentle)) * u.halftone[0];
+            for (let i = 0; i < 3; i++) c[i] = mix(c[i], c[i] * 0.45, spot);
           }
         } else if (u.art === ART_CODES.pixel) {
           const cellX = Math.floor(px / block) % 2;
@@ -442,31 +709,31 @@ export function stylePass(base: Float32Array, smooth: Float32Array, ink: Float32
           const steps = Math.max(u.bands - 1, 1);
           // the light and the colour are stepped apart: stepping red, green and blue on their own turns a grey wall into rainbow bands
           const more = vivid(c, u.saturation);
-          const light = Math.floor(lum * steps + 0.5 + dither * (u.ring > 0.5 ? 0.22 * person : 0.15)) / steps;
-          for (let i = 0; i < 3; i++) c[i] = clamp01(light + Math.floor((c[i] - lum) * more * 8 + 0.5) / 8);
-          const tx = (block * 0.33) / w;
-          const ty = (block * 0.33) / h;
-          const crossed = Math.max(inkAt(uvx + tx, uvy + ty), inkAt(uvx - tx, uvy - ty), inkAt(uvx + tx, uvy - ty), inkAt(uvx - tx, uvy + ty));
-          stroke = (Math.max(line, crossed * calmer, outline) < 0.5 ? 0 : 1) * 0.75;
+          const level = Math.floor(lum * steps + 0.5 + dither * (u.ring > 0.5 ? 0.22 * person : 0.15)) / steps;
+          for (let i = 0; i < 3; i++) c[i] = clamp01(level + Math.floor((c[i] - lum) * more * 8 + 0.5) / 8);
+          const bx = (block * 0.33) / w;
+          const by = (block * 0.33) / h;
+          const crossed = Math.max(inkAt(uvx + bx, uvy + by), inkAt(uvx - bx, uvy - by), inkAt(uvx + bx, uvy - by), inkAt(uvx - bx, uvy + by));
+          stroke = (Math.max(line, crossed) < 0.5 ? 0 : 1) * 0.75;
         } else {
           const top = Math.max(c[0], c[1], c[2]);
           const bottom = Math.min(c[0], c[1], c[2]);
-          const across = px / w; // the shader's vUV.x
+          const across = (x + 0.5) / w; // the shader's vUV.x
           const glowing = [0, 1, 2].map((i) => mix(top - bottom > 0.08 ? (c[i] - bottom) / (top - bottom) : mix([0.1, 0.9, 1][i] as number, [1, 0.25, 0.8][i] as number, across), 1, 0.12));
           if (u.art === ART_CODES.neon) {
             let halo = 0;
-            for (let n = 0; n < 8; n++) {
-              const [ax, ay] = ring[n] as readonly [number, number];
-              const [bx, by] = between[n] as readonly [number, number];
-              halo += inkAt(uvx + (ax * 3 * scale) / w, uvy + (ay * 3 * scale) / h) + inkAt(uvx + (bx * 7 * scale) / w, uvy + (by * 7 * scale) / h);
+            // a spiral of places, so that the glow never repeats the line as a second ring
+            for (let n = 0; n < 12; n++) {
+              const turn = n * 2.3999632;
+              const far = Math.sqrt((n + 0.5) / 12) * 9 * scale;
+              halo += inkAt(uvx + (Math.cos(turn) * far) / w, uvy + (Math.sin(turn) * far) / h);
             }
-            halo = clamp01(halo * 0.14) * (0.45 + 0.55 * person);
-            const core = Math.max(line, outline, detail * 0.8);
-            for (let i = 0; i < 3; i++) c[i] = mix(clamp01((paper[i] as number) + c[i] * (0.16 + 0.42 * person) + (glowing[i] as number) * halo * 0.9), mix(glowing[i] as number, line3[i] as number, 0.55), core);
+            halo = clamp01(halo * 0.22);
+            for (let i = 0; i < 3; i++) c[i] = mix(clamp01((paper[i] as number) + c[i] * (0.22 + 0.3 * person) + (glowing[i] as number) * halo * 0.8), mix(glowing[i] as number, line3[i] as number, 0.55), line);
           } else {
-            const shading = u.hatch > 0 ? 0.3 + 0.6 * stripes(px, py, 0.9, 4 * scale + 1, 2 * scale) * u.hatch : 0.5;
-            const fill = smoothstep(0.05, 0.75, lum) * mix(shading, 0.85, face) * (0.07 + 0.93 * person) + 0.06 * person;
-            let amount = Math.max(fill, Math.max(line, outline, detail) * 0.95);
+            const shading = u.hatch > 0 ? 0.3 + 0.6 * smoothstep(0.4, 0.62, strokeOne) * u.hatch : 0.5;
+            const fill = smoothstep(0.05, 0.75, lum) * mix(shading, 0.8, face) * (0.3 + 0.7 * person) + 0.05 * person;
+            let amount = Math.max(fill, line * 0.95);
             amount *= 0.62 + 0.38 * clamp01(vnoise(px / (1.3 * scale), py / (1.3 * scale)) + 0.6);
             const smudge = vnoise(px / (60 * scale), py / (60 * scale)) * 0.025;
             for (let i = 0; i < 3; i++) c[i] = mix((paper[i] as number) + smudge, mix(line3[i] as number, glowing[i] as number, 0.22), clamp01(amount));
@@ -474,40 +741,36 @@ export function stylePass(base: Float32Array, smooth: Float32Array, ink: Float32
           stroke = 0;
         }
       } else if (u.tone < 1.5) {
-        let around = 0;
-        for (let n = 0; n < 8; n++) {
-          const [ax, ay] = ring[n] as readonly [number, number];
-          const [bx, by] = between[n] as readonly [number, number];
-          around += baseAt(uvx + (ax * 5 * scale) / w, uvy + (ay * 5 * scale) / h) + baseAt(uvx + (bx * 2.5 * scale) / w, uvy + (by * 2.5 * scale) / h);
-        }
-        const sketch = Math.pow(clamp01(baseAt(uvx, uvy) / Math.max(around / 16, 0.02)), 2.2);
-        let shade = clamp01((0.78 - lum / paperLum) / 0.78);
-        if (u.hatch > 0) {
-          const angle = u.hatchParams[2] + 0.12;
-          const long = u.hatchParams[0] * 2.6;
-          const wide = Math.max(1.7, u.hatchParams[1] * 1.8);
-          const s1 = strokes(px, py, angle, long, wide);
-          const s2 = strokes(px, py, angle - 1.3, long, wide) * (shade < 0.6 ? 0 : 1);
-          shade *= mix(1, 0.72 + 0.45 * Math.max(s1, s2), u.hatch * (1 - 0.7 * face));
-        }
-        const graphite = clamp01(Math.max((1 - sketch) * 0.9, shade) * (0.35 + 0.65 * person)) * 0.95;
-        for (let i = 0; i < 3; i++) c[i] = mix(paper[i] as number, line3[i] as number, graphite);
+        const gx = Math.max(1, 3 * scale) / w;
+        const gy = Math.max(1, 3 * scale) / h;
+        const around = (baseAt(uvx + gx, uvy + gy) + baseAt(uvx - gx, uvy - gy) + baseAt(uvx + gx, uvy - gy) + baseAt(uvx - gx, uvy + gy)) * 0.25;
+        const fine = clamp01((around - baseAt(uvx, uvy)) * 3);
+        const tone = Math.pow(clamp01((0.9 - lum / paperLum) / 0.9), 1.2) * (1 - 0.15 * face);
+        let graphite = tone * 0.85;
+        if (u.hatch > 0) graphite = tone * Math.min(1.4, Math.max(0, 0.62 + 1.3 * (strokeOne - 0.5))) + smoothstep(0.5, 0.8, tone) * clamp01((strokeTwo - 0.45) * 1.1) * 0.45;
+        graphite = Math.max(graphite, fine * 0.5);
+        for (let i = 0; i < 3; i++) c[i] = mix(paper[i] as number, line3[i] as number, clamp01(graphite) * 0.93);
       } else if (u.tone < 2.5) {
         const rel = clamp01(lum / paperLum);
         let shade = 1 - smoothstep(u.ink - 0.04, u.ink + 0.04, rel);
         if (u.hatch > 0) {
-          const solid = 1 - smoothstep(u.ink * 0.5 - 0.03, u.ink * 0.5 + 0.03, rel);
-          shade = Math.max(solid, shade * stripes(px, py, u.hatchParams[2], u.hatchParams[0], u.hatchParams[1] * 1.5) * u.hatch * (1 - face));
+          const solid = 1 - smoothstep(u.ink * 0.4 - 0.02, u.ink * 0.4 + 0.02, rel);
+          const dense = clamp01((u.ink + 0.06 - rel) / 0.36) * (1 - 0.4 * gentle);
+          const pen = smoothstep(-0.04, 0.04, dense - strokeOne) * smoothstep(0, 0.08, dense);
+          shade = Math.max(solid, pen * u.hatch);
         }
-        for (let i = 0; i < 3; i++) c[i] = mix(paper[i] as number, line3[i] as number, shade * (0.35 + 0.65 * person));
+        for (let i = 0; i < 3; i++) c[i] = mix(paper[i] as number, line3[i] as number, shade);
       } else {
         for (let i = 0; i < 3; i++) c[i] = paper[i] as number;
       }
 
       const on = clamp01(stroke);
       const grain = u.grain > 0 ? (hash21(Math.floor(px / 1.5), Math.floor(py / 1.5)) - 0.5) * u.grain * 0.14 : 0;
+      const [letter, ring] = captionAt((x + 0.5) / w, (y + 0.5) / h);
       const o = (y * width + x) * 4;
-      for (let i = 0; i < 3; i++) out[o + i] = Math.round(clamp01(clamp01(mix(c[i], line3[i] as number, on)) + grain) * 255);
+      // burned-in captions are white, so no tint of the picture comes with them
+      const kept = letter > 0 ? lightOf(base, (x + 0.5) / w, (y + 0.5) / h) : 0;
+      for (let i = 0; i < 3; i++) out[o + i] = Math.round(clamp01(mix(mix(clamp01(clamp01(mix(c[i], line3[i] as number, on)) + grain), 0.06, ring * 0.75), kept, letter)) * 255);
       out[o + 3] = 255;
     }
   }
@@ -516,7 +779,15 @@ export function stylePass(base: Float32Array, smooth: Float32Array, ink: Float32
 
 /** The whole restyle of one picture. `rgba` has `width * height * 4` bytes; the result has the same size. */
 export function restylePixels(rgba: ArrayLike<number>, width: number, height: number, u: RestyleUniforms, guide?: GuidePicture): Uint8ClampedArray {
-  const base = levelsPass(rgba, width, height, u.levels);
-  const smooth = smoothing(base, width, height, u);
-  return stylePass(base, smooth, linesPass(base, smooth, width, height, u), guide, width, height, u);
+  const paint = paintNumbers(u);
+  const base: Plane = { data: levelsPass(rgba, width, height, u.levels), width, height, channels: 3 };
+  const size = workSize(width, height);
+  const small = halfPass(base, size.width, size.height);
+  const tensor = softPass(softPass(tensorPass(small), 1, 0), 0, 1);
+  let painted = small;
+  for (const radius of paint.radii) painted = paintPass(painted, tensor, radius);
+  const broad = softPass(softPass(halfPass(painted, Math.max(1, Math.round(size.width / 4)), Math.max(1, Math.round(size.height / 4))), 1, 0), 0, 1);
+  const full = fullPass(painted, small, base, broad, paint.painted, paint.punch, u.scale);
+  const lines = linesPass(dogPass(full, base, tensor, paint.lineSigma), tensor, u, paint.strokes, Math.max(1, paint.lineSigma), full);
+  return stylePass(base, full, lines, broad, guide, u);
 }

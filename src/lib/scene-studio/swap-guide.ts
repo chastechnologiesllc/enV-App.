@@ -148,6 +148,35 @@ function motion(a: Float32Array, b: Float32Array): number {
   return sum / (a.length / 2) / Math.max(1e-6, faceBox(a).width);
 }
 
+/** The longest miss, in seconds, that is taken to be the detector blinking rather than someone leaving. */
+const BLINK = 0.3;
+
+/**
+ * Quick movement makes the detectors miss a moment now and then, and the look would flicker with it. A face seen just before
+ * and again just after is carried across; a hole in the person mask is closed where the moments either side both saw someone
+ * (so a person who has moved is not smeared).
+ */
+function fillGaps(samples: Sample[]): void {
+  for (let k = 1; k < samples.length - 1; k++) {
+    const last = samples[k - 1];
+    last.faces.forEach((face, i) => {
+      if (matchFaces(last.faces, samples[k].faces)[i] >= 0) return;
+      for (let j = k + 1; j < samples.length && samples[j].t - last.t <= BLINK; j++) {
+        const found = matchFaces(last.faces, samples[j].faces)[i];
+        if (found < 0) continue;
+        samples[k].faces = [...samples[k].faces, blendFace(face, samples[j].faces[found], (samples[k].t - last.t) / (samples[j].t - last.t))];
+        return;
+      }
+    });
+  }
+  const masks = samples.map((s) => s.mask);
+  for (let k = 1; k < samples.length - 1; k++) {
+    const [a, b, c] = [masks[k - 1], masks[k], masks[k + 1]];
+    if (!a || !b || !c || a.length !== b.length || c.length !== b.length || samples[k + 1].t - samples[k - 1].t > BLINK) continue;
+    samples[k].mask = b.map((v, i) => Math.max(v, Math.min(a[i], c[i])));
+  }
+}
+
 export class GuideStore {
   private readonly files = new Map<string, Track>();
 
@@ -175,6 +204,7 @@ export class GuideStore {
       const later = matchFaces(seen[k], seen[k + 1]);
       samples[k].faces = seen[k].filter((_, i) => earlier[i] >= 0 || later[i] >= 0);
     }
+    fillGaps(samples);
     const before = samples.map((s) => s.faces);
     for (let k = 1; k < samples.length - 1; k++) {
       const earlier = matchFaces(before[k], before[k - 1]);

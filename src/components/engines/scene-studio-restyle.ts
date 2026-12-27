@@ -11,11 +11,12 @@ import { faceShapes } from "@/lib/scene-studio/face-art";
 import type { FaceShape, Point, Rgb } from "@/lib/scene-studio/face-art";
 import { restylePixels } from "@/lib/scene-studio/restyle-cpu";
 import type { GuidePicture } from "@/lib/scene-studio/restyle-cpu";
-import { ART_CODES } from "@/lib/scene-studio/restyle-plan";
+import { ART_CODES, paintNumbers, workSize } from "@/lib/scene-studio/restyle-plan";
 import type { FaceLook, RestyleUniforms } from "@/lib/scene-studio/restyle-plan";
 import {
-  RESTYLE_BLUR_SHADER, RESTYLE_BLUR_UNIFORMS, RESTYLE_DOG_H_SHADER, RESTYLE_DOG_H_UNIFORMS, RESTYLE_DOG_V_SHADER, RESTYLE_DOG_V_UNIFORMS,
-  RESTYLE_PREP_SHADER, RESTYLE_PREP_UNIFORMS, RESTYLE_SMOOTH_SHADER, RESTYLE_SMOOTH_UNIFORMS, RESTYLE_STYLE_SHADER, RESTYLE_STYLE_UNIFORMS, RESTYLE_VERTEX_SHADER,
+  RESTYLE_ABS_SHADER, RESTYLE_ABS_UNIFORMS, RESTYLE_DOG_SHADER, RESTYLE_DOG_UNIFORMS, RESTYLE_HALF_SHADER, RESTYLE_HALF_UNIFORMS, RESTYLE_LINES_SHADER,
+  RESTYLE_LINES_UNIFORMS, RESTYLE_PREP_SHADER, RESTYLE_PREP_UNIFORMS, RESTYLE_SMOOTH_SHADER, RESTYLE_SMOOTH_UNIFORMS, RESTYLE_SOFT_SHADER,
+  RESTYLE_SOFT_UNIFORMS, RESTYLE_STYLE_SHADER, RESTYLE_STYLE_UNIFORMS, RESTYLE_TENSOR_SHADER, RESTYLE_TENSOR_UNIFORMS, RESTYLE_VERTEX_SHADER,
 } from "@/lib/scene-studio/restyle-shader";
 import { FACE_OVAL, facePoints } from "@/lib/scene-studio/swap-guide";
 
@@ -39,14 +40,19 @@ interface Program {
 interface Gpu {
   gl: WebGLRenderingContext;
   canvas: HTMLCanvasElement;
-  programs: Record<"prep" | "kuwahara" | "blur" | "dogH" | "dogV" | "style", Program>;
-  textures: Record<"source" | "base" | "ping" | "pong" | "dog" | "ink" | "guide", WebGLTexture>;
+  programs: Record<"prep" | "half" | "tensor" | "soft" | "smooth" | "abs" | "dog" | "lines" | "style", Program>;
+  /** `FULL` ones are the picture's size, `WORK` ones half of it, `BROAD` ones an eighth; `source` and `guide` are uploaded. */
+  textures: Record<"source" | "guide" | (typeof FULL)[number] | (typeof WORK)[number] | (typeof BROAD)[number], WebGLTexture>;
   frame: WebGLFramebuffer;
   buffer: WebGLBuffer;
   size: string;
 }
 
 type Source = CanvasImageSource & { width: number; height: number };
+
+const FULL = ["base", "abs", "dog", "lines"] as const;
+const WORK = ["small", "tensorA", "tensorB", "paintA", "paintB"] as const;
+const BROAD = ["broadA", "broadB"] as const;
 
 function compile(gl: WebGLRenderingContext, vertex: string, fragment: string, names: readonly string[]): Program | null {
   const make = (type: number, text: string): WebGLShader | null => {
@@ -101,13 +107,16 @@ function createGpu(): Gpu | null {
   const make = (fragment: string, names: readonly string[]) => compile(gl, RESTYLE_VERTEX_SHADER, fragment, names);
   const programs = {
     prep: make(RESTYLE_PREP_SHADER, RESTYLE_PREP_UNIFORMS),
-    kuwahara: make(RESTYLE_SMOOTH_SHADER, RESTYLE_SMOOTH_UNIFORMS),
-    blur: make(RESTYLE_BLUR_SHADER, RESTYLE_BLUR_UNIFORMS),
-    dogH: make(RESTYLE_DOG_H_SHADER, RESTYLE_DOG_H_UNIFORMS),
-    dogV: make(RESTYLE_DOG_V_SHADER, RESTYLE_DOG_V_UNIFORMS),
+    half: make(RESTYLE_HALF_SHADER, RESTYLE_HALF_UNIFORMS),
+    tensor: make(RESTYLE_TENSOR_SHADER, RESTYLE_TENSOR_UNIFORMS),
+    soft: make(RESTYLE_SOFT_SHADER, RESTYLE_SOFT_UNIFORMS),
+    smooth: make(RESTYLE_SMOOTH_SHADER, RESTYLE_SMOOTH_UNIFORMS),
+    abs: make(RESTYLE_ABS_SHADER, RESTYLE_ABS_UNIFORMS),
+    dog: make(RESTYLE_DOG_SHADER, RESTYLE_DOG_UNIFORMS),
+    lines: make(RESTYLE_LINES_SHADER, RESTYLE_LINES_UNIFORMS),
     style: make(RESTYLE_STYLE_SHADER, RESTYLE_STYLE_UNIFORMS),
   };
-  const textures = { source: texture(gl), base: texture(gl), ping: texture(gl), pong: texture(gl), dog: texture(gl), ink: texture(gl), guide: texture(gl) };
+  const textures = Object.fromEntries(["source", "guide", ...FULL, ...WORK, ...BROAD].map((name) => [name, texture(gl)]));
   const frame = gl.createFramebuffer();
   const buffer = gl.createBuffer();
   if (Object.values(programs).some((p) => !p) || Object.values(textures).some((t) => !t) || !frame || !buffer) return null;
@@ -205,20 +214,27 @@ export class Restyler {
     const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
     if (width > limit || height > limit) return false;
     const { programs, textures } = gpu;
+    const paint = paintNumbers(u);
+    const work = workSize(width, height);
+    const broad = { width: Math.max(1, Math.round(work.width / 4)), height: Math.max(1, Math.round(work.height / 4)) };
     const size = `${width}x${height}`;
     if (gpu.size !== size) {
       gpu.canvas.width = width;
       gpu.canvas.height = height;
-      for (const t of [textures.base, textures.ping, textures.pong, textures.dog, textures.ink]) {
-        gl.bindTexture(gl.TEXTURE_2D, t);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      }
+      const give = (names: readonly (keyof Gpu["textures"])[], w: number, h: number): void => {
+        for (const name of names) {
+          gl.bindTexture(gl.TEXTURE_2D, textures[name]);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        }
+      };
+      give(FULL, width, height);
+      give(WORK, work.width, work.height);
+      give(BROAD, broad.width, broad.height);
       gl.bindFramebuffer(gl.FRAMEBUFFER, gpu.frame);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, textures.base, 0);
       if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return false;
       gpu.size = size;
     }
-    gl.viewport(0, 0, width, height);
     gl.bindBuffer(gl.ARRAY_BUFFER, gpu.buffer);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -230,10 +246,11 @@ export class Restyler {
     if (guide) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, guide.width, guide.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array((guide.data as Uint8ClampedArray).buffer, (guide.data as Uint8ClampedArray).byteOffset, guide.width * guide.height * 4));
     else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 0, 0, 255]));
 
-    // one pass: `inputs` are sampled, the result goes into `into` (or onto the canvas)
-    const run = (program: Program, into: WebGLTexture | null, inputs: WebGLTexture[], set: (u: Program["uniforms"]) => void): void => {
+    // one pass: `inputs` are sampled, the result (`to` in size) goes into `into`, or onto the canvas
+    const run = (program: Program, into: WebGLTexture | null, to: { width: number; height: number }, inputs: WebGLTexture[], set: (u: Program["uniforms"]) => void): void => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, into ? gpu.frame : null);
       if (into) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, into, 0);
+      gl.viewport(0, 0, to.width, to.height);
       gl.useProgram(program.program);
       inputs.forEach((t, i) => {
         gl.activeTexture(gl.TEXTURE0 + i);
@@ -244,41 +261,63 @@ export class Restyler {
       set(program.uniforms);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
+    const full = { width, height };
+    const step = (x: number, y: number) => (a: Program["uniforms"]) => gl.uniform2f(a.uStep, x, y);
+    // a plain soft blur, across and then down, through a second texture of the same size
+    const soften = (at: WebGLTexture, spare: WebGLTexture, to: { width: number; height: number }): void => {
+      run(programs.soft, spare, to, [at], step(1 / to.width, 0));
+      run(programs.soft, at, to, [spare], step(0, 1 / to.height));
+    };
 
-    run(programs.prep, textures.base, [textures.source], (a) => gl.uniform3f(a.uLevels, u.levels[0], u.levels[1], u.levels[2]));
-    let smooth = textures.base;
-    if (u.radius >= 0.5 && u.art === ART_CODES.oil) {
-      run(programs.kuwahara, textures.ping, [textures.base], (a) => {
-        gl.uniform2f(a.uSize, width, height);
-        gl.uniform1f(a.uRadius, u.radius);
+    run(programs.prep, textures.base, full, [textures.source], (a) => gl.uniform3f(a.uLevels, u.levels[0], u.levels[1], u.levels[2]));
+    // the painting is worked out on a smaller copy, along the flow of its edges
+    run(programs.half, textures.small, work, [textures.base], step(0.25 / work.width, 0.25 / work.height));
+    run(programs.tensor, textures.tensorA, work, [textures.small], (a) => gl.uniform2f(a.uSize, work.width, work.height));
+    soften(textures.tensorA, textures.tensorB, work);
+    let painted = textures.small;
+    paint.radii.forEach((radius, pass) => {
+      const into = pass % 2 ? textures.paintB : textures.paintA;
+      run(programs.smooth, into, work, [painted, textures.tensorA], (a) => {
+        gl.uniform1i(a.uTensor, 1);
+        gl.uniform2f(a.uSize, work.width, work.height);
+        gl.uniform1f(a.uRadius, radius);
       });
-      smooth = textures.ping;
-    } else if (u.radius >= 0.5) {
-      for (let pass = 0; pass < u.passes; pass++) {
-        const across = (x: number, y: number) => (a: Program["uniforms"]) => {
-          gl.uniform2f(a.uStep, x, y);
-          gl.uniform1f(a.uRadius, u.radius);
-          gl.uniform1f(a.uRange, u.range);
-        };
-        run(programs.blur, textures.ping, [smooth], across(u.stride / width, 0));
-        run(programs.blur, textures.pong, [textures.ping], across(0, u.stride / height));
-        smooth = textures.pong;
-      }
-    }
-    run(programs.dogH, textures.dog, [textures.base, smooth], (a) => {
-      gl.uniform1i(a.uSmooth, 1);
-      gl.uniform2f(a.uStep, 1 / width, 0);
-      gl.uniform1f(a.uSigma, u.sigma);
+      painted = into;
     });
-    run(programs.dogV, textures.ink, [textures.dog], (a) => {
-      gl.uniform2f(a.uStep, 0, 1 / height);
-      gl.uniform1f(a.uSigma, u.sigma);
+    run(programs.half, textures.broadA, broad, [painted], step(0.25 / broad.width, 0.25 / broad.height));
+    soften(textures.broadA, textures.broadB, broad);
+    run(programs.abs, textures.abs, full, [painted, textures.small, textures.base, textures.broadA], (a) => {
+      gl.uniform1i(a.uSmall, 1);
+      gl.uniform1i(a.uBase, 2);
+      gl.uniform1i(a.uBroad, 3);
+      gl.uniform2f(a.uSize, width, height);
+      gl.uniform2f(a.uSmallSize, work.width, work.height);
+      gl.uniform1f(a.uPunch, paint.punch);
+      gl.uniform1f(a.uScale, u.scale);
+      gl.uniform1f(a.uMode, paint.painted ? 1 : 0);
+    });
+    // lines: across each edge, then gathered along it
+    run(programs.dog, textures.dog, full, [textures.abs, textures.base, textures.tensorA], (a) => {
+      gl.uniform1i(a.uBase, 1);
+      gl.uniform1i(a.uTensor, 2);
+      gl.uniform2f(a.uSize, width, height);
+      gl.uniform1f(a.uSigma, paint.lineSigma);
+    });
+    run(programs.lines, textures.lines, full, [textures.dog, textures.tensorA, textures.abs], (a) => {
+      gl.uniform1i(a.uTensor, 1);
+      gl.uniform1i(a.uCaption, 2);
+      gl.uniform2f(a.uSize, width, height);
+      gl.uniform1f(a.uStep, Math.max(1, paint.lineSigma));
       gl.uniform4f(a.uEdge, u.edge[0], u.edge[1], u.edge[2], u.edge[3]);
+      gl.uniform1f(a.uStroke, paint.strokes ? 1 : 0);
+      gl.uniform1f(a.uScale, u.scale);
+      gl.uniform2f(a.uSeed, u.phase[0], u.phase[1]);
     });
-    run(programs.style, null, [smooth, textures.ink, textures.guide, textures.base], (b) => {
+    run(programs.style, null, full, [textures.abs, textures.lines, textures.guide, textures.base, textures.broadA], (b) => {
       gl.uniform1i(b.uLines, 1);
       gl.uniform1i(b.uGuide, 2);
       gl.uniform1i(b.uBase, 3);
+      gl.uniform1i(b.uBroad, 4);
       gl.uniform2f(b.uSize, width, height);
       gl.uniform1f(b.uTone, u.tone);
       gl.uniform1f(b.uArt, u.art);
@@ -286,7 +325,6 @@ export class Restyler {
       gl.uniform1f(b.uSaturation, u.saturation);
       gl.uniform3f(b.uLineColour, u.lineColour[0], u.lineColour[1], u.lineColour[2]);
       gl.uniform1f(b.uHatch, u.hatch);
-      gl.uniform4f(b.uHatchParams, u.hatchParams[0], u.hatchParams[1], u.hatchParams[2], u.hatchParams[3]);
       gl.uniform2f(b.uHalftone, u.halftone[0], u.halftone[1]);
       gl.uniform3f(b.uPaperColour, u.paperColour[0], u.paperColour[1], u.paperColour[2]);
       gl.uniform1f(b.uGrain, u.grain);
@@ -295,6 +333,7 @@ export class Restyler {
       gl.uniform1f(b.uInk, u.ink);
       gl.uniform1f(b.uScale, u.scale);
       gl.uniform1f(b.uRing, u.ring);
+      gl.uniform4f(b.uEdge, u.edge[0], u.edge[1], u.edge[2], u.edge[3]);
     });
     gl.activeTexture(gl.TEXTURE0);
     return !gl.isContextLost();
@@ -319,12 +358,10 @@ export class Restyler {
         size: [w, h],
         radius: Math.min(u.radius, 1),
         passes: Math.min(u.passes, 1),
-        stride: 1,
         sigma: Math.max(0.9, u.sigma * shrink),
         scale: u.scale * shrink,
         ring: u.ring * shrink,
         edge: [u.edge[0], u.edge[1], u.edge[2], Math.max(1, u.edge[3] * shrink)],
-        hatchParams: [Math.max(3, u.hatchParams[0] * shrink), Math.max(1, u.hatchParams[1] * shrink), u.hatchParams[2], u.hatchParams[3]],
         halftone: [u.halftone[0], Math.max(4, u.halftone[1] * shrink)],
         wobble: [u.wobble[0] * shrink, u.wobble[1] * shrink],
       };

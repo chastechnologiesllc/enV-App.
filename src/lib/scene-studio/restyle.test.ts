@@ -14,7 +14,7 @@ import { restylePixels, smoothPass } from "./restyle-cpu.ts";
 import { MAX_SMOOTH_RADIUS, pickRestyle, planRestyle, restyleKey, restyleStamp, restyleUniforms } from "./restyle-plan.ts";
 import type { RestyleUniforms } from "./restyle-plan.ts";
 import { requestedLook, storyLook, withStoryLook } from "./restyle-words.ts";
-import { RESTYLE_SMOOTH_SHADER, RESTYLE_SMOOTH_UNIFORMS, RESTYLE_STYLE_SHADER, RESTYLE_STYLE_UNIFORMS, RESTYLE_VERTEX_SHADER } from "./restyle-shader.ts";
+import * as shaders from "./restyle-shader.ts";
 import { drawAt, planSequence } from "./sequence-plan.ts";
 import { validateScene } from "./validate.ts";
 
@@ -116,7 +116,9 @@ test("line: a flat picture becomes plain paper, a boundary becomes a dark line",
   assert.deepEqual(pixelAt(blank, w, 24, 24), [255, 255, 255]);
   const half = picture(w, h, (x) => (x < w / 2 ? [30, 30, 30] : [230, 230, 230]));
   const drawn = restylePixels(half, w, h, u);
-  assert.ok(pixelAt(drawn, w, 24, 24)[0] < 80, `line at the boundary ${pixelAt(drawn, w, 24, 24)}`);
+  // the stroke lies along the dark side of the boundary
+  const across = [21, 22, 23, 24].map((x) => pixelAt(drawn, w, x, 24)[0]);
+  assert.ok(Math.min(...across) < 80, `line at the boundary ${across}`);
   assert.deepEqual(pixelAt(drawn, w, 6, 24), [255, 255, 255]);
   assert.deepEqual(pixelAt(drawn, w, 42, 24), [255, 255, 255]);
 });
@@ -157,6 +159,60 @@ test("ink is solid, then pen strokes, then paper; cartoon steps the light into b
   assert.ok(mean(0, 16) < mean(24, 40) && mean(24, 40) < mean(48, 64), `${mean(0, 16)} ${mean(24, 40)} ${mean(48, 64)}`);
 });
 
+test("gentle shading is left without rings or lines", () => {
+  const w = 96;
+  const h = 96;
+  const ball = picture(w, h, (x, y) => {
+    const v = Math.round(200 - Math.hypot(x - 48, y - 48) * 1.1);
+    return [v, v, v];
+  });
+  for (const style of ["cartoon", "anime", "line"] as const) {
+    const out = restylePixels(ball, w, h, steady(uniformsFor({ style, paper: "none" }, w, h)));
+    let worst = 0;
+    for (let y = 8; y < h - 8; y++) for (let x = 8; x < w - 9; x++) worst = Math.max(worst, Math.abs(out[(y * w + x) * 4] - out[(y * w + x + 1) * 4]));
+    assert.ok(worst <= 14, `${style}: a step of ${worst} between neighbours`);
+  }
+});
+
+test("brown skin of every depth stays brown in the colour looks", () => {
+  const w = 32;
+  const h = 32;
+  for (const skin of [[58, 36, 28], [104, 66, 48], [168, 116, 88], [226, 184, 158]] as Array<[number, number, number]>) {
+    for (const style of ["cartoon", "anime", "flat", "comic"] as const) {
+      const out = restylePixels(picture(w, h, () => skin), w, h, steady(uniformsFor({ style, lines: 0 }, w, h)));
+      const [r, g, b] = pixelAt(out, w, 17, 17);
+      assert.ok(r > g && g >= b - 6, `${style} ${skin}: ${r},${g},${b}`);
+      assert.ok(Math.abs(r - skin[0]) < 48, `${style} ${skin}: ${r},${g},${b} is not much lighter or darker`);
+    }
+  }
+});
+
+test("burned-in captions are kept as they were, a plain black and white edge is not", () => {
+  const w = 96;
+  const h = 96;
+  // white letter strokes with dark outlines on a mid ground, against one straight edge
+  const letters = picture(w, h, (x, y) => (y < 30 || y >= 66 ? [120, 120, 120] : x % 8 < 4 ? [250, 250, 250] : [15, 15, 15]));
+  const edge = picture(w, h, (x) => (x < w / 2 ? [15, 15, 15] : [250, 250, 250]));
+  // the reach of the caption finder as on a full-height picture
+  const u = { ...steady(uniformsFor({ style: "line", paper: "kraft" }, w, h)), scale: 1 };
+  const kept = restylePixels(letters, w, h, u);
+  for (const x of [41, 45, 49, 53]) assert.ok(Math.abs(kept[(48 * w + x) * 4] - letters[(48 * w + x) * 4]) < 30, `letters at ${x}: ${pixelAt(kept, w, x, 48)}`);
+  const drawn = restylePixels(edge, w, h, u);
+  assert.notDeepEqual(pixelAt(drawn, w, 49, 48), [250, 250, 250], "the light side is paper, not the photo");
+});
+
+test("a subtitle without an outline, over a mid ground, stays readable", () => {
+  const w = 96;
+  const h = 96;
+  // thin white strokes straight on a sand colour, as in a subtitle that has only a soft shadow
+  const letters = picture(w, h, (x, y) => (y >= 30 && y < 66 && x >= 20 && x < 76 && x % 10 < 4 ? [246, 244, 240] : [176, 140, 108]));
+  const u = { ...steady(uniformsFor({ style: "line", paper: "kraft" }, w, h)), scale: 1 };
+  const out = restylePixels(letters, w, h, u);
+  assert.ok(out[(48 * w + 41) * 4] > 225, `the stroke stays white: ${pixelAt(out, w, 41, 48)}`);
+  // the ground right beside a stroke is darkened, the same ground away from the lettering is not
+  assert.ok(out[(48 * w + 44) * 4] < out[(8 * w + 44) * 4] - 40, `ring ${pixelAt(out, w, 44, 48)} against ${pixelAt(out, w, 44, 8)}`);
+});
+
 test("comic prints dots in the shadows and none in the light", () => {
   const w = 60;
   const h = 60;
@@ -177,9 +233,12 @@ test("the same picture and frame always redraw the same", () => {
 });
 
 test("the shaders declare every uniform the renderer sets and run on WebGL 1 (no version line)", () => {
-  for (const name of RESTYLE_SMOOTH_UNIFORMS) assert.ok(`${RESTYLE_VERTEX_SHADER}${RESTYLE_SMOOTH_SHADER}`.includes(name), name);
-  for (const name of RESTYLE_STYLE_UNIFORMS) assert.ok(`${RESTYLE_VERTEX_SHADER}${RESTYLE_STYLE_SHADER}`.includes(name), name);
-  for (const text of [RESTYLE_VERTEX_SHADER, RESTYLE_SMOOTH_SHADER, RESTYLE_STYLE_SHADER]) {
+  const passes = Object.entries(shaders)
+    .filter(([name]) => name.endsWith("_SHADER") && name !== "RESTYLE_VERTEX_SHADER")
+    .map(([name, text]) => [String(text), (shaders as Record<string, unknown>)[name.replace("_SHADER", "_UNIFORMS")] as readonly string[]] as const);
+  assert.equal(passes.length, 9);
+  for (const [text, uniforms] of passes) {
+    for (const name of uniforms) assert.ok(`${shaders.RESTYLE_VERTEX_SHADER}${text}`.includes(name), name);
     assert.ok(!text.includes("#version"));
     assert.equal(text.split("{").length, text.split("}").length, "balanced braces");
   }

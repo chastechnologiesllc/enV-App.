@@ -103,3 +103,33 @@ test("points found on a cut land in the right place on the whole picture", () =>
   const back = fromCut(Float32Array.of(0, 0, 0.5, 1), { x: 0.25, y: 0.5, width: 0.5, height: 0.25 });
   assert.deepEqual(Array.from(back), [0.25, 0.5, 0.5, 0.75]);
 });
+
+test("a face missed for a moment in quick movement is carried across, one that has left is not", () => {
+  const store = new GuideStore();
+  const other = face(0.8, 0.4);
+  store.add("clip", 0, [face(0.30, 0.4), other], null);
+  store.add("clip", 0.067, [face(0.32, 0.4), other], null);
+  store.add("clip", 0.133, [other], null);
+  store.add("clip", 0.2, [face(0.36, 0.4), other], null);
+  store.add("clip", 0.267, [face(0.38, 0.4), other], null);
+  store.add("clip", 0.333, [other], null);
+  store.add("clip", 0.4, [other], null);
+  store.finish("clip");
+  assert.equal(store.at("clip", 0.133)?.faces.length, 2, "filled in");
+  assert.equal(store.at("clip", 0.4)?.faces.length, 1, "gone for good");
+});
+
+test("a hole in the person mask for one moment is closed, a person who moved is not smeared", () => {
+  const store = new GuideStore();
+  const at = (from: number) => new Uint8Array(10).map((_, i) => (i >= from && i < from + 3 ? 255 : 0));
+  store.add("still", 0, [], at(2));
+  store.add("still", 0.067, [], new Uint8Array(10));
+  store.add("still", 0.133, [], at(2));
+  store.finish("still");
+  assert.deepEqual(store.at("still", 0.067)?.mask, at(2));
+  store.add("moving", 0, [], at(0));
+  store.add("moving", 0.067, [], at(3));
+  store.add("moving", 0.133, [], at(6));
+  store.finish("moving");
+  assert.deepEqual(store.at("moving", 0.067)?.mask, at(3));
+});

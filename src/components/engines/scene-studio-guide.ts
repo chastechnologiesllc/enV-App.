@@ -12,9 +12,10 @@ import { FACE_POINTS, GuideStore, autoLevels, fromCut, guideRequests, headCuts }
 import type { GuideRequest } from "@/lib/scene-studio/swap-guide";
 
 /** Moments of a clip looked at each second, and the most in all (the places in between are blended). */
-const RATE = 10;
-const MOST = 1500;
-const LOW_MOST = 500;
+// often enough to follow quick hands and heads; the totals cover the same length of video as ten a second did
+const RATE = 15;
+const MOST = 2250;
+const LOW_MOST = 750;
 /** The longer side of the picture the detectors are given. */
 const LONG_SIDE = 768;
 const LOW_LONG_SIDE = 512;
@@ -259,7 +260,8 @@ export async function prepareGuides(options: PrepareGuideOptions): Promise<Prepa
     if (people.size > 0) {
       try {
         onProgress?.("Face finder, first time only…");
-        persons = await open(PERSON_DETECTOR, { modelSelection: 1, selfieMode: false });
+        // the square model: the landscape one squashes an upright phone video and misses people
+        persons = await open(PERSON_DETECTOR, { modelSelection: 0, selfieMode: false });
         faces = await open(FACE_DETECTOR, { maxNumFaces: mostFaces, refineLandmarks: false, selfieMode: false, minDetectionConfidence: 0.4, minTrackingConfidence: 0.4 });
       } catch (error) {
         if (signal?.aborted) throw error;
