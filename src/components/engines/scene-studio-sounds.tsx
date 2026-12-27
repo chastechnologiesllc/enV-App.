@@ -1,13 +1,16 @@
 /**
- * The built-in sound library picker: search 1,070 sounds by what they are
+ * The built-in sound library picker: search the library by what sounds are
  * ("door creak", "cheerful music", "rain", "whoosh"), listen, then add one to
  * the scene. Adding writes the library id into the scene JSON (an audio track
  * for music/effects, or a beat sound when a sequence is showing), so the same
  * scene works for the user, the AI Director and the native readers.
+ *
+ * This is an embeddable panel, not a full-screen dialog: it renders inside
+ * the Voice & Sounds card (the mic button's popup), so voice and sounds
+ * share one card at one size.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Music, Play, Plus, Search, Volume2, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import {
   SCENE_STUDIO_SOUND_COUNT,
   fetchSceneStudioSound,
@@ -24,8 +27,7 @@ function KindIcon({ kind }: { kind: SceneStudioSoundEntry["kind"] }) {
   return kind === "music" ? <Music {...props} /> : <Volume2 {...props} />;
 }
 
-export function SoundLibraryPicker({ onClose, onAdd }: {
-  onClose: () => void;
+export function SoundLibraryPicker({ onAdd }: {
   /** Add this sound to the scene (the engine writes the JSON). */
   onAdd: (sound: SceneStudioSoundEntry) => void;
 }) {
@@ -66,15 +68,8 @@ export function SoundLibraryPicker({ onClose, onAdd }: {
   };
 
   return (
-    <section role="dialog" aria-modal="true" aria-label="Built-in sounds" className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4" onClick={onClose}>
-      <div className="max-h-[88vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-2xl border border-border bg-surface p-4 shadow-2xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-base font-semibold text-fg">Built-in sounds</h3>
-          <span className="text-xs text-muted">{SCENE_STUDIO_SOUND_COUNT} sounds · music, effects &amp; voices</span>
-          <Button size="sm" variant="ghost" className="h-9 w-9 shrink-0 p-0" aria-label="Close sounds" onClick={onClose}>
-            <X className="size-5" />
-          </Button>
-        </div>
+    <div className="w-full min-w-0 space-y-3" aria-label="Built-in sounds">
+        <p className="text-xs text-muted">{SCENE_STUDIO_SOUND_COUNT} built-in sounds · music, effects &amp; voices. Search, listen, then add one to the scene.</p>
 
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
@@ -144,7 +139,6 @@ export function SoundLibraryPicker({ onClose, onAdd }: {
           <code className="text-fg">{"{ \"sound\": \"sound/music_bgm_carefree\" }"}</code> on a beat, or{" "}
           <code className="text-fg">{"{ \"asset\": \"sound/...\", \"loop\": true }"}</code> as an audio track.
         </p>
-      </div>
-    </section>
+    </div>
   );
 }

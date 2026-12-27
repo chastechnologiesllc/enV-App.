@@ -632,7 +632,7 @@ export function SceneStudioEngine() {
   const [buildAttempt, setBuildAttempt] = useState(0);
   const [attachmentMenuOpen, setAttachmentMenuOpen] = useState(false);
   const [voiceMenuOpen, setVoiceMenuOpen] = useState(false);
-  const [soundPickerOpen, setSoundPickerOpen] = useState(false);
+  const [voiceCardTab, setVoiceCardTab] = useState<"voice" | "sounds">("voice");
   const [expandedPreviewOpen, setExpandedPreviewOpen] = useState(false);
   const [preparingBuild, setPreparingBuild] = useState(false);
   const [composerVoiceState, setComposerVoiceState] = useState<VoiceState | null>(null);
@@ -1491,6 +1491,7 @@ export function SceneStudioEngine() {
 
   const showVoiceMenu = () => {
     setAttachmentMenuOpen(false);
+    setVoiceCardTab("voice");
     setVoiceMenuOpen((open) => !open);
   };
 
@@ -1623,15 +1624,11 @@ export function SceneStudioEngine() {
 
               <div className="ml-auto flex items-center gap-1.5">
                 <Button size="sm" variant="ghost" className="h-11 w-11 shrink-0 rounded-xl p-0 [&_svg]:size-5"
-                  aria-label="Built-in sounds and music" aria-expanded={soundPickerOpen} onClick={() => setSoundPickerOpen(true)}>
-                  <Volume2 className="size-[25px]" strokeWidth={2.4} />
-                </Button>
-                <Button size="sm" variant="ghost" className="h-11 w-11 shrink-0 rounded-xl p-0 [&_svg]:size-5"
                   aria-label="Preview your scene text" onClick={showExpandedPreview}>
                   <Maximize2 className="size-5" strokeWidth={2.4} />
                 </Button>
-                <Button size="sm" variant="ghost" className="h-[46px] w-[46px] shrink-0 rounded-xl p-0 [&_svg]:size-[25px]"
-                  aria-label="Choose a dialogue voice" aria-expanded={voiceMenuOpen} onClick={showVoiceMenu}>
+                <Button size="sm" variant="ghost" className="h-[46px] w-[46px] shrink-0 rounded-xl p-0 [&_svg]:size-5"
+                  aria-label="Voice and built-in sounds" aria-expanded={voiceMenuOpen} onClick={showVoiceMenu}>
                   <Mic className="size-[25px]" strokeWidth={2.4} />
                 </Button>
                 <Button size="sm" className="h-11 w-11 shrink-0 rounded-full p-0 [&_svg]:size-5"
@@ -1643,13 +1640,6 @@ export function SceneStudioEngine() {
                 </Button>
               </div>
             </div>
-
-            {soundPickerOpen && (
-              <SoundLibraryPicker
-                onClose={() => setSoundPickerOpen(false)}
-                onAdd={(sound) => addLibrarySound(sound)}
-              />
-            )}
 
             {voiceSetupStep !== null && (
               <div data-scene-studio-popup-area="true" className="absolute inset-x-3 top-3 bottom-28 z-30 flex items-center justify-center rounded-2xl bg-black/35 p-3" role="presentation" onPointerDown={(event) => event.stopPropagation()}>
@@ -1704,10 +1694,10 @@ export function SceneStudioEngine() {
                 }}
               >
                 <section role="dialog" aria-modal="true"
-                  aria-label={voiceMenuOpen ? "Voice" : attachmentMenuOpen ? "Add to scene" : "Preview"}
+                  aria-label={voiceMenuOpen ? "Voice and sounds" : attachmentMenuOpen ? "Add to scene" : "Preview"}
                   className="max-h-full w-full max-w-md space-y-3 overflow-y-auto rounded-2xl border border-border bg-surface p-4 shadow-2xl">
                   <header className="flex items-center justify-between gap-3">
-                    <h3 className="text-base font-semibold text-fg">{voiceMenuOpen ? "Voice" : attachmentMenuOpen ? "Add" : "Preview"}</h3>
+                    <h3 className="text-base font-semibold text-fg">{voiceMenuOpen ? "Voice & sounds" : attachmentMenuOpen ? "Add" : "Preview"}</h3>
                     <Button size="sm" variant="ghost" className="h-10 w-10 p-0" aria-label="Close menu"
                       onClick={() => { setAttachmentMenuOpen(false); setVoiceMenuOpen(false); setExpandedPreviewOpen(false); }}>
                       <X className="size-5" />
@@ -1715,7 +1705,29 @@ export function SceneStudioEngine() {
                   </header>
 
                   {voiceMenuOpen ? (
-                    <VoiceControls controller={voiceController} />
+                    <div className="space-y-3">
+                      <div className="flex gap-1.5" role="tablist" aria-label="Voice and sounds">
+                        <button
+                          type="button" role="tab" aria-selected={voiceCardTab === "voice"}
+                          onClick={() => setVoiceCardTab("voice")}
+                          className={"flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent " + (voiceCardTab === "voice" ? "bg-accent text-white" : "bg-surface-2 text-muted hover:text-fg")}
+                        >
+                          <Mic className="size-4" aria-hidden /> Voice
+                        </button>
+                        <button
+                          type="button" role="tab" aria-selected={voiceCardTab === "sounds"}
+                          onClick={() => setVoiceCardTab("sounds")}
+                          className={"flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent " + (voiceCardTab === "sounds" ? "bg-accent text-white" : "bg-surface-2 text-muted hover:text-fg")}
+                        >
+                          <Volume2 className="size-4" aria-hidden /> Sounds
+                        </button>
+                      </div>
+                      {voiceCardTab === "voice" ? (
+                        <VoiceControls controller={voiceController} />
+                      ) : (
+                        <SoundLibraryPicker onAdd={(sound) => addLibrarySound(sound)} />
+                      )}
+                    </div>
                   ) : attachmentMenuOpen ? (
                     <div className="space-y-1">
                       <Button size="sm" variant="ghost" className="h-10 w-full justify-start" onClick={() => fileInput.current?.click()}><Upload /> Add files</Button>

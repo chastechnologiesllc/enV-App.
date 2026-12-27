@@ -54,6 +54,20 @@ test("library sounds resolve by id, short id, file name and plain words", () => 
   assert.equal(resolveLibrarySound("footstep wood")?.id, "sound/kenney_impact_footstep_wood_000");
 });
 
+test("plain words 'rain' and 'applause' resolve to real catalogue sound ids", () => {
+  const rain = resolveLibrarySound("rain");
+  assert.ok(rain, "'rain' must resolve to a catalogue sound");
+  assert.equal(rain.kind, "sound");
+  assert.ok(SCENE_STUDIO_SOUNDS.some((s) => s.id === rain.id), `rain id ${rain.id} must exist in the catalogue`);
+  assert.match(rain.id, /rain/, `rain should map to a rain sound, got ${rain.id}`);
+
+  const applause = resolveLibrarySound("applause");
+  assert.ok(applause, "'applause' must resolve to a catalogue sound");
+  assert.equal(applause.kind, "sound");
+  assert.ok(SCENE_STUDIO_SOUNDS.some((s) => s.id === applause.id), `applause id ${applause.id} must exist in the catalogue`);
+  assert.match(applause.id, /applause/, `applause should map to an applause sound, got ${applause.id}`);
+});
+
 test("order words and unrelated phrases do not resolve to a library sound", () => {
   // "music 1" / "sound 2" belong to the scene's own upload list, never the library.
   assert.equal(resolveLibrarySound("music 1"), undefined);
