@@ -199,3 +199,20 @@ test("checkUploads: missing uploads and unused files are explained; library name
   const extra = checkUploads(scene, new Set(["models/hero.glb", "pics/skin.png", "sound/old.wav"]));
   assert.deepEqual(extra.map((i) => [i.code, i.path]), [["unused-upload", "sound/old.wav"]]);
 });
+
+test("checkUploads: library sounds in audio/media are not 'not uploaded'; unknown names still warn", () => {
+  const parsed = parseScene(JSON.stringify({
+    version: "1.1",
+    settings: { duration: 8 },
+    audio: [
+      { id: "bed", asset: "sound/music_bgm_decisions", start: 0, volume: 0.16, loop: true },
+      { id: "library-sound", asset: "sound/kenney_impact_impactgeneric_light_000", start: 1, volume: 1 },
+      { id: "plain", asset: "quiet suspense music", start: 2 },
+      { id: "mine", asset: "my-own-voice-note-zzzz.wav", start: 3 },
+    ],
+    media: [{ id: "s1", file: "music_bgm_carefree.mp3", kind: "music", loop: true }],
+  }));
+  assert.ok(parsed.ok && parsed.scene, JSON.stringify(parsed.issues));
+  const issues = checkUploads(parsed.scene!, new Set());
+  assert.deepEqual(issues.map((i) => [i.code, i.path]), [["missing-upload", "$.audio[3].asset"]]);
+});

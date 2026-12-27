@@ -8,6 +8,7 @@
 import { readBundle, writeZip } from "./bundle.ts";
 import type { BundleIssue, BundleLimits, Deflate, Inflate } from "./bundle.ts";
 import { sha256Hex } from "./sha256.ts";
+import { resolveLibrarySound } from "./sound-library.ts";
 import type { Scene, SceneIssue } from "./types.ts";
 
 export const PROJECT_FORMAT = "scene-studio-project";
@@ -117,6 +118,9 @@ export async function openProject(bytes: Uint8Array, inflate: Inflate, limits?: 
 /**
  * Warnings for uploaded files: a scene that names a file the zip does not contain, and files the scene never uses.
  * Library names ("library/…") are checked elsewhere, by checkAgainstRegistry.
+ * Built-in library sounds (an audio track or media entry naming a "sound/…" id, a library
+ * file name, or plain words the library resolves) are downloaded on demand, so they are
+ * never "not uploaded" — only names nothing resolves to warn.
  */
 /** `extraUsed`: files the scene uses without naming them (a photo story calls them "photo 3"); the planner works the names out. */
 export function checkUploads(scene: Scene, available: ReadonlySet<string>, extraUsed?: Iterable<string>): SceneIssue[] {
@@ -133,10 +137,18 @@ export function checkUploads(scene: Scene, available: ReadonlySet<string>, extra
     need(o.asset, `$.objects[${i}].asset`);
     need(o.material?.texture, `$.objects[${i}].material.texture`);
   });
-  scene.audio.forEach((a, i) => need(a.asset, `$.audio[${i}].asset`));
+  scene.audio.forEach((a, i) => {
+    const librarySound = a.asset && !available.has(a.asset) ? resolveLibrarySound(a.asset) : undefined;
+    if (librarySound) { used.add(a.asset); used.add(librarySound.file); return; }
+    need(a.asset, `$.audio[${i}].asset`);
+  });
   need(scene.environment.hdri, "$.environment.hdri");
   scene.layers.forEach((l, i) => need(l.asset, `$.layers[${i}].asset`));
-  scene.media?.forEach((m, i) => need(m.file, `$.media[${i}].file`));
+  scene.media?.forEach((m, i) => {
+    const librarySound = m.file && !available.has(m.file) ? resolveLibrarySound(m.file) : undefined;
+    if (librarySound) { used.add(m.file); used.add(librarySound.file); return; }
+    need(m.file, `$.media[${i}].file`);
+  });
   for (const name of extraUsed ?? []) used.add(name);
   // the baked physics file is checked and, when missing or out of date, made again by the screen (see physics-session.ts)
   if (scene.sim) used.add(scene.sim.file);

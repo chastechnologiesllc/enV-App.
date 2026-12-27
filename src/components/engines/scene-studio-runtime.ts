@@ -16,7 +16,7 @@ import { createFrameSampler } from "@/lib/scene-studio/frame-state";
 import type { FrameState } from "@/lib/scene-studio/frame-state";
 import { LOW_MEMORY_PHONE_ASSET_PROFILE, ReusableAssetCache } from "@/lib/scene-studio/asset-cache";
 import { fetchSceneStudioAsset, takeModelDownloadProblems } from "@/lib/scene-studio/asset-catalog";
-import { fetchSceneStudioSound, getSceneStudioSound, sceneStudioSoundByFile } from "@/lib/scene-studio/sound-library";
+import { fetchSceneStudioSound, resolveLibrarySound } from "@/lib/scene-studio/sound-library";
 import { abortable, abortError, withTimeout, withTimeoutOr } from "@/lib/scene-studio/bounded-wait";
 import { planLook } from "@/lib/scene-studio/look-plan";
 import { estimateVisemes, mouthsAt, speakerForObject } from "@/lib/scene-studio/lip-sync";
@@ -365,10 +365,10 @@ export async function exportSceneVideo(options: VideoExportOptions): Promise<Vid
   const spokenLines = timeline.lines;
   const mouths = mouthTrackFor(timeline);
   for (const track of scene.audio) {
-    // Uploaded files first; a built-in library sound (by id or file name) is downloaded on demand.
+    // Uploaded files first; a built-in library sound (by id, file name or plain words) is downloaded on demand.
     let stored = files.has(track.asset) ? undefined : options.blobs?.get(track.asset);
     if (!stored && !files.has(track.asset)) {
-      const librarySound = getSceneStudioSound(track.asset) ?? sceneStudioSoundByFile(track.asset);
+      const librarySound = resolveLibrarySound(track.asset);
       if (librarySound) stored = (await fetchSceneStudioSound(librarySound, signal).catch(() => null)) ?? undefined;
     }
     const bytes = files.get(track.asset) ?? (stored ? new Uint8Array(await stored.arrayBuffer()) : undefined);

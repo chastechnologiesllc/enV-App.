@@ -188,3 +188,36 @@ test("AI instructions teach the built-in sound library JSON", () => {
   assert.match(text, /"sound": "sound\/kenney_impact_footstep_wood_000"/);
   assert.match(text, /"asset": "sound\/music_bgm_carefree"/);
 });
+
+test("a sound download falls back to main when the build ref cannot serve it, and failures are not cached", async () => {
+  const { clearSceneStudioSoundCache, sceneStudioSoundUrls } = await import("./sound-library.ts");
+  const sound = getSceneStudioSound("sound/music_bgm_decisions")!;
+  assert.ok(sound, "decisions bed must be in the catalogue");
+  const urls = sceneStudioSoundUrls(sound);
+  assert.ok(urls.length >= 1 && urls[urls.length - 1].includes("/main/training/data/env-sounds/music_bgm_decisions.mp3"), urls.join(" "));
+  const originalFetch = globalThis.fetch;
+  const seen: string[] = [];
+  let failFirst = true;
+  globalThis.fetch = (async (input: unknown) => {
+    const url = String(input);
+    seen.push(url);
+    if (failFirst && !url.includes("/main/")) return new Response("nope", { status: 404 });
+    if (failFirst) { failFirst = false; return new Response(new Uint8Array([9, 9]), { status: 200 }); }
+    return new Response(new Uint8Array([9, 9]), { status: 200 });
+  }) as typeof fetch;
+  try {
+    clearSceneStudioSoundCache();
+    const blob = await fetchSceneStudioSound(sound);
+    assert.ok(blob && blob.size === 2, "fallback to main must deliver the sound");
+    // a total failure must not poison the cache: the next try downloads again
+    clearSceneStudioSoundCache();
+    globalThis.fetch = (async () => new Response("nope", { status: 404 })) as typeof fetch;
+    assert.equal(await fetchSceneStudioSound(sound), null);
+    globalThis.fetch = (async () => new Response(new Uint8Array([7]), { status: 200 })) as typeof fetch;
+    const retry = await fetchSceneStudioSound(sound);
+    assert.ok(retry && retry.size === 1, "retry after failure must download, not return cached null");
+  } finally {
+    globalThis.fetch = originalFetch;
+    clearSceneStudioSoundCache();
+  }
+});

@@ -264,8 +264,21 @@ function soundLibraryRef(): string {
 
 export const SCENE_STUDIO_SOUND_REPO = "chastechnologiesllc/enV-App.";
 
-export function sceneStudioSoundUrl(sound: SceneStudioSoundEntry): string {
-  return `https://raw.githubusercontent.com/${SCENE_STUDIO_SOUND_REPO}/${soundLibraryRef()}/training/data/env-sounds/${encodeURIComponent(sound.file)}`;
+export function sceneStudioSoundUrl(sound: SceneStudioSoundEntry, ref: string = soundLibraryRef()): string {
+  return `https://raw.githubusercontent.com/${SCENE_STUDIO_SOUND_REPO}/${ref}/training/data/env-sounds/${encodeURIComponent(sound.file)}`;
+}
+
+/**
+ * Download locations to try, in order. The build commit is preferred so a
+ * scene and its sounds stay in step, but the deployed build may come from a
+ * different repository or an older commit than the one that added the sound
+ * files (the live site is built from a synced copy), in which case that ref
+ * 404s in this repo. Falling back to main — where the committed library
+ * lives — keeps library sounds working instead of silently leaving them out.
+ */
+export function sceneStudioSoundUrls(sound: SceneStudioSoundEntry): string[] {
+  const refs = [soundLibraryRef(), "main"];
+  return [...new Set(refs)].map((ref) => sceneStudioSoundUrl(sound, ref));
 }
 
 const MIME: Readonly<Record<string, string>> = {
@@ -288,17 +301,28 @@ export async function fetchSceneStudioSound(
     const waitFor = soundGate.blocked(Date.now());
     if (waitFor !== null) throw new Error("Not tried again yet: " + waitFor + ".");
     try {
-      const bytes = await fetchBytesBounded(
-        sceneStudioSoundUrl(sound),
-        { mode: "cors", credentials: "omit", cache: "force-cache", signal },
-        SOUND_DOWNLOAD_LIMITS,
-        (response) => {
-          if (!response.ok) throw new Error("The sound download returned HTTP " + response.status + ".");
-          if (Number(response.headers.get("content-length") ?? 0) > SOUND_DOWNLOAD_LIMITS.maxBytes) {
-            throw new Error("This sound is larger than the 64 MB per-file limit.");
-          }
-        },
-      );
+      let bytes: Uint8Array | undefined;
+      let lastError: unknown;
+      for (const url of sceneStudioSoundUrls(sound)) {
+        try {
+          bytes = await fetchBytesBounded(
+            url,
+            { mode: "cors", credentials: "omit", cache: "force-cache", signal },
+            SOUND_DOWNLOAD_LIMITS,
+            (response) => {
+              if (!response.ok) throw new Error("The sound download returned HTTP " + response.status + ".");
+              if (Number(response.headers.get("content-length") ?? 0) > SOUND_DOWNLOAD_LIMITS.maxBytes) {
+                throw new Error("This sound is larger than the 64 MB per-file limit.");
+              }
+            },
+          );
+          break;
+        } catch (error) {
+          if (error instanceof Error && error.name === "AbortError") throw error;
+          lastError = error;
+        }
+      }
+      if (!bytes) throw lastError instanceof Error ? lastError : new Error("The sound download failed.");
       soundGate.reset();
       return new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], {
         type: MIME[sound.format] ?? "audio/mpeg",
@@ -319,8 +343,14 @@ export async function fetchSceneStudioSound(
       throw error;
     }
   })();
-  soundCache.set(sound.id, task.catch(() => null));
-  return task.catch(() => null);
+  // Only successes stay cached: a failed download (offline, wrong ref) must
+  // not poison the sound for the rest of the session.
+  const settled = task.catch(() => {
+    if (soundCache.get(sound.id) === settled) soundCache.delete(sound.id);
+    return null;
+  });
+  soundCache.set(sound.id, settled);
+  return settled;
 }
 
 /** Test hook: forget cached downloads. */
