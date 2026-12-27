@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { renderAnimal, resolveAnimal } from "./animals.ts";
 import { buildBird } from "./bird.ts";
 import { BIRDS } from "./birds.ts";
+import { SWIMMERS } from "./fishes.ts";
+import { buildSwimmer } from "./swimmer.ts";
 import { catalogue } from "./catalogue.ts";
 import { buildAnimal } from "./quadruped.ts";
 import { SPECIES } from "./species.ts";
@@ -60,9 +62,9 @@ test("everyday words find the right kit", () => {
 });
 
 test("an animal that is not built is never swapped for another", () => {
-  assert.match(resolveAnimal({ animal: "shark" }).notes[0], /no kit yet/);
+  assert.match(resolveAnimal({ animal: "python" }).notes[0], /no kit yet/);
   assert.match(resolveAnimal({ animal: "dragon" }).notes[0], /Unknown animal/);
-  assert.throws(() => renderAnimal({ animal: "shark" }, size), /no kit yet/);
+  assert.throws(() => renderAnimal({ animal: "python" }, size), /no kit yet/);
 });
 
 test("walking moves the legs and loops", () => {
@@ -77,7 +79,7 @@ test("the list has no duplicates and marks what is ready", () => {
   assert.equal(new Set(all.map((e) => e.name)).size, all.length);
   assert.equal(
     all.filter((e) => e.status === "ready").length,
-    Object.keys(SPECIES).length + Object.keys(BIRDS).length + 1,
+    Object.keys(SPECIES).length + Object.keys(BIRDS).length + Object.keys(SWIMMERS).length + 1,
   );
 });
 
@@ -128,4 +130,37 @@ test("wings beat, and every bird part has its own label", () => {
         assert.ok(parts.includes(part), `${species} ${part}`);
     }
   }
+});
+
+const swimmer = (input: Record<string, unknown>) => {
+  const { request, notes } = resolveAnimal(input);
+  assert.ok(request && request.kit === "swimmer");
+  return { ...request.shape, turn: request.turn, notes };
+};
+
+test("every fish and sea mammal draws, and each part has its own label", () => {
+  for (const key of Object.keys(SWIMMERS)) {
+    const name = key.replace(/-/g, " ");
+    assert.ok(covered({ animal: name }) > 20, name);
+    const parts = buildSwimmer({
+      species: key,
+      variant: "male",
+      pose: "swim",
+      step: 0.2,
+    }).parts.map((p) => p.name);
+    assert.equal(new Set(parts).size, parts.length, name);
+    assert.ok(parts.includes("left-eye") && parts.includes("right-eye"), name);
+  }
+});
+
+test("water words find the right animal, and swimming moves the body", () => {
+  assert.equal(swimmer({ animal: "whale" }).species, "blue-whale");
+  assert.equal(swimmer({ animal: "killer whale" }).species, "orca");
+  assert.equal(swimmer({ animal: "shark", variant: "fry" }).variant, "young");
+  assert.equal(swimmer({ animal: "salmon", pose: "swimming" }).pose, "swim");
+  assert.match(swimmer({ animal: "salmon", pose: "fly" }).notes[0], /only swim/);
+  const at = (step: number) =>
+    renderAnimal({ animal: "dolphin", pose: "swim", step, look: "flat" }, size).rgba;
+  assert.notDeepEqual(at(0.25), at(0.75));
+  assert.deepEqual(at(0), at(1));
 });

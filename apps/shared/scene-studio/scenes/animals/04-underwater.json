@@ -1,0 +1,127 @@
+{
+  "version": "1.1",
+  "settings": {
+    "width": 720,
+    "height": 1280,
+    "fps": 24,
+    "duration": 5,
+    "background": "#1c6e8c"
+  },
+  "layers": [
+    {
+      "id": "sea",
+      "type": "solid",
+      "color": "#1c6e8c"
+    },
+    {
+      "id": "sand",
+      "type": "rect",
+      "position": [
+        360,
+        1210
+      ],
+      "size": [
+        720,
+        150
+      ],
+      "color": "#d9bf86"
+    },
+    {
+      "id": "title",
+      "type": "text",
+      "text": "Under the sea",
+      "position": [
+        360,
+        130
+      ],
+      "fontSize": 58,
+      "color": "#eef8fa"
+    },
+    {
+      "id": "flipper",
+      "type": "animal",
+      "animal": "dolphin",
+      "pose": "swim",
+      "turn": 20,
+      "position": [
+        200,
+        420
+      ],
+      "size": [
+        480,
+        260
+      ]
+    },
+    {
+      "id": "nemo",
+      "type": "animal",
+      "animal": "clownfish",
+      "pose": "swim",
+      "turn": 160,
+      "position": [
+        520,
+        800
+      ],
+      "size": [
+        260,
+        200
+      ]
+    },
+    {
+      "id": "horse",
+      "type": "animal",
+      "animal": "seahorse",
+      "turn": 20,
+      "position": [
+        170,
+        1010
+      ],
+      "size": [
+        220,
+        260
+      ]
+    }
+  ],
+  "animations": [
+    {
+      "target": "flipper",
+      "property": "position",
+      "keyframes": [
+        {
+          "time": 0,
+          "value": [
+            200,
+            440
+          ]
+        },
+        {
+          "time": 5,
+          "value": [
+            520,
+            380
+          ]
+        }
+      ]
+    },
+    {
+      "target": "nemo",
+      "property": "position",
+      "keyframes": [
+        {
+          "time": 0,
+          "value": [
+            560,
+            800
+          ]
+        },
+        {
+          "time": 5,
+          "value": [
+            240,
+            760
+          ]
+        }
+      ]
+    }
+  ]
+}

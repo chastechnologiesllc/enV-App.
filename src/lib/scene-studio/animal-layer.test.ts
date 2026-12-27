@@ -23,7 +23,7 @@ test("an animal layer is read, placed by its feet and carried into each frame", 
 });
 
 test("an animal that is not built is an error, never a different animal", () => {
-  for (const animal of ["shark", "dragon"]) {
+  for (const animal of ["python", "dragon"]) {
     const read = analyseScene(scene({ animal }), env);
     assert.equal(read.ok, false, animal);
   }

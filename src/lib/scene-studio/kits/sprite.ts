@@ -5,6 +5,8 @@
 import { resolveAnimal } from "./animals.ts";
 import { buildBird } from "./bird.ts";
 import { buildCat, resolveCat } from "./cat.ts";
+import { SWIMMERS } from "./fishes.ts";
+import { buildSwimmer } from "./swimmer.ts";
 import { extent, renderCreature } from "./kit-render.ts";
 import type { Creature, Look, Picture } from "./kit-render.ts";
 import { buildAnimal } from "./quadruped.ts";
@@ -20,12 +22,18 @@ export interface AnimalSpec {
 
 /** Where the feet stand inside the picture, as a fraction of its height. */
 export const GROUND = 0.93;
-const CYCLE = { walk: { frames: 12, perSecond: 1.1 }, fly: { frames: 10, perSecond: 1.6 } };
+const CYCLE = {
+  walk: { frames: 12, perSecond: 1.1 },
+  fly: { frames: 10, perSecond: 1.6 },
+  swim: { frames: 12, perSecond: 0.9 },
+};
 
 interface Plan {
   look: Look;
   turn: number;
-  pose: "still" | "walk" | "fly";
+  pose: "still" | "walk" | "fly" | "swim";
+  /** Camera looking down, in degrees, when the animal asks for it. */
+  pitch?: number;
   build(step: number): Creature & { middle?: number };
 }
 
@@ -38,6 +46,16 @@ function planOf(spec: AnimalSpec): Plan {
     return { look: cat.look, turn: cat.turn, pose: "still", build: () => buildCat(cat) };
   }
   const { look, turn } = request;
+  if (request.kit === "swimmer") {
+    const shape = request.shape;
+    return {
+      look,
+      turn,
+      pose: shape.pose === "swim" ? "swim" : "still",
+      pitch: SWIMMERS[shape.species].view?.[1],
+      build: (step) => buildSwimmer({ ...shape, step }),
+    };
+  }
   if (request.kit === "bird") {
     const shape = request.shape;
     const pose = shape.pose === "stand" ? "still" : shape.pose;
@@ -61,7 +79,11 @@ export function spriteCount(spec: AnimalSpec): number {
 /** Which of those pictures shows at this many seconds into the layer. */
 export function spriteIndex(count: number, pose: string | undefined, seconds: number): number {
   if (count <= 1) return 0;
-  const { perSecond } = /fly/.test(pose ?? "") ? CYCLE.fly : CYCLE.walk;
+  const { perSecond } = /fly/.test(pose ?? "")
+    ? CYCLE.fly
+    : /swim/.test(pose ?? "")
+      ? CYCLE.swim
+      : CYCLE.walk;
   return Math.floor(Math.max(0, seconds) * perSecond * count) % count;
 }
 
@@ -77,8 +99,14 @@ export function renderSprite(
   // one scale for the whole cycle, measured where the animal is widest (wings level, or the first step)
   const size = extent(plan.pose === "fly" ? plan.build(0.5) : plan.build(0));
   const across = (width * 0.9) / (2 * size.half);
+  // things off the ground are held in the middle of the picture, so their height is measured from there
+  const afloat = creature.middle !== undefined && plan.pose !== "fly";
   const pxPerCm =
-    plan.pose === "fly" ? across : Math.min(across, (height * 0.86) / (size.top + size.half * 0.2));
+    plan.pose === "fly"
+      ? across
+      : afloat
+        ? Math.min(across, (height * 0.45) / (size.top - creature.middle!))
+        : Math.min(across, (height * 0.86) / (size.top + size.half * 0.2));
   return renderCreature(creature, {
     width,
     height,
@@ -86,7 +114,8 @@ export function renderSprite(
     turn: plan.turn,
     pxPerCm,
     middle: creature.middle,
+    pitch: plan.pitch,
     background: null,
-    shadow: plan.pose !== "fly",
+    shadow: plan.pose !== "fly" && creature.middle === undefined,
   });
 }

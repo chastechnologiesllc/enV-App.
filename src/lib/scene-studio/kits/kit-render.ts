@@ -34,6 +34,8 @@ export interface Part {
   flatZ?: number;
   /** Turns the part about a line along X through (y, z): how a wing flaps. */
   roll?: { angle: number; y: number; z: number };
+  /** For squashed shapes: judge distance by direction, which draws much faster. */
+  tight?: boolean;
   /** How softly it joins its neighbours, in cm. */
   blend: number;
   /** Where along a chain (the tail) this piece sits, 0..1. */
@@ -49,6 +51,8 @@ export interface Surface {
   flow: Vec3;
   /** How far hair stands off the body (quills stick out). */
   lift?: number;
+  /** Wet or polished shine, 0..1. */
+  gloss?: number;
 }
 
 export interface Creature {
@@ -60,6 +64,12 @@ export interface Creature {
   /** "clean" asks for solid colour areas without hair-level speckle (flat and ink looks). */
   paint(p: Vec3, n: Vec3, part: Part, clean?: boolean): Surface;
   whiskers: Vec3[][];
+  /** Skips cast shadows, for things that live in water. */
+  sunless?: boolean;
+  /** Colour of the fine lines in the realistic look (whiskers are pale; spines are not). */
+  lines?: Vec3;
+  /** Thickness of those lines compared with a whisker. */
+  lineWidth?: number;
 }
 
 export interface RenderOptions {
@@ -92,9 +102,11 @@ interface Prep {
   R: number;
 }
 
+/** Same as Math.hypot for three numbers, but several times faster in the hot loops. */
+const len3 = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z);
 const clamp = (v: number, lo = 0, hi = 1): number => (v < lo ? lo : v > hi ? hi : v);
 const norm = (x: number, y: number, z: number): Vec3 => {
-  const l = Math.hypot(x, y, z) || 1;
+  const l = len3(x, y, z) || 1;
   return [x / l, y / l, z / l];
 };
 
@@ -146,8 +158,7 @@ function prepare(parts: Part[]): Prep[] {
       (part.a[1] + part.b[1]) / 2,
       (part.a[2] + part.b[2]) / 2,
     ];
-    const half =
-      Math.hypot(part.b[0] - part.a[0], part.b[1] - part.a[1], part.b[2] - part.a[2]) / 2;
+    const half = len3(part.b[0] - part.a[0], part.b[1] - part.a[1], part.b[2] - part.a[2]) / 2;
     return { part, c: rolled(part, c), R: half + Math.max(part.r1!, part.r2!) };
   });
 }
@@ -165,11 +176,11 @@ function partDistance(part: Part, x: number, y: number, z: number): number {
     const qx = x - a[0],
       qy = y - a[1],
       qz = z - a[2];
-    const k0 = Math.hypot(qx / r[0], qy / r[1], qz / r[2]);
-    const k1 = Math.hypot(qx / (r[0] * r[0]), qy / (r[1] * r[1]), qz / (r[2] * r[2]));
+    const k0 = len3(qx / r[0], qy / r[1], qz / r[2]);
+    const k1 = len3(qx / (r[0] * r[0]), qy / (r[1] * r[1]), qz / (r[2] * r[2]));
     const near = k1 > 0 ? (k0 * (k0 - 1)) / k1 : -Math.min(r[0], r[1], r[2]);
     // never closer than the enclosing ball allows: keeps very flat shapes (fan ears) honest far away
-    return Math.max(near, Math.hypot(qx, qy, qz) - Math.max(r[0], r[1], r[2]));
+    return Math.max(near, len3(qx, qy, qz) - Math.max(r[0], r[1], r[2]));
   }
   const fx = part.flatX ?? 1,
     fy = part.flatY ?? 1,
@@ -201,13 +212,21 @@ function partDistance(part: Part, x: number, y: number, z: number): number {
   else d = (Math.sqrt(x2 * a2 * il2) + yy * rr) * il2 - r1;
   const squash = Math.min(fx, fy, fz);
   if (squash === 1) return d;
-  const mid = Math.hypot(
+  if (part.tight) {
+    // which way out of the part are we? A squashed direction is that much closer than it looks.
+    const along = Math.max(0, Math.min(1, yy * il2));
+    const ux = pax - bax * along,
+      uy = pay - bay * along,
+      uz = paz - baz * along;
+    const reach = len3(ux, uy, uz);
+    if (reach > 1e-6) return (d * reach) / len3(ux / fx, uy / fy, uz / fz);
+  }
+  const mid = len3(
     x - (a[0] + part.b[0]) / 2,
     y - (a[1] + part.b[1]) / 2,
     z - (a[2] + part.b[2]) / 2,
   );
-  const ball =
-    Math.hypot(part.b[0] - a[0], part.b[1] - a[1], part.b[2] - a[2]) / 2 + Math.max(r1, r2);
+  const ball = len3(part.b[0] - a[0], part.b[1] - a[1], part.b[2] - a[2]) / 2 + Math.max(r1, r2);
   return Math.max(d * squash, mid - ball);
 }
 
@@ -299,7 +318,7 @@ function strandsOf(creature: Creature, all: Prep[]): Strand[] {
     const area = part.b
       ? Math.PI *
           (part.r1! + part.r2!) *
-          Math.hypot(part.b[0] - part.a[0], part.b[1] - part.a[1], part.b[2] - part.a[2]) +
+          len3(part.b[0] - part.a[0], part.b[1] - part.a[1], part.b[2] - part.a[2]) +
         2 * Math.PI * (part.r1! ** 2 + part.r2! ** 2)
       : (4 *
           Math.PI *
@@ -427,12 +446,12 @@ export function extent(creature: Creature): { half: number; top: number } {
       : [[part.a, Math.max(...part.radii!)]];
     for (const [own, r] of ends) {
       const p = rolled(part, own);
-      half = Math.max(half, Math.hypot(p[0] - creature.pivot, p[2]) + r);
+      half = Math.max(half, len3(p[0] - creature.pivot, p[2], 0) + r);
       top = Math.max(top, p[1] + r);
     }
   }
   for (const w of creature.whiskers)
-    for (const p of w) half = Math.max(half, Math.hypot(p[0] - creature.pivot, p[2]));
+    for (const p of w) half = Math.max(half, len3(p[0] - creature.pivot, p[2], 0));
   return { half, top };
 }
 
@@ -454,14 +473,26 @@ export function renderCreature(creature: Creature, options: RenderOptions): Pict
         ? H * 0.93
         : (H + size.top * s) / 2;
 
-  const centres = all.map((q) => ({ q, v: camera.toView(q.c[0], q.c[1], q.c[2]) }));
+  // where each part's two ends land in the picture: a long thin part only matters near its own outline
+  const centres = all.map((q) => {
+    const ends = q.part.b ? [rolled(q.part, q.part.a), rolled(q.part, q.part.b)] : [q.c, q.c];
+    const wide = q.part.b ? Math.max(q.part.r1!, q.part.r2!) : q.R;
+    return {
+      q,
+      v: camera.toView(q.c[0], q.c[1], q.c[2]),
+      a: camera.toView(...ends[0]),
+      b: camera.toView(...ends[1]),
+      wide: wide + q.part.blend,
+    };
+  });
   const N = W * H;
   const alpha = new Float32Array(N),
     depth = new Float32Array(N).fill(-Infinity);
   const normal = new Float32Array(N * 3),
     albedo = new Float32Array(N * 3);
   const ao = new Float32Array(N),
-    sun = new Float32Array(N);
+    sun = new Float32Array(N),
+    gloss = new Float32Array(N);
   const feature = new Uint8Array(N),
     group = new Uint8Array(N);
   const groups: Group[] = [
@@ -482,16 +513,21 @@ export function renderCreature(creature: Creature, options: RenderOptions): Pict
 
   for (let py = 0; py < H; py++) {
     const Y = (oy - py - 0.5) / s;
-    const row = centres.filter(({ q, v }) => Math.abs(v[1] - Y) <= q.R + q.part.blend);
+    const row = centres.filter(
+      ({ a, b, wide }) => Y >= Math.min(a[1], b[1]) - wide && Y <= Math.max(a[1], b[1]) + wide,
+    );
     if (row.length === 0) continue;
     for (let px = 0; px < W; px++) {
       const X = (px + 0.5 - ox) / s;
       const near: Prep[] = [];
       let front = -1e9,
         back = 1e9;
-      for (const { q, v } of row) {
+      for (const { q, v, a, b, wide } of row) {
         const reach = q.R + q.part.blend;
-        if ((v[0] - X) ** 2 + (v[1] - Y) ** 2 > reach * reach) continue;
+        const sx = b[0] - a[0],
+          sy = b[1] - a[1];
+        const t = clamp(((X - a[0]) * sx + (Y - a[1]) * sy) / (sx * sx + sy * sy || 1));
+        if ((a[0] + sx * t - X) ** 2 + (a[1] + sy * t - Y) ** 2 > wide * wide) continue;
         near.push(q);
         front = Math.max(front, v[2] + reach);
         back = Math.min(back, v[2] - reach);
@@ -529,7 +565,7 @@ export function renderCreature(creature: Creature, options: RenderOptions): Pict
       );
       const nv = camera.dirToView(n);
       let shade = 1;
-      for (let k = 0, d = 1.2 * unit; k < 16 && d < 26 * unit; k++) {
+      for (let k = 0, d = 1.2 * unit; !creature.sunless && k < 16 && d < 26 * unit; k++) {
         const h = distance(all, m[0] + light[0] * d, m[1] + light[1] * d, m[2] + light[2] * d);
         shade = Math.min(shade, clamp((7 * h) / d));
         if (shade <= 0) break;
@@ -542,6 +578,7 @@ export function renderCreature(creature: Creature, options: RenderOptions): Pict
       ao[i] = occlusion(all, m, n, unit);
       sun[i] = shade;
       feature[i] = surface.feature;
+      gloss[i] = surface.gloss ?? 0;
       group[i] = groups.indexOf(part.group) + 1;
     }
   }
@@ -561,7 +598,7 @@ export function renderCreature(creature: Creature, options: RenderOptions): Pict
       py = (i / W) | 0;
     let c: Vec3 = [paper[0], paper[1], paper[2]];
     if (look === "realistic" && bg) {
-      const g = 1.07 - 0.16 * (py / H) - 0.1 * Math.hypot(px / W - 0.45, py / H - 0.45);
+      const g = 1.07 - 0.16 * (py / H) - 0.1 * len3(px / W - 0.45, py / H - 0.45, 0);
       c = [bg[0] * g, bg[1] * g, bg[2] * g];
     }
     if (look === "pencil") {
@@ -585,7 +622,7 @@ export function renderCreature(creature: Creature, options: RenderOptions): Pict
     for (let j = Math.floor(y - radius - 1); j <= Math.ceil(y + radius + 1); j++) {
       for (let k = Math.floor(x - radius - 1); k <= Math.ceil(x + radius + 1); k++) {
         if (j < 0 || k < 0 || j >= H || k >= W) continue;
-        const cover = clamp(radius + 0.5 - Math.hypot(k + 0.5 - x, j + 0.5 - y));
+        const cover = clamp(radius + 0.5 - len3(k + 0.5 - x, j + 0.5 - y, 0));
         if (cover > 0) blend(j * W + k, color[0], color[1], color[2], a * cover);
       }
     }
@@ -600,7 +637,7 @@ export function renderCreature(creature: Creature, options: RenderOptions): Pict
     color: Vec3,
     a: number,
   ): void => {
-    const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.7));
+    const steps = Math.max(1, Math.ceil(len3(x1 - x0, y1 - y0, 0) / 0.7));
     for (let k = 0; k <= steps; k++) {
       const t = k / steps;
       dot(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, r0 + (r1 - r0) * t, color, a);
@@ -647,9 +684,14 @@ export function renderCreature(creature: Creature, options: RenderOptions): Pict
       const k = f === 6 ? 1 : eye ? 0.78 + 0.22 * ao[i] : l;
       const rim = eye ? 0 : (1 - clamp(n[2])) ** 3 * 46 * clamp(n[1] * 0.6 + 0.5);
       let spec = 0;
+      if (gloss[i] > 0 && !eye) {
+        const h = norm(LIGHT[0], LIGHT[1], LIGHT[2] + 1);
+        const facing = clamp(n[0] * h[0] + n[1] * h[1] + n[2] * h[2]);
+        spec = (facing ** 40 * 120 + facing ** 6 * 26) * gloss[i] * (0.4 + 0.6 * sun[i]);
+      }
       if (f === 4 || eye) {
         const h = norm(LIGHT[0], LIGHT[1], LIGHT[2] + 1);
-        spec = clamp(n[0] * h[0] + n[1] * h[1] + n[2] * h[2]) ** (eye ? 90 : 22) * (eye ? 70 : 60);
+        spec += clamp(n[0] * h[0] + n[1] * h[1] + n[2] * h[2]) ** (eye ? 90 : 22) * (eye ? 70 : 60);
       }
       c = [
         c[0] * k + rim + spec,
@@ -784,7 +826,11 @@ export function renderCreature(creature: Creature, options: RenderOptions): Pict
   }
 
   const hairColor: Vec3 =
-    look === "realistic" ? [248, 244, 236] : look === "flat" ? [250, 246, 238] : INK;
+    look === "realistic"
+      ? (creature.lines ?? [248, 244, 236])
+      : look === "flat"
+        ? [250, 246, 238]
+        : INK;
   for (const whisker of creature.whiskers) {
     const points = whisker.map((p) => camera.toView(p[0], p[1], p[2]));
     for (let k = 1; k < points.length; k++) {
@@ -794,7 +840,10 @@ export function renderCreature(creature: Creature, options: RenderOptions): Pict
         y = oy - b[1] * s;
       const i = Math.floor(y) * W + Math.floor(x);
       if (i >= 0 && i < N && alpha[i] > 0.5 && b[2] < depth[i] - 0.8 * unit) continue;
-      const thick = Math.max(0.25, s * unit * 0.035) * (1 - (0.75 * k) / points.length);
+      const thick =
+        Math.max(0.25, s * unit * 0.035) *
+        (creature.lineWidth ?? 1) *
+        (1 - (0.75 * k) / points.length);
       stroke(
         ox + a[0] * s,
         oy - a[1] * s,

@@ -6,6 +6,8 @@
  */
 import { renderBird, type BirdShape } from "./bird.ts";
 import { BIRDS } from "./birds.ts";
+import { SWIMMERS } from "./fishes.ts";
+import { renderSwimmer, type SwimShape } from "./swimmer.ts";
 import { renderCat, resolveCat } from "./cat.ts";
 import { catalogue } from "./catalogue.ts";
 import { LOOKS } from "./kit-render.ts";
@@ -59,6 +61,12 @@ const NAMES: Record<string, Word> = {
   "african elephant": { species: "elephant" },
   "asian elephant": { species: "elephant", form: "asian" },
   dromedary: { species: "camel" },
+  whale: { species: "blue-whale" },
+  "killer whale": { species: "orca" },
+  "great white shark": { species: "shark" },
+  "great white": { species: "shark" },
+  hammerhead: { species: "hammerhead-shark" },
+  puffer: { species: "pufferfish" },
   "black panther": { species: "leopard", coat: "black" },
   antelope: { species: "impala" },
   buffalo: { species: "african-buffalo" },
@@ -122,6 +130,8 @@ const VARIANTS: Record<string, Variant> = {
   eaglet: "young",
   squab: "young",
   puffling: "young",
+  fry: "young",
+  elver: "young",
   giant: "giant",
   huge: "giant",
   big: "giant",
@@ -138,7 +148,8 @@ const TURNS: Record<string, number> = {
 export type AnimalRequest =
   | { kit: "cat"; input: Record<string, unknown> }
   | { kit: "four-legged"; shape: AnimalShape; look: Look; turn: number }
-  | { kit: "bird"; shape: BirdShape; look: Look; turn: number };
+  | { kit: "bird"; shape: BirdShape; look: Look; turn: number }
+  | { kit: "swimmer"; shape: SwimShape; look: Look; turn: number };
 
 export function resolveAnimal(input: Record<string, unknown>): {
   request?: AnimalRequest;
@@ -157,7 +168,8 @@ export function resolveAnimal(input: Record<string, unknown>): {
 
   const dashed = animal.replace(/ /g, "-");
   const named: Word | undefined =
-    NAMES[animal] ?? (dashed in SPECIES || dashed in BIRDS ? { species: dashed } : undefined);
+    NAMES[animal] ??
+    (dashed in SPECIES || dashed in BIRDS || dashed in SWIMMERS ? { species: dashed } : undefined);
   if (!named) {
     const listed = catalogue().find((entry) => entry.name === animal);
     notes.push(
@@ -182,11 +194,14 @@ export function resolveAnimal(input: Record<string, unknown>): {
   if (lookWord && look === "realistic" && !["realistic", "2.5d"].includes(lookWord))
     notes.push(`Unknown look "${lookWord}", used realistic.`);
   const rawTurn = input.turn;
+  // fish and whales show best nearly side-on, or from the angle their own entry asks for
+  const swimmer = SWIMMERS[named.species];
+  const usual = swimmer ? (swimmer.view?.[0] ?? 15) : 40;
   let turn =
-    rawTurn === undefined ? 40 : (TURNS[word("turn").replace(/ /g, "-")] ?? Number(rawTurn));
+    rawTurn === undefined ? usual : (TURNS[word("turn").replace(/ /g, "-")] ?? Number(rawTurn));
   if (!Number.isFinite(turn)) {
-    notes.push(`Unknown turn "${String(rawTurn)}", used 40.`);
-    turn = 40;
+    notes.push(`Unknown turn "${String(rawTurn)}", used ${usual}.`);
+    turn = usual;
   }
   turn = ((turn % 360) + 360) % 360;
   const phase = Number(input.step ?? 0);
@@ -196,7 +211,7 @@ export function resolveAnimal(input: Record<string, unknown>): {
 
   const species = SPECIES[named.species];
   const bird = BIRDS[named.species];
-  const label = (species ?? bird).name;
+  const label = (species ?? bird ?? swimmer).name;
   let { variant, form } = named;
   if (asked) {
     const breed =
@@ -209,9 +224,10 @@ export function resolveAnimal(input: Record<string, unknown>): {
       );
   }
 
-  const coats: Record<string, unknown> = bird
-    ? { ...bird.coats }
-    : { ...species.coats, ...(form ? species.forms?.[form]?.coats : undefined) };
+  const coats: Record<string, unknown> =
+    (bird ?? swimmer)
+      ? { ...(bird ?? swimmer).coats }
+      : { ...species.coats, ...(form ? species.forms?.[form]?.coats : undefined) };
   let coat: string | undefined = word("coat").replace(/ /g, "-") || named.coat;
   if (coat && !coats[coat]) {
     notes.push(
@@ -222,6 +238,19 @@ export function resolveAnimal(input: Record<string, unknown>): {
 
   // a female mallard is brown, not green-headed
   if (coat === "mallard" && variant === "female") coat = "mallard-hen";
+  if (swimmer) {
+    const moving = ["swim", "swimming", "walk", "walking"].includes(poseWord);
+    if (poseWord && !moving && !["stand", "standing"].includes(poseWord))
+      notes.push(`${label} can only swim or hold still, held still.`);
+    const shape: SwimShape = {
+      species: named.species,
+      variant: variant ?? "male",
+      coat,
+      pose: moving ? "swim" : "stand",
+      step: beat,
+    };
+    return { request: { kit: "swimmer", shape, look, turn }, notes };
+  }
   let pose: BirdShape["pose"] = "stand";
   if (["walk", "walking"].includes(poseWord)) pose = "walk";
   else if (["fly", "flying"].includes(poseWord)) pose = "fly";
@@ -268,8 +297,10 @@ export function renderAnimal(
   const picture =
     request.kit === "cat"
       ? renderCat(request.input, size)
-      : request.kit === "bird"
-        ? renderBird(request.shape, request.look, request.turn, size)
-        : renderAnimalShape(request.shape, request.look, request.turn, size);
+      : request.kit === "swimmer"
+        ? renderSwimmer(request.shape, request.look, request.turn, size)
+        : request.kit === "bird"
+          ? renderBird(request.shape, request.look, request.turn, size)
+          : renderAnimalShape(request.shape, request.look, request.turn, size);
   return { ...picture, notes };
 }

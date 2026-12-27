@@ -4,6 +4,7 @@
  * Humans are handled elsewhere.
  */
 import { BIRDS } from "./birds.ts";
+import { SWIMMERS } from "./fishes.ts";
 import { SPECIES } from "./species.ts";
 
 export const BODY_PLANS = [
@@ -59,6 +60,7 @@ export function catalogue(): Entry[] {
   const ready = [
     ...named(["cat", ...Object.keys(SPECIES)], "four-legged"),
     ...named(Object.keys(BIRDS), "bird"),
+    ...Object.entries(SWIMMERS).flatMap(([key, swimmer]) => named([key], swimmer.plan)),
   ];
   const built = new Set(ready.map((entry) => entry.name));
   const planned: Entry[] = BODY_PLANS.flatMap((plan) =>

@@ -687,9 +687,9 @@ function readLayers(ctx: Ctx, input: unknown, duration: number, frame: { width: 
       id,
       type,
       plane: oneOf(ctx, item, "plane", path, LAYER_PLANES, "front"),
-      position: vec2(ctx, item, "position", path, type === "animal" ? [frame.width / 2, frame.height * 0.8] : type === "svg" ? [frame.width / 2, frame.height / 2] : [0, 0]),
+      position: vec2(ctx, item, "position", path, type === "animal" ? [frame.width / 2, frame.height * (offGround(item) ? 0.5 : 0.8)] : type === "svg" ? [frame.width / 2, frame.height / 2] : [0, 0]),
       size: vec2(ctx, item, "size", path, type === "animal" ? [Math.min(frame.width, frame.height) * 0.6, Math.min(frame.width, frame.height) * 0.5] : type === "text" ? [0, 0] : svgDoc && svgFit ? [svgDoc.width * svgFit.scale, svgDoc.height * svgFit.scale] : [100, 100]),
-      anchor: vec2(ctx, item, "anchor", path, type === "animal" && !/^fly/i.test(String(item.pose ?? "")) ? [0.5, 0.93] : [0.5, 0.5]),
+      anchor: vec2(ctx, item, "anchor", path, type === "animal" && !offGround(item) ? [0.5, 0.93] : [0.5, 0.5]),
       scale: has(item, "scale") && item.scale !== undefined ? scale2Value(ctx, item.scale, `${path}.scale`, "scale") ?? [1, 1] : [1, 1],
       rotation: num(ctx, item, "rotation", path, 0, -36000, 36000),
       opacity: num(ctx, item, "opacity", path, 1, 0, 1),
@@ -724,6 +724,12 @@ function readLayers(ctx: Ctx, input: unknown, duration: number, frame: { width: 
 
 
 /** The words of an `animal` layer are checked against the kits, so a missing animal is reported and never swapped. */
+/** Flying birds and swimming things are placed by their middle, not their feet. */
+function offGround(item: Record<string, unknown>): boolean {
+  if (/^fly/i.test(String(item.pose ?? ""))) return true;
+  return resolveAnimal({ animal: item.animal }).request?.kit === "swimmer";
+}
+
 function readAnimal(ctx: Ctx, item: Rec, path: string, layer: SceneLayer) {
   const animal = str(ctx, item, "animal", path, 60);
   if (animal === undefined) {
