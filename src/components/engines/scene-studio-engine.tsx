@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToolExecutionTelemetry } from "@/components/tools/tool-execution-context";
-import { ArrowUp, Captions, Check, ChevronLeft, Copy, Download, FolderOpen, Image as ImageIcon, Maximize2, Mic, Pause, Play, Plus, Save, Sparkles, Trash2, Upload, X } from "lucide-react";
+import { ArrowUp, Captions, Check, ChevronLeft, Copy, Download, FolderOpen, Image as ImageIcon, Maximize2, Mic, Pause, Play, Plus, Save, Sparkles, Trash2, Upload, Volume2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,6 +32,8 @@ import { subscribeModelDownloads } from "@/lib/scene-studio/asset-catalog";
 import type { ModelDownloadProgress } from "@/lib/scene-studio/asset-catalog";
 import type { Notice } from "@/lib/scene-studio/notice-groups";
 import { effectiveMedia } from "@/lib/scene-studio/sequence-plan";
+import { getSceneStudioSound, sceneStudioSoundByFile, sceneStudioSoundLabel, sceneStudioSoundTrackId } from "@/lib/scene-studio/sound-library";
+import type { SceneStudioSoundEntry } from "@/lib/scene-studio/sound-library";
 import { analyseScene, downloadName, EXAMPLE_SCENES, extraNotes, fileSizeLabel, issueSummary, timeLabel } from "@/lib/scene-studio/studio-session";
 import type { SceneAnalysis } from "@/lib/scene-studio/studio-session";
 import { cleanSceneJsonText, isJsonDocumentText, isSceneJsonText, looksLikeJsonText, normalizeSceneJsonText } from "@/lib/scene-studio/validate";
@@ -51,6 +53,7 @@ import type { VideoExportResult } from "./scene-studio-runtime";
 import { playbackOf, useSimulation } from "./scene-studio-physics";
 import type { SimulationState } from "./scene-studio-physics";
 import { useVoiceController, VoiceControls, testVoicePlayback } from "./scene-studio-voice";
+import { SoundLibraryPicker } from "./scene-studio-sounds";
 
 const manifest = assetManifestJson as unknown as AssetManifest;
 const library = libraryLookup(manifest);
@@ -629,6 +632,7 @@ export function SceneStudioEngine() {
   const [buildAttempt, setBuildAttempt] = useState(0);
   const [attachmentMenuOpen, setAttachmentMenuOpen] = useState(false);
   const [voiceMenuOpen, setVoiceMenuOpen] = useState(false);
+  const [soundPickerOpen, setSoundPickerOpen] = useState(false);
   const [expandedPreviewOpen, setExpandedPreviewOpen] = useState(false);
   const [preparingBuild, setPreparingBuild] = useState(false);
   const [composerVoiceState, setComposerVoiceState] = useState<VoiceState | null>(null);
@@ -741,9 +745,34 @@ export function SceneStudioEngine() {
         ...(probed?.info.duration !== undefined && kind !== "image" ? { duration: probed.info.duration } : {}),
       };
     });
+    // Built-in library sounds the scene names (beat sound, music bed or audio track) get a tile too, so they can be played and removed like uploads.
+    const librarySounds = new Map<string, SceneStudioSoundEntry>();
+    try {
+      const parsed = JSON.parse(cleanSceneJsonText(text)) as { audio?: unknown; sequence?: { music?: unknown; beats?: unknown }; media?: unknown };
+      const consider = (ref: unknown) => {
+        if (typeof ref !== "string") return;
+        const hit = getSceneStudioSound(ref) ?? sceneStudioSoundByFile(ref);
+        if (hit) librarySounds.set(hit.file, hit);
+      };
+      if (Array.isArray(parsed.audio)) for (const t of parsed.audio as Array<Record<string, unknown>>) consider(t?.asset);
+      consider(parsed.sequence?.music);
+      if (Array.isArray(parsed.sequence?.beats)) for (const b of parsed.sequence.beats as Array<Record<string, unknown>>) consider(b?.sound);
+      if (Array.isArray(parsed.media)) for (const m of parsed.media as Array<Record<string, unknown>>) consider(m?.file);
+    } catch { /* not JSON yet: no library tiles */ }
+    for (const sound of librarySounds.values()) {
+      if (names.includes(sound.file)) continue;
+      items.push({
+        name: sound.file,
+        label: sceneStudioSoundLabel(sound),
+        kind: sound.kind,
+        bytes: sound.bytes,
+        library: true,
+        ...(sound.durationSeconds !== null ? { duration: sound.durationSeconds } : {}),
+      });
+    }
     const group = (item: StripItem) => (item.kind === "image" || item.kind === "video" ? 0 : item.kind === "file" ? 2 : 1);
     return items.sort((a, b) => group(a) - group(b) || naturalCompare(a.name, b.name));
-  }, [files, media, mediaInfo, mediaMeta]);
+  }, [files, media, mediaInfo, mediaMeta, text]);
   const hasVisuals = stripItems.some((item) => item.kind === "image" || item.kind === "video");
   const mediaBlobs = useMemo<MediaBlobs>(() => ({ get: (name) => media.get(name) ?? (files.has(name) ? new Blob([files.get(name) as BlobPart], { type: mediaMime(name) }) : undefined) }), [media, files]);
   const analysis = useMemo(
@@ -763,6 +792,38 @@ export function SceneStudioEngine() {
   );
 
   const flash = (kind: Message["kind"], body: string) => setMessage({ kind, text: body });
+
+  /** Add a built-in library sound to the scene JSON: a beat sound when a sequence is showing, else an audio track. */
+  const addLibrarySound = (sound: SceneStudioSoundEntry) => {
+    const note = sound.attributionRequired ? ` Added “${sceneStudioSoundLabel(sound)}”. Credit needed in your video description: ${sound.attribution.split("\n")[0]}` : ` Added “${sceneStudioSoundLabel(sound)}” (${sound.kind === "music" ? "music" : sound.kind === "voice" ? "voice" : "sound effect"}).`;
+    try {
+      const parsed = JSON.parse(cleanSceneJsonText(text)) as Record<string, unknown>;
+      const sequence = parsed.sequence as { beats?: Array<Record<string, unknown>>; music?: unknown } | undefined;
+      const beats = Array.isArray(sequence?.beats) ? sequence.beats : undefined;
+      if (beats && beats.length > 0 && sound.kind !== "music") {
+        const beat = beats.find((b) => b && typeof b === "object" && (b as Record<string, unknown>).sound === undefined) as Record<string, unknown> | undefined;
+        if (beat) {
+          beat.sound = sound.id;
+          setText(JSON.stringify(parsed, null, 2) + "\n");
+          flash("ok", note + " It plays with its beat.");
+          return;
+        }
+      }
+      if (sequence && sound.kind === "music" && sequence.music === undefined) {
+        sequence.music = sound.id;
+        setText(JSON.stringify(parsed, null, 2) + "\n");
+        flash("ok", note + " It plays under the whole story.");
+        return;
+      }
+      const audio = Array.isArray(parsed.audio) ? (parsed.audio as Array<Record<string, unknown>>) : [];
+      audio.push({ id: sceneStudioSoundTrackId(sound, audio.map((t) => String((t as Record<string, unknown>)?.id ?? ""))), asset: sound.id, start: 0, volume: sound.kind === "music" ? 0.35 : 1, loop: sound.kind === "music" });
+      parsed.audio = audio;
+      setText(JSON.stringify(parsed, null, 2) + "\n");
+      flash("ok", note);
+    } catch {
+      flash("problem", "Write the scene first (or build one), then add sounds. You can also name a library sound in JSON, for example \"sound/music_bgm_carefree\".");
+    }
+  };
 
   const downloadAiInstructions = () => {
     const body = buildCombinedAiInstructions({ manifest, uploads: [...uploadNames], assetQuery: text });
@@ -859,6 +920,24 @@ export function SceneStudioEngine() {
   };
 
   const removeFile = (name: string) => {
+    // A built-in library sound is not an upload: removing its tile takes it out of the scene JSON.
+    const librarySound = sceneStudioSoundByFile(name);
+    if (librarySound && !media.has(name) && !files.has(name)) {
+      try {
+        const parsed = JSON.parse(cleanSceneJsonText(text)) as Record<string, unknown>;
+        const refs = new Set([librarySound.id, librarySound.file]);
+        if (Array.isArray(parsed.audio)) parsed.audio = (parsed.audio as Array<Record<string, unknown>>).filter((t) => !refs.has(String(t?.asset ?? "")));
+        const sequence = parsed.sequence as { music?: unknown; beats?: Array<Record<string, unknown>> } | undefined;
+        if (sequence) {
+          if (refs.has(String(sequence.music ?? ""))) delete sequence.music;
+          if (Array.isArray(sequence.beats)) for (const b of sequence.beats) if (refs.has(String(b?.sound ?? ""))) delete b.sound;
+        }
+        if (Array.isArray(parsed.media)) parsed.media = (parsed.media as Array<Record<string, unknown>>).filter((m) => !refs.has(String(m?.file ?? "")));
+        setText(JSON.stringify(parsed, null, 2) + "\n");
+      } catch { /* scene text is not JSON: nothing to take out */ }
+      if (expandedFile === name) setExpandedFile(null);
+      return;
+    }
     if (media.has(name)) {
       const nextMedia = new Map(media);
       nextMedia.delete(name);
@@ -1544,6 +1623,10 @@ export function SceneStudioEngine() {
 
               <div className="ml-auto flex items-center gap-1.5">
                 <Button size="sm" variant="ghost" className="h-11 w-11 shrink-0 rounded-xl p-0 [&_svg]:size-5"
+                  aria-label="Built-in sounds and music" aria-expanded={soundPickerOpen} onClick={() => setSoundPickerOpen(true)}>
+                  <Volume2 className="size-[25px]" strokeWidth={2.4} />
+                </Button>
+                <Button size="sm" variant="ghost" className="h-11 w-11 shrink-0 rounded-xl p-0 [&_svg]:size-5"
                   aria-label="Preview your scene text" onClick={showExpandedPreview}>
                   <Maximize2 className="size-5" strokeWidth={2.4} />
                 </Button>
@@ -1560,6 +1643,13 @@ export function SceneStudioEngine() {
                 </Button>
               </div>
             </div>
+
+            {soundPickerOpen && (
+              <SoundLibraryPicker
+                onClose={() => setSoundPickerOpen(false)}
+                onAdd={(sound) => addLibrarySound(sound)}
+              />
+            )}
 
             {voiceSetupStep !== null && (
               <div data-scene-studio-popup-area="true" className="absolute inset-x-3 top-3 bottom-28 z-30 flex items-center justify-center rounded-2xl bg-black/35 p-3" role="presentation" onPointerDown={(event) => event.stopPropagation()}>

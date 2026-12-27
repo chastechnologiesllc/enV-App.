@@ -1,5 +1,6 @@
 import { bundledAssets } from "./assets.ts";
 import { SCENE_STUDIO_ASSET_COUNT, searchSceneStudioAssets, sceneStudioAssetLabel } from "./asset-catalog.ts";
+import { SCENE_STUDIO_SOUND_COUNT, searchSceneStudioSounds, sceneStudioSoundLabel } from "./sound-library.ts";
 import type { AssetManifest } from "./assets.ts";
 import { CAMERA_PROPERTIES, CAPTION_PLACEMENTS, CAPTION_STYLES, EASINGS, ENVIRONMENT_PRESETS, FONTS, LAYER_PROPERTIES, LAYER_TYPES, LIMITS, LOOK_DIMENSIONS, LOOK_LINE_WEIGHT, LOOK_PRESET_DEFAULTS, LOOK_PRESETS, MOTION_PRESETS, OBJECT_PROPERTIES, PAPER_PRESETS, PHYSICS_BODIES, ROTATION_ORDERS, SCENE_FORMAT_VERSION, TONE_MAPPINGS } from "./constants.ts";
 import type { LookPresetName } from "./constants.ts";
@@ -199,6 +200,21 @@ function mediaFileList(uploads: readonly string[] | undefined, max: number): str
 function mediaInstructions(tier: "full" | "short", uploads: readonly string[] | undefined): string {
   const r = MEDIA_RANGES;
   const files = `THE PERSON'S FILES (use these ids, or "photo 1", "video 1"...)\n${mediaFileList(uploads, tier === "full" ? 80 : 40)}`;
+  const featuredMusic = searchSceneStudioSounds("music background cheerful calm", { kind: "music", limit: 4 });
+  const featuredSfx = searchSceneStudioSounds("whoosh click pop door", { kind: "sound", limit: 4 });
+  const libraryLines = [
+    ...featuredMusic.map((s) => `  music: ${s.id} (${sceneStudioSoundLabel(s)})`),
+    ...featuredSfx.map((s) => `  effect: ${s.id} (${sceneStudioSoundLabel(s)})`),
+  ].join("\n");
+  const libraryNote = `BUILT-IN SOUND LIBRARY (${SCENE_STUDIO_SOUND_COUNT} sounds: music tracks, sound effects and voice recordings, no upload needed)
+Scene Studio ships its own sounds. Name one by its library id, its file name, or plain words for what it should sound like, and it will be downloaded and played:
+- Music bed: "sequence": { "music": "sound/music_bgm_carefree" } — or plain words: "music": "cheerful background music".
+- Effect on one beat: { "media": "photo 1", "sound": "sound/kenney_impact_footstep_wood_000" } — or plain words: "sound": "door creak".
+- Standalone track: "audio": [ { "id": "bed", "asset": "sound/music_bgm_carefree", "start": 0, "volume": 0.35, "loop": true } ].
+- Also a "media" entry works: { "id": "s1", "file": "music_bgm_carefree.mp3", "kind": "music", "loop": true }.
+Examples from the library:
+${libraryLines}
+Prefer the person's own uploaded sounds when they added one for the job; use the built-in library when they ask for music or an effect and added none. Never invent a library id: use an example above, a file name from the library, or plain words ("rain", "applause", "whoosh", "footsteps").`;
   if (tier === "short") {
     return `PHOTOS AND VIDEOS THE PERSON ADDED (any number; also music, sounds and voice recordings)
 Show them with a "sequence". Name a file as "photo 1", "photo 2" (in file-name order), "video 1", "music 1", "sound 1", "voice 1". One beat per photo or clip, in the order they should appear.
@@ -206,6 +222,7 @@ ${code(EXAMPLE_SEQUENCE)}
 - A beat can have: "media", "caption" (words on screen), "say" (words a voice speaks), "title" (big words; a title card when there is no media), "duration" (seconds; leave it out unless asked, it is worked out), "motion" (${list(MEDIA_MOTIONS.filter((m) => m !== "auto"))}), "transition" (${list(MEDIA_TRANSITIONS)}), "in" and "out" (seconds of a video), "sound" ("sound 1"), "restyle" (redraw it as a drawing: ${list(RESTYLE_NAMES.filter((n) => n !== "none"))}), "depth" (2.5D camera move: ${list(DEPTH_MOVES.filter((m) => m !== "none"))}).
 - In "sequence": "music": "music 1", "captions": { "position": ${list(CAPTION_POSITIONS)} }, "photoSeconds": ${SEQUENCE_DEFAULTS.photoSeconds}, "restyle": "pencil" (only if they ask for a drawn look; it redraws all their photos and videos), "depth": "orbit" (only if they ask for 2.5D, parallax or depth; a camera moves through all their photos and videos). Write a small "duration" in "settings" (like 1): the scene is made as long as the story needs.
 - Never write a file's contents, base64 or a web address. Only use the files below.
+${libraryNote}
 ${files}`;
   }
   return `PHOTOS, VIDEOS, MUSIC, SOUNDS AND VOICE RECORDINGS THE PERSON ADDED
@@ -214,6 +231,7 @@ ${code(EXAMPLE_SEQUENCE)}
 HOW TO NAME A FILE (in a beat's "media" or "sound", and in "music")
 - By id: "p3". Files are numbered by kind in the order a person counts them (IMG_2 comes before IMG_10): photos p1, p2...; videos v1, v2...; music m1...; sound effects s1...; voice recordings r1...
 - In words: "photo 3", "the third picture", "last photo", "video 2", "music 1", "voice 1". Or the exact file name, or the name without its extension.
+- Built-in library sounds (no upload needed): by library id ("sound/music_bgm_carefree"), by file name, or by plain words ("door creak", "cheerful background music"). See BUILT-IN SOUND LIBRARY below.
 - Never invent a file, and never write file contents, base64 or web addresses.
 "media" (optional): [ { "id": "p1", "file": "IMG_0042.jpg", "kind": "image", "caption": "words shown with it", "focus": [0.5, 0.4] } ]. Only needed to give a file a caption, a point to keep in view (a face), a start and stop ("in", "out") or a volume. Files you do not list are still numbered and usable.
 "sequence": { "beats": [...], "plane": "back" or "front" (back = behind the 3D picture; default "${SEQUENCE_DEFAULTS.plane}"), "fit": ${list(MEDIA_FITS)}, "motion": ${list(MEDIA_MOTIONS)}, "transition": ${list(MEDIA_TRANSITIONS)}, "transitionTime": ${r.transitionTime[0]} to ${r.transitionTime[1]}, "photoSeconds": ${r.photoSeconds[0]} to ${r.photoSeconds[1]} (default ${SEQUENCE_DEFAULTS.photoSeconds}), "captions": { "position": ${list(CAPTION_POSITIONS)}, "size": ${r.captionSize[0]} to ${r.captionSize[1]}, "color": "#ffffff", "box": true }, "music": "music 1", "musicVolume": 0 to 1, "duck": true (music gets quieter while someone speaks), "startAt": seconds, "tail": seconds, "restyle": see DRAWN LOOKS, "depth": see 2.5D CAMERA }
@@ -243,6 +261,7 @@ RULES FOR A STORY MADE OF THE PERSON'S FILES
 - Vertical (9:16) is 720 x 1280, landscape is 1280 x 720, square is 720 x 720. Use the shape of most of the photos.
 - Use "dip" or "fade" for a calm story, "slideLeft" for a lively one, "cut" for a fast one. Keep one style unless the person asks for variety.
 - Voice recordings the person added are played as they are (their words cannot be read back by Scene Studio), so give those beats a "caption" with the words.
+${libraryNote}
 ${files}`;
 }
 

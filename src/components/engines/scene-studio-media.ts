@@ -24,6 +24,7 @@ import type { Guide, GuideStore, Levels } from "@/lib/scene-studio/swap-guide";
 import { drawAt, duckEnvelope, mixClipInto } from "@/lib/scene-studio/sequence-plan";
 import type { MediaDraw, SequenceAudioClip, SequencePlan } from "@/lib/scene-studio/sequence-plan";
 import type { Quality } from "@/lib/scene-studio/types";
+import { fetchSceneStudioSound, sceneStudioSoundByFile } from "@/lib/scene-studio/sound-library";
 import { Restyler } from "./scene-studio-restyle";
 import { DepthWarper } from "./scene-studio-depth";
 
@@ -484,7 +485,12 @@ export async function mixSequenceAudio(out: Float32Array, rate: number, plan: Se
   for (const clip of plan.audio) byFile.set(clip.file, [...(byFile.get(clip.file) ?? []), clip]);
   for (const [file, clips] of byFile) {
     if (signal?.aborted) return;
-    const blob = blobs.get(file);
+    // Uploaded files first; a built-in library sound is downloaded on demand (and cached for the session).
+    let blob = blobs.get(file);
+    if (!blob) {
+      const librarySound = sceneStudioSoundByFile(file);
+      if (librarySound) blob = (await fetchSceneStudioSound(librarySound, signal).catch(() => null)) ?? undefined;
+    }
     if (!blob) {
       notes.push(`The sound "${file}" was not added, so it is left out.`);
       continue;

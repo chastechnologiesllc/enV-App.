@@ -14,6 +14,7 @@ import { estimateSpokenLines } from "./captions.ts";
 import type { LayerState } from "./frame-state.ts";
 import { bindDeclaredMedia } from "./media-bind.ts";
 import { guessMediaKind, isMediaFile, mediaIdFor, naturalCompare, resolveMediaRef } from "./media-refs.ts";
+import { resolveLibrarySound } from "./sound-library.ts";
 import { MEDIA_RANGES, SEQUENCE_DEFAULTS } from "./media-types.ts";
 import type { CaptionPosition, MediaFit, MediaInfoMap, MediaKind, MediaMotion, MediaTransition, SceneBeat, SceneDepth, SceneMedia, SceneRestyle, SceneSequence, SequenceCaptionStyle, SequencePlane } from "./media-types.ts";
 import { pickRestyle } from "./restyle-plan.ts";
@@ -154,12 +155,25 @@ export function planSequence(input: PlanInput): SequencePlan {
 
   const infoOf = (m: SceneMedia | undefined) => (m ? input.info?.get(m.file) : undefined);
   const warn = (code: string, path: string, message: string, fix: string) => issues.push({ severity: "warning", code, path, message, fix });
+  // Built-in library sounds: a beat may name one by library id ("sound/..."), by its file name, or by plain
+  // words ("door creak"). Uploaded files always win; the library is the fallback, so existing scenes are unchanged.
+  const libraryMedia = (ref: string, kind?: MediaKind): SceneMedia | undefined => {
+    const hit = resolveLibrarySound(ref, kind);
+    if (!hit) return undefined;
+    const declared = media.find((m) => m.file === hit.file);
+    if (declared) return declared;
+    const entry: SceneMedia = { id: hit.id, file: hit.file, kind: hit.kind, ...(hit.kind === "music" ? { loop: true } : {}) };
+    media.push(entry);
+    return entry;
+  };
   const find = (ref: string, path: string): SceneMedia | undefined => {
     const r = resolveMediaRef(ref, media);
     if (r.ok) {
       if (fileSet.size > 0 && !fileSet.has(r.media.file)) warn("media-missing", path, `"${r.media.file}" is in the scene but was not added, so a grey card is shown in its place.`, `Add "${r.media.file}" to the project, or change the beat.`);
       return r.media;
     }
+    const lib = libraryMedia(ref);
+    if (lib) return lib;
     warn("unknown-media", path, `${r.reason}${r.suggestions.length > 0 ? ` Did you mean ${r.suggestions.map((s) => `"${s}"`).join(", ")}?` : ""}`, `Use an id from "media" (such as "p1"), a file name, or an order such as "photo 3".`);
     return undefined;
   };
@@ -168,7 +182,8 @@ export function planSequence(input: PlanInput): SequencePlan {
   const raws: Raw[] = seq.beats.map((beat, index) => {
     const base = `$.sequence.beats[${index}]`;
     const m = beat.media !== undefined ? find(beat.media, `${base}.media`) : undefined;
-    const sound = beat.sound !== undefined ? find(beat.sound, `${base}.sound`) : undefined;
+    // A beat sound may be a library sound named in words; try the library with the sound kinds before the generic lookup.
+    let sound = beat.sound !== undefined ? libraryMedia(beat.sound, "sound") ?? find(beat.sound, `${base}.sound`) : undefined;
     if (sound && (sound.kind === "image" || sound.kind === "video")) {
       warn("not-a-sound", `${base}.sound`, `"${beat.sound}" is a ${sound.kind}, not a sound, so it is not played.`, `Point "sound" at a sound, music or voice file.`);
       return { beat, index, media: m };
@@ -321,6 +336,16 @@ function planAudio(
 export function withMusic(plan: SequencePlan, seq: SceneSequence | undefined, issues?: SceneIssue[]): SequencePlan {
   if (!seq?.music) return plan;
   const r = resolveMediaRef(seq.music, plan.media);
+  // The music bed may be a built-in library track named by id, file name or words ("cheerful background music").
+  if (!r.ok) {
+    const hit = resolveLibrarySound(seq.music, "music");
+    if (hit) {
+      const entry: SceneMedia = plan.media.find((m) => m.file === hit.file) ?? { id: hit.id, file: hit.file, kind: hit.kind, loop: true };
+      if (!plan.media.some((m) => m.file === hit.file)) plan.media.push(entry);
+      const clip: SequenceAudioClip = { file: hit.file, role: "music", start: 0, offset: 0, volume: clamp(seq.musicVolume * 1, 0, 2), loop: true, fadeIn: 0.8, fadeOut: Math.min(1.5, plan.duration / 3) };
+      return { ...plan, audio: [clip, ...plan.audio] };
+    }
+  }
   if (!r.ok) {
     (issues ?? plan.issues).push({ severity: "warning", code: "unknown-media", path: "$.sequence.music", message: `${r.reason}${r.suggestions.length > 0 ? ` Did you mean ${r.suggestions.map((s) => `"${s}"`).join(", ")}?` : ""}`, fix: `Set "music" to an id from "media" or a music file name.` });
     return plan;

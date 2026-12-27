@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import { FileText, Film, Music, Sparkles, X, Mic, Volume2 } from "lucide-react";
 import type { MediaKind } from "@/lib/scene-studio/media-types";
+import { sceneStudioSoundByFile, sceneStudioSoundUrl } from "@/lib/scene-studio/sound-library";
 
 export interface StripItem {
   name: string;
@@ -19,6 +20,8 @@ export interface StripItem {
   thumb?: string;
   /** Seconds, for clips and sounds. */
   duration?: number;
+  /** A built-in library sound named by the scene (not an upload): plays from the library URL and is removed from the JSON. */
+  library?: boolean;
 }
 
 const WORDS: Record<MediaKind, [string, string]> = {
@@ -59,6 +62,11 @@ function KindIcon({ kind }: { kind: StripItem["kind"] }) {
 function Expanded({ item, getBlob, onClose }: { item: StripItem; getBlob: (name: string) => Blob | undefined; onClose: () => void }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
+    if (item.library) {
+      const sound = sceneStudioSoundByFile(item.name);
+      setUrl(sound ? sceneStudioSoundUrl(sound) : null);
+      return;
+    }
     const blob = item.kind === "file" ? undefined : getBlob(item.name);
     if (!blob) {
       setUrl(null);
@@ -67,13 +75,14 @@ function Expanded({ item, getBlob, onClose }: { item: StripItem; getBlob: (name:
     const made = URL.createObjectURL(blob);
     setUrl(made);
     return () => URL.revokeObjectURL(made);
-  }, [item.name, item.kind, getBlob]);
+  }, [item.name, item.kind, item.library, getBlob]);
   return (
     <div className="relative rounded-xl border border-border bg-surface-2 p-2" role="group" aria-label={`Preview of ${item.name}`}>
       <div className="mb-1 flex items-center gap-2 pr-8 text-[11px] text-muted">
         <span className="truncate font-medium text-fg" title={item.name}>{item.name}</span>
         {item.label !== "" && <span className="shrink-0">{item.label}</span>}
         <span className="shrink-0">{sizeWords(item.bytes)}</span>
+        {item.library && <span className="shrink-0 rounded bg-black/65 px-1 text-[9px] font-medium leading-4 text-white">Built-in sound</span>}
       </div>
       <button type="button" aria-label="Close preview" onClick={onClose}
         className="absolute right-1.5 top-1.5 flex size-7 items-center justify-center rounded-full text-muted hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">

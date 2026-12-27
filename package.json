@@ -164,6 +164,8 @@
     "test:scene-studio": "node --experimental-strip-types --test src/lib/scene-studio/*.test.ts src/lib/scene-studio/kits/*.test.ts",
     "build:scene-studio-library": "node scripts/build-scene-studio-library.mjs",
     "test:scene-studio-library": "node scripts/build-scene-studio-library.mjs --check",
+    "build:scene-studio-sounds": "node scripts/build-scene-studio-sounds.mjs",
+    "test:scene-studio-sounds": "node scripts/build-scene-studio-sounds.mjs --check",
     "report:scene-studio-conversion": "node scripts/report-scene-studio-conversion.mjs",
     "check:scene-studio-assets": "node --experimental-strip-types scripts/check-scene-studio-assets.mjs",
     "ingest:scene-studio-asset": "node --experimental-strip-types scripts/ingest-scene-studio-asset.mjs",
