@@ -46,7 +46,7 @@ const youtubeLadder = createYoutubeLadder();
 const POT_PORT = Number(process.env.BGUTIL_POT_PORT || 4416);
 
 let downloaderVersion = "";
-let webImpersonationDisabled = false;
+let impersonationDisabled = false;
 let egressGuardPromise = null;
 
 /** Local proxy that only reaches public addresses; started on first use of the "web" route. */
@@ -78,7 +78,7 @@ async function cleanJobDir(dir) {
  */
 async function providerRequestArgsForJob(provider, cwd) {
   const egressProxyUrl = provider === "web" ? await ensureEgressGuard() : "";
-  const args = createProviderRequestArgs(provider, process.env, { egressProxyUrl, impersonate: !webImpersonationDisabled });
+  const args = createProviderRequestArgs(provider, process.env, { egressProxyUrl, impersonate: !impersonationDisabled });
   const index = args.indexOf("--cookies");
   if (index >= 0) {
     const copy = path.join(cwd, ".provider-cookies.txt");
@@ -183,10 +183,11 @@ async function runYtdlpWithGenericFallback(args, cwd, signal, provider, includeP
   try {
     return await runYtdlpWithGenericFallbackOnce(args, cwd, signal, provider, includePlaylist);
   } catch (error) {
-    // curl-cffi impersonation is a best-effort improvement for unregistered sites. If this
-    // build cannot provide it, stop using it and run the same request once without.
-    if (provider === "web" && !webImpersonationDisabled && !signal?.aborted && /impersonat/i.test(String(error?.message || ""))) {
-      webImpersonationDisabled = true;
+    // curl-cffi impersonation is best-effort. If this build cannot provide the target
+    // (yt-dlp/curl_cffi version skew), stop using it and run the same request once
+    // without, for every provider — TikTok and Instagram hit this too, not just web.
+    if (!impersonationDisabled && !signal?.aborted && /impersonat/i.test(String(error?.message || ""))) {
+      impersonationDisabled = true;
       console.warn("[url-media] browser impersonation is unavailable; continuing without it");
       return runYtdlpWithGenericFallbackOnce(args, cwd, signal, provider, includePlaylist);
     }

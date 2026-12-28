@@ -4,7 +4,11 @@ import { createProviderRequestArgs, providerProxyUrl, providerEnvKey, supportsPr
 
 test("existing cookie and TikTok behaviour is unchanged", () => {
   assert.deepEqual(createProviderRequestArgs("youtube", {}), []);
-  assert.deepEqual(createProviderRequestArgs("tiktok", {}), ["--impersonate", "chrome"]);
+  assert.deepEqual(createProviderRequestArgs("tiktok", {}), ["--impersonate", "chrome-136"]);
+  // Instagram's extractor impersonates internally; pin it too, and honour the off switch.
+  assert.deepEqual(createProviderRequestArgs("instagram", {}), ["--impersonate", "chrome-136"]);
+  assert.deepEqual(createProviderRequestArgs("instagram", {}, { impersonate: false }), []);
+  assert.deepEqual(createProviderRequestArgs("tiktok", {}, { impersonate: false }), []);
   assert.deepEqual(createProviderRequestArgs("youtube", { URL_MEDIA_YOUTUBE_COOKIES_FILE: "/etc/secrets/youtube.txt" }), ["--cookies", "/etc/secrets/youtube.txt"]);
   assert.deepEqual(createProviderRequestArgs("generic", { URL_MEDIA_PROXY: "http://p:1" }), []);
 });
@@ -25,7 +29,7 @@ test("malformed proxy values are ignored rather than passed to yt-dlp", () => {
 test("unregistered sites are fetched through the public-address guard, impersonating a browser", () => {
   assert.equal(supportsProvider("web"), true);
   const args = createProviderRequestArgs("web", {}, { egressProxyUrl: "http://127.0.0.1:9999" });
-  assert.deepEqual(args, ["--impersonate", "chrome", "--proxy", "http://127.0.0.1:9999"]);
+  assert.deepEqual(args, ["--impersonate", "chrome-136", "--proxy", "http://127.0.0.1:9999"]);
 });
 
 test("an operator proxy replaces the guard for unregistered sites (it resolves outside this network)", () => {

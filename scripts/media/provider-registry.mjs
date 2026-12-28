@@ -77,6 +77,9 @@ export function providerEnvKey(provider) {
 const PROXY_URL = /^(?:https?|socks4a?|socks5h?):\/\/[^\s/]+(?::\d+)?\/?$/i;
 
 /** Operator-configured upstream proxy: per-provider override first, then the global one. */
+/** Browser impersonation target pinned to a curl_cffi-supported Chrome (see below). */
+export const IMPERSONATE_TARGET = "chrome-136";
+
 export function providerProxyUrl(provider, env = process.env) {
   const value = (env[`URL_MEDIA_${providerEnvKey(provider)}_PROXY`] || env.URL_MEDIA_PROXY || "").trim();
   return PROXY_URL.test(value) ? value : "";
@@ -94,8 +97,13 @@ export function createProviderRequestArgs(provider, env = process.env, options =
   if (!provider || provider === "generic") return [];
   const cookieFile = (env[`URL_MEDIA_${providerEnvKey(provider)}_COOKIES_FILE`] || env[`URL_MEDIA_${provider.toUpperCase()}_COOKIES_FILE`])?.trim();
   const args = cookieFile ? ["--cookies", path.resolve(cookieFile)] : [];
-  if (provider === "tiktok") args.push("--impersonate", "chrome");
-  if (provider === "web" && options.impersonate !== false && env.URL_MEDIA_WEB_IMPERSONATE !== "false") args.push("--impersonate", "chrome");
+  // Pin the impersonation target: bare "chrome" tracks the newest Chrome, which can
+  // outrun the curl_cffi build in the processor ("Impersonating chrome154 is not
+  // supported") and break TikTok/Instagram/web extraction entirely. chrome-136 is
+  // supported by every curl_cffi release yt-dlp accepts. Instagram's extractor also
+  // impersonates internally, so it needs the same pinned target passed explicitly.
+  if (options.impersonate !== false && (provider === "tiktok" || provider === "instagram")) args.push("--impersonate", IMPERSONATE_TARGET);
+  if (provider === "web" && options.impersonate !== false && env.URL_MEDIA_WEB_IMPERSONATE !== "false") args.push("--impersonate", IMPERSONATE_TARGET);
   const upstream = providerProxyUrl(provider, env);
   const proxy = upstream || (provider === "web" ? options.egressProxyUrl || "" : "");
   if (proxy) args.push("--proxy", proxy);
