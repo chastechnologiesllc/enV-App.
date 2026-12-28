@@ -4,7 +4,6 @@ import { applyGenericWorkflowPolicy } from "@/lib/generic-workflow-policy.mjs";
 import { CATEGORY_MAP } from "@/data/categories";
 import type { CategoryId, ToolMeta } from "@/types/tool";
 import { makeAccessibilityStudioTools, studioToolForLegacy } from "@/lib/accessibility-studios";
-import { accessibilityPeerStudioIds } from "@/lib/accessibility-discovery";
 import { makeDeveloperStudioTools } from "@/lib/developer-studios-catalog";
 import { presentGeneratedCalculator } from "@/lib/calc/generated-calculator-presentation";
 import { DATETIME_TOOL_EXTENSIONS } from "@/lib/datetime/catalog-tools";
@@ -538,10 +537,10 @@ export function getRelatedTools(tool: ToolMeta, limit = 6): ToolMeta[] {
   if (!Number.isFinite(limit) || limit <= 0) return [];
   limit = Math.floor(limit);
   if (tool.category === "accessibility") {
-    return accessibilityPeerStudioIds(tool.id)
-      .slice(0, limit)
-      .map((id) => accessibilityStudios.find((item) => item.id === id))
-      .filter((item): item is ToolMeta => Boolean(item));
+    const canonical = getToolById(tool.id) ?? tool;
+    return accessibilityStudios
+      .filter((item) => item.id !== canonical.id)
+      .slice(0, limit);
   }
 
   // Resolve legacy IDs to their canonical Studio/tool record, and discard stale,

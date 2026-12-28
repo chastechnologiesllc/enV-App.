@@ -232,6 +232,9 @@ export function resolveLibrarySound(ref: string, kind?: MediaKind): SceneStudioS
   const stem = raw.slice(raw.lastIndexOf("/") + 1).replace(/\.[^.]+$/, "").toLowerCase();
   const byStem = SCENE_STUDIO_SOUNDS.find((s) => s.file.replace(/\.[^.]+$/, "").toLowerCase() === stem);
   if (byStem) return byStem;
+  // Unknown filenames are uploaded assets, not fuzzy library searches. Without
+  // this guard a generic word such as "voice" can select an unrelated library file.
+  if (/\.[a-z0-9]{1,8}$/i.test(raw)) return undefined;
   const wantKind: "music" | "sound" | "voice" | undefined =
     kind === "music" || kind === "sound" || kind === "voice" ? kind : undefined;
   // "music 1" / "sound 3" order words only make sense against the scene's own

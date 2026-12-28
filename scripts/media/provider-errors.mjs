@@ -9,6 +9,14 @@ function cleanDiagnostic(value) {
     .slice(-700);
 }
 
+export function classifyProcessorLaunchFailure(error) {
+  const code = typeof error?.code === "string" ? error.code : "";
+  if (code === "ENOENT" || code === "EACCES") {
+    return new Error("PROCESSOR_UNAVAILABLE: The media processing service could not start its downloader.");
+  }
+  return error instanceof Error ? error : new Error(String(error || "Media processor failed to start."));
+}
+
 export function classifyProviderFailure(provider, diagnostic) {
   const isWeb = String(provider || "").toLowerCase() === "web";
   const displayNames = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram", facebook: "Facebook", x: "X" };
@@ -16,6 +24,11 @@ export function classifyProviderFailure(provider, diagnostic) {
   const name = isWeb ? "This website"
     : displayNames[providerKey] || String(provider || "The provider").replace(/[^a-z0-9 -]/gi, "").slice(0, 60) || "The provider";
   const detail = cleanDiagnostic(diagnostic);
+
+  // yt-dlp marks unsupported extractors explicitly; this is not a generic URL failure.
+  if (/liability.*(?:not supported|will not be supported)|this website is not supported and will not be supported/i.test(detail)) {
+    return new Error(`UNSUPPORTED_SOURCE: ${name} does not support this public media page. Try a direct media-file URL or a supported public page.`);
+  }
 
   if (/too many requests|http error 429|status code 429|rate.?limit/i.test(detail)) {
     return new Error(`RATE_LIMITED: ${name} is rate-limiting requests. Wait before retrying, or use a provider-authorized direct audio-file URL.`);

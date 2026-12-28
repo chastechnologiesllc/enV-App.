@@ -1,6 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyProviderFailure } from "./provider-errors.mjs";
+import { classifyProcessorLaunchFailure, classifyProviderFailure } from "./provider-errors.mjs";
+
+test("missing or non-executable downloader is reported as a processor outage", () => {
+  for (const code of ["ENOENT", "EACCES"]) {
+    const failure = classifyProcessorLaunchFailure(Object.assign(new Error("spawn failed"), { code }));
+    assert.match(failure.message, /^PROCESSOR_UNAVAILABLE:/);
+    assert.doesNotMatch(failure.message, /URL|provider/i);
+  }
+  const original = Object.assign(new Error("other launch failure"), { code: "EIO" });
+  assert.equal(classifyProcessorLaunchFailure(original), original);
+});
+
+test("unsupported yt-dlp websites are classified as an unsupported source", () => {
+  const failure = classifyProviderFailure("web", "[generic] [Liability] This website is not supported and will not be supported. DO NOT open issues for it.");
+  assert.match(failure.message, /^UNSUPPORTED_SOURCE:/);
+  assert.match(failure.message, /direct media-file URL/i);
+});
 
 test("YouTube bot-check text is not misreported as mandatory login", () => {
   const failure = classifyProviderFailure(

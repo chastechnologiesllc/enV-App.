@@ -19,7 +19,7 @@ import { assertPublicHostname } from "./media/url-security.mjs";
 import { parseYtDlpJson } from "./media/yt-dlp-output.mjs";
 import { parseAudiomackAlbumPage } from "./media/audiomack-page-parser.mjs";
 import { isAudiomackSongUrl, parseAudiomackSongPage } from "./media/audiomack-song-page.mjs";
-import { classifyProviderFailure } from "./media/provider-errors.mjs";
+import { classifyProcessorLaunchFailure, classifyProviderFailure } from "./media/provider-errors.mjs";
 import { shouldTryGenericExtractor, genericExtractorArgs } from "./media/extraction-strategy.mjs";
 import { extractExplicitPublicAudioLinks, probeExplicitPublicAudioLink, isPublicMediaCollectionPage } from "./media/public-download-links.mjs";
 import { archiveMetadataUrl, isArchiveItemPage, parseArchiveAudioItem } from "./media/archive-org.mjs";
@@ -125,7 +125,7 @@ async function runYtdlp(args, cwd, signal, provider, includePlaylist = false) {
       stdout += chunk;
     });
     child.stderr.on("data", (c) => { stderr += c.toString(); if (stderr.length > 12000) stderr = stderr.slice(-12000); });
-    child.on("error", (error) => { clearTimeout(timer); signal?.removeEventListener("abort", abort); reject(error); });
+    child.on("error", (error) => { clearTimeout(timer); signal?.removeEventListener("abort", abort); reject(classifyProcessorLaunchFailure(error)); });
     child.on("close", (code) => {
       clearTimeout(timer); signal?.removeEventListener("abort", abort);
       if (signal?.aborted) return reject(new Error("Download cancelled."));
@@ -335,6 +335,7 @@ const PUBLIC_ERROR_MESSAGES = {
   NETWORK_TIMEOUT: "The source took too long to respond. Please try again.",
   RATE_LIMITED: "The source is receiving too many requests. Try again later.",
   PROVIDER_ERROR: "The media source could not complete this request. Check the URL and try again.",
+  PROCESSOR_UNAVAILABLE: "The media processing service is temporarily unavailable. Please try again later.",
   FFMPEG_UNAVAILABLE: "Media conversion is temporarily unavailable. Please try again later.",
   FFMPEG_FAILED: "We couldn’t convert this media. Try another supported format.",
   DISK_FULL: "The processing service is temporarily out of space. Please try again later.",
@@ -353,7 +354,7 @@ function errorPayload(error) {
     "AUTH_REQUIRED", "SOURCE_CHALLENGE", "DOWNLOAD_NOT_PERMITTED", "NO_DOWNLOADABLE_FORMAT",
     "FORMAT_UNAVAILABLE", "MANIFEST_PARSE_FAILED", "SEGMENT_FAILED",
     "RANGE_UNSUPPORTED", "RESUME_INVALID", "NETWORK_TIMEOUT", "RATE_LIMITED",
-    "PROVIDER_ERROR", "FFMPEG_UNAVAILABLE", "FFMPEG_FAILED", "DISK_FULL",
+    "PROVIDER_ERROR", "PROCESSOR_UNAVAILABLE", "FFMPEG_UNAVAILABLE", "FFMPEG_FAILED", "DISK_FULL",
     "FILE_TOO_LARGE", "DURATION_TOO_LONG", "JOB_TIMEOUT", "SERVER_CAPACITY",
     "OUTPUT_VERIFICATION_FAILED", "REQUEST_TOO_LARGE", "INVALID_REQUEST_BODY",
   ];
@@ -361,7 +362,7 @@ function errorPayload(error) {
   const code = prefixedCode ||
     (/request body is too large/i.test(message) ? "REQUEST_TOO_LARGE" :
       error instanceof SyntaxError ? "INVALID_REQUEST_BODY" : "PROVIDER_ERROR");
-  const retryable = ["SOURCE_UNAVAILABLE", "SOURCE_CHALLENGE", "NETWORK_TIMEOUT", "RATE_LIMITED", "SERVER_CAPACITY", "SEGMENT_FAILED"].includes(code);
+  const retryable = ["SOURCE_UNAVAILABLE", "SOURCE_CHALLENGE", "NETWORK_TIMEOUT", "RATE_LIMITED", "SERVER_CAPACITY", "PROCESSOR_UNAVAILABLE", "SEGMENT_FAILED"].includes(code);
   const safeMessage = message.replace(/https?:\/\/\S+/g, "[source URL]").replace(/[\r\n\t]+/g, " ").slice(0, 900);
   const audiomackAlbumFailure = code === "SOURCE_UNAVAILABLE" && /^SOURCE_UNAVAILABLE: Audiomack's collection resolver could not enumerate its tracks/i.test(safeMessage);
   const explicitDetail = safeMessage.match(/^[A-Z_]+:\s*(.+)$/);
@@ -379,7 +380,7 @@ function errorStatus(code) {
   if (code === "RATE_LIMITED") return 429;
   if (["FILE_TOO_LARGE", "DURATION_TOO_LONG", "REQUEST_TOO_LARGE"].includes(code)) return 413;
   if (code === "JOB_TIMEOUT") return 504;
-  if (["SOURCE_UNAVAILABLE", "SOURCE_CHALLENGE", "SERVER_CAPACITY", "NETWORK_TIMEOUT"].includes(code)) return 503;
+  if (["SOURCE_UNAVAILABLE", "SOURCE_CHALLENGE", "SERVER_CAPACITY", "NETWORK_TIMEOUT", "PROCESSOR_UNAVAILABLE"].includes(code)) return 503;
   return 400;
 }
 

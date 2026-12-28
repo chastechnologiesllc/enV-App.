@@ -30,29 +30,17 @@ function points(ops: readonly DrawOp[]): [number, number][] {
   return out;
 }
 
-// ---- the body is the 3D character's body ----------------------------------------------------------------------------------------
+// ---- the figure's proportions and the current 3D character renderer -----------------------------
 
-test("the figure's proportions are the ones buildCharacter uses (the numbers cannot drift apart)", () => {
+test("Babylon character rendering delegates to the shared character kit", () => {
   const source = readFileSync(new URL("./babylon-builders.ts", import.meta.url), "utf8");
-  const n = (v: number) => String(+v.toFixed(4));
-  const expected = [
-    `hips.position.y = ${n(BODY.hips)} * H`,
-    `hip.position.x = ${n(BODY.hipSide)} * H * side`,
-    `knee.position.y = -${n(BODY.thigh)} * H`,
-    `limb(hip, \`\${o.id}-thigh\`, ${n(BODY.shin)} * H`, // thigh capsule length 0.26 (its end sits 0.25 down, the knee joint)
-    `foot.position.set(0, -${n(BODY.shin)} * H, ${n((BODY.foot[0] + BODY.foot[1]) / 2)} * H)`,
-    `depth: ${n(BODY.foot[1] - BODY.foot[0])} * H`,
-    `height: ${n(2 * BODY.footHalfHeight)} * H`,
-    `shoulder.position.set(${n(BODY.shoulderSide)} * H * side, ${n(BODY.shoulderUp)} * H, 0)`,
-    `elbow.position.y = -${n(BODY.arm)} * H`,
-    `\`\${o.id}-forearm\`, ${n(BODY.forearm)} * H`,
-    `head.position.y = ${n(BODY.head)} * H`,
-    `diameter: ${n(2 * BODY.headRadius)} * H`,
-    `skull.position.y = ${n(BODY.headBottom + BODY.headRadius)} * H`,
-  ];
-  for (const piece of expected) assert.ok(source.includes(piece), `babylon-builders.ts no longer contains "${piece}": the 3D character and the drawn figure have drifted apart`);
+  const characterKit = readFileSync(new URL("./character-kit/index.ts", import.meta.url), "utf8");
+  assert.ok(source.includes('import { characterPicture } from "./character-kit/index.ts";'));
+  assert.ok(source.includes("const picture = characterPicture({"));
+  assert.ok(characterKit.includes("export function characterPicture(options: CharacterOptions"));
+  assert.ok(characterKit.includes("const { body, morph } = shapeOf(spec,"));
   near(figureHeight(1), 0.5 + 0.37 - 0.02 + 0.14);
-  near(standingHeight(1), figureHeight(1) + 0.01 + 0.02); // the soles are 0.03 below the character's origin
+  near(standingHeight(1), figureHeight(1) + 0.01 + 0.02);
 });
 
 test("the figure uses the very clips of the 3D character", () => {

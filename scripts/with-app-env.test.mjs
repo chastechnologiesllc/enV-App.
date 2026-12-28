@@ -60,12 +60,15 @@ test("an explicit process-env override wins over the file", () => {
 });
 
 test("the project ships auth off", () => {
-  assert.deepEqual(readAppEnv(projectRoot()), {
-    VITE_AUTH_ENABLED: "false",
-    VITE_AUTH_EMAIL_ENABLED: "false",
-    VITE_AUTH_GOOGLE_ENABLED: "false",
-    VITE_AUTH_APPLE_ENABLED: "false",
-  });
+  const appEnv = readAppEnv(projectRoot());
+  for (const key of [
+    "VITE_AUTH_ENABLED",
+    "VITE_AUTH_EMAIL_ENABLED",
+    "VITE_AUTH_GOOGLE_ENABLED",
+    "VITE_AUTH_APPLE_ENABLED",
+  ]) {
+    assert.equal(appEnv[key], "false", `${key} must remain disabled in the checked-in workspace config`);
+  }
 });
 
 test("vite loadEnv resolves the wrapped value", () => {

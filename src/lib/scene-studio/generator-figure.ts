@@ -1,19 +1,14 @@
 /**
- * The "figure" generator: a drawn person (a cartoon, or a stick figure in the line look) built on the very body of the 3D
- * character. The proportions (leg 0.25 + 0.26, arm 0.19 + 0.2, shoulders at 0.3, head at 0.37 above the hips ...) are the ones in
- * `buildCharacter` (babylon-builders.ts) and the joint angles come from the same `poseFor` clips (character-poses.ts), so a figure
- * that walks, runs, waves, talks, sits, swims or falls moves exactly like the 3D one and every platform computes the same angles.
- * `figure.test.ts` keeps the two sets of numbers from drifting apart.
+ * The "figure" generator draws a deterministic 2D person or stick figure. Its explicit proportions live in BODY below,
+ * while joint motion is driven by the named poses in character-poses.ts. The current Babylon human artwork is rendered
+ * through the separate character-kit pipeline; it does not share the old primitive-mesh measurements from this generator.
  *
- * How it works: the skeleton is worked out in 3D (forward kinematics: each joint turns inside its parent, the same order Babylon
- * uses), turned to the chosen view (front, three-quarter or side) and flattened. Parts are drawn far to near, so a near arm covers
- * the body and a far one hides behind it. Eyes, nose, mouth and hair sit on a sphere (the head), so they turn with it, narrow in a
- * three-quarter view and disappear on the far side. The eyes blink, and the mouth moves when the figure talks. The feet are
- * planted on the ground line in every standing clip. Everything is a function of the time: no state, no random numbers that are
- * not derived from the scene seed.
+ * The skeleton is calculated with forward kinematics, turned to the chosen view (front, three-quarter or side), then
+ * flattened. Parts are drawn far to near so nearer limbs cover the body correctly. Facial features follow the head
+ * orientation; blinking, mouth movement, planting and every pose are deterministic functions of scene time and seed.
  *
- * It draws the line look as a stick figure (no fills exist there, so a solid body would be a heap of overlapping outlines).
- * Pure; at most a few hundred shapes.
+ * The line look remains a stick figure rather than overlapping filled shapes. This module is pure and produces only a
+ * few hundred draw operations at most.
  */
 import type { DrawOp } from "./generator-draw.ts";
 import { CLIP_NAMES, poseFor, resolveClip } from "./character-poses.ts";
@@ -30,7 +25,7 @@ export const FIGURE_DRESS = ["none", "dress", "skirt"] as const;
 export const FIGURE_MOUTHS = ["auto", "talking", "smile", "closed", "surprised"] as const;
 export const FIGURE_FACING = ["right", "left"] as const;
 
-// ---- the body (units of the character's height; copied from buildCharacter in babylon-builders.ts) ---------------------------------
+// ---- the 2D figure body (units of its character height) ------------------------------------------------------------------------
 
 export const BODY = {
   hips: 0.5, hipSide: 0.055, thigh: 0.25, shin: 0.26, foot: [-0.035, 0.085] as const, footHalfHeight: 0.02,

@@ -75,6 +75,7 @@ test("order words and unrelated phrases do not resolve to a library sound", () =
   assert.equal(resolveLibrarySound("photo 1"), undefined);
   assert.equal(resolveLibrarySound(""), undefined);
   assert.equal(resolveLibrarySound("zzzzqqqq nonsense"), undefined);
+  assert.equal(resolveLibrarySound("my-own-voice-note-zzzz.wav"), undefined, "an unknown upload filename must not fuzzy-match a generic voice-library word");
 });
 
 test("search ranks music for music words and effects for effect words", () => {

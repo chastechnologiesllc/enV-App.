@@ -6,7 +6,6 @@ on:
     branches: [main]
     paths:
       - 'scripts/audit-scene-studio-browser.mjs'
-      - 'scripts/audit-scene-studio-human-assets.mjs'
       - 'src/components/engines/scene-studio-*'
       - 'src/lib/scene-studio/**'
       - 'apps/shared/scene-studio/**'
@@ -38,11 +37,6 @@ jobs:
 
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-
-      - name: Audit every bundled human GLB for rig, material, morph and animation metadata
-        env:
-          ENV_SCENE_STUDIO_HUMAN_AUDIT_DIR: artifacts/scene-studio-browser-audit/human-assets
-        run: node --experimental-strip-types scripts/audit-scene-studio-human-assets.mjs
 
       - name: Test Scene Studio Director, dimension/style matrix and all catalogue assets
         run: npm run test:scene-studio

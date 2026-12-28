@@ -36,6 +36,8 @@ assert.match(source, /from "\.\/media\/provider-registry\.mjs"/);
 assert.match(source, /from "\.\/media\/url-security\.mjs"/);
 assert.match(source, /parseAudiomackAlbumPage/);
 assert.match(source, /classifyProviderFailure\(provider, detail/);
+assert.match(source, /classifyProcessorLaunchFailure\(error\)/);
+assert.match(source, /PROCESSOR_UNAVAILABLE/);
 assert.match(source, /runYtdlpWithGenericFallback/);
 assert.match(source, /shouldTryGenericExtractor/);
 assert.match(dockerfile, /COPY scripts\/media\/extraction-strategy\.mjs/);

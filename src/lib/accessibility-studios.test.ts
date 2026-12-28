@@ -80,12 +80,14 @@ test("task-language search finds the relevant Studio and related links stay in t
   assert.equal(searchTools(corpus, "focus ring", 8)[0]?.id, "focus-state-checker");
   assert.equal(searchTools(corpus, "screen reader image description", 8)[0]?.id, "alt-text-checker");
   const studio = getToolsByCategory("accessibility").find((tool) => tool.id === "aria-checker")!;
-  assert.deepEqual(getRelatedTools(studio, 20).map((tool) => tool.id), accessibilityPeerStudioIds(studio.id));
-  assert.equal(getRelatedTools(studio, 20).length, 3);
+  const peers = getToolsByCategory("accessibility").filter((tool) => tool.id !== studio.id).map((tool) => tool.id);
+  assert.deepEqual(getRelatedTools(studio, 20).map((tool) => tool.id), peers);
+  assert.equal(getRelatedTools(studio, 20).length, peers.length);
   assert.ok(getRelatedTools(studio, 20).every((tool) => tool.id !== studio.id && tool.category === "accessibility"));
   for (const item of getToolsByCategory("accessibility")) {
     assert.deepEqual(item.related, accessibilityPeerStudioIds(item.id));
-    assert.equal(getRelatedTools(item, 20).length, 3);
+    const itemPeers = getToolsByCategory("accessibility").filter((tool) => tool.id !== item.id).map((tool) => tool.id);
+    assert.deepEqual(getRelatedTools(item, 20).map((tool) => tool.id), itemPeers);
   }
   assert.ok(getAllTools().some((tool) => tool.id === "focus-state-generator"));
 });
