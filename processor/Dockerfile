@@ -92,3 +92,5 @@ RUN node --check processor/server.mjs \
 
 EXPOSE 10000
 CMD ["node", "processor/server.mjs"]
+
+# Rebuild trigger: media impersonation pin (chrome-136) in scripts/media/provider-registry.mjs
