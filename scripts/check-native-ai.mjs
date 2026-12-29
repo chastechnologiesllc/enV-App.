@@ -132,7 +132,7 @@ const iosEnv = readFileSync(resolve(root, "apps/ios/Config.xcconfig.example"), "
 if (!iosProject.includes("AssistantChat.swift in Sources") || !iosProject.includes("A60000000000000000000001 /* AssistantChat.swift in Sources */")) fail("iOS AssistantChat.swift is not registered in the Xcode app build phase");
 // Native clients call the application gateway. The Render host is the
 // Render API proxy serves the application /api/ routes and direct processor routes.
-const backendBase = "https://env-q3mq.onrender.com";
+const backendBase = "https://env-app.onrender.com";
 for (const [label, text] of [["Android build config", androidBuild], ["Android env example", androidEnv], ["iOS Xcode project", iosProject], ["iOS env example", iosEnv]]) {
   if (!text.includes(backendBase)) fail(`${label} does not use the configured native backend URL`);
 }
