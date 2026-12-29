@@ -12,7 +12,7 @@ android {
         applicationId = "com.chastech.env"
         minSdk = 26
         targetSdk = 36
-        buildConfigField("String", "ENV_API_BASE_URL", "\"${providers.gradleProperty("ENV_API_BASE_URL").orNull ?: "https://env-q3mq.onrender.com"}\"")
+        buildConfigField("String", "ENV_API_BASE_URL", "\"${providers.gradleProperty("ENV_API_BASE_URL").orNull ?: "https://env-app.onrender.com"}\"")
         buildConfigField("boolean", "ANALYTICS_ENABLED", providers.gradleProperty("envAnalyticsEnabled").orNull ?: "false")
         buildConfigField("boolean", "ENV_ADS_ENABLED", providers.gradleProperty("envAdsEnabled").orNull ?: "false")
         buildConfigField("boolean", "ENV_ADS_PRIVACY_CONFIGURED", providers.gradleProperty("envAdsPrivacyConfigured").orNull ?: "false")
