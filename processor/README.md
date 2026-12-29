@@ -7,7 +7,7 @@ This service is the heavy-processing companion for the Vercel enV deployment. Ve
 1. Open Render and choose **New → Blueprint**.
 2. Select the enV GitHub repository and the `render.yaml` file.
 3. Keep the service on the **Free** plan.
-4. Render builds `processor/Dockerfile` and gives the service an HTTPS URL such as `https://env-media-processor.onrender.com`.
+4. Render builds `processor/Dockerfile` and gives the service an HTTPS URL such as `https://env-app.onrender.com`.
 5. Copy the generated `PROCESSOR_SHARED_SECRET` from the Render service environment settings. Do not commit it or send it in chat.
 
 The service intentionally uses Vercel Blob for durable inputs and outputs. Its local filesystem is temporary and is only used while FFmpeg or yt-dlp runs.
@@ -17,8 +17,8 @@ The service intentionally uses Vercel Blob for durable inputs and outputs. Its l
 Set these Production and Preview variables in the existing Vercel project:
 
 ```text
-MEDIA_PROCESSOR_URL=https://env-media-processor.onrender.com/media
-URL_MEDIA_PROCESSOR_URL=https://env-media-processor.onrender.com
+MEDIA_PROCESSOR_URL=https://env-app.onrender.com/media
+URL_MEDIA_PROCESSOR_URL=https://env-app.onrender.com
 PROCESSOR_SHARED_SECRET=<the same secret as Render>
 ```
 
