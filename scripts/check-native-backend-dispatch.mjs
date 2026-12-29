@@ -4,7 +4,7 @@ const files = [
   "apps/android/app/src/main/java/com/chastech/env/NativeBackendEngine.kt",
   "apps/ios/enV/ToolViews.swift",
 ];
-const apiOrigin = "https://env-q3mq.onrender.com";
+const apiOrigin = "https://env-app.onrender.com";
 const configurationFiles = [
   "apps/android/app/build.gradle.kts",
   "apps/android/.env.example",
