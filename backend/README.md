@@ -4,7 +4,7 @@ This folder contains the server-side integration boundary for the existing Rende
 
 ## Routing contract
 
-The Web client calls the same-origin Vercel routes at `/api/backend/*` and `/api/ai/*`. This is required for the browser same-origin and CSRF protections. Android and iOS remain independent native clients and use the configured `https://env-q3mq.onrender.com` application API base. The Render URL is the downstream processor host for server-to-server media processing; the Vercel gateway adds `PROCESSOR_SHARED_SECRET` and keeps it out of browser and native builds.
+The Web client calls the same-origin Vercel routes at `/api/backend/*` and `/api/ai/*`. This is required for the browser same-origin and CSRF protections. Android and iOS remain independent native clients and use the configured `https://env-app.onrender.com` application API base. The Render URL is the downstream processor host for server-to-server media processing; the Vercel gateway adds `PROCESSOR_SHARED_SECRET` and keeps it out of browser and native builds.
 
 ## Routes
 
