@@ -57,7 +57,7 @@ jobs:
             --connect-timeout 10 --max-time 45 \
             --output /tmp/env-render-health.json \
             --write-out 'Render health HTTP %{http_code}; downloaded %{size_download} bytes\n' \
-            https://env-q3mq.onrender.com/health
+            https://env-app.onrender.com/health
           node --input-type=module - <<'NODE'
           import fs from 'node:fs';
           const health = JSON.parse(fs.readFileSync('/tmp/env-render-health.json', 'utf8'));
