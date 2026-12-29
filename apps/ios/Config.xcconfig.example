@@ -1,5 +1,5 @@
 // API gateway origin serving /api/backend/* and /api/ai/*; not the processor host.
-ENV_API_BASE_URL = https://env-q3mq.onrender.com
+ENV_API_BASE_URL = https://env-app.onrender.com
 OCR_PROCESSOR_URL =
 DOCUMENT_PROCESSOR_URL =
 WEBSITE_SCREENSHOT_API_URL =
