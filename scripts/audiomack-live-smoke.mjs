@@ -5,7 +5,7 @@
  * only in the ephemeral CI process for response validation.
  */
 const TRACK_URL = "https://audiomack.com/chas-d/song/hallelujah?share-user-id=118614535";
-const API = String(process.env.ENV_MUSIC_SMOKE_API || "https://env-q3mq.onrender.com").replace(/\/+$/, "");
+const API = String(process.env.ENV_MUSIC_SMOKE_API || "https://env-app.onrender.com").replace(/\/+$/, "");
 const ROOT = API + "/api/backend/url-media";
 const MAX_BYTES = 50 * 1024 * 1024;
 async function request(route, payload, timeoutMs) {
