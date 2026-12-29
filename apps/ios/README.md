@@ -40,6 +40,6 @@ This Linux sandbox does not contain `swiftc`, Xcode, `xcodebuild`, or the iOS SD
 
 ## Native API
 
-Backend-powered tools and AI features call the enV application API at `https://env-q3mq.onrender.com` (`/api/backend/*` and `/api/ai/*`). Render is the public API origin for every client; it proxies `/api/*` application routes and directly serves media processors. Android accepts `-PENV_API_BASE_URL=...` and iOS uses the `ENV_API_BASE_URL` build setting to override the application origin for another deployment. Provider keys remain server-only and must never be put in a mobile build. Anonymous AI session cookies are stored locally so the server can apply the same per-session protections as the web client.
+Backend-powered tools and AI features call the enV application API at `https://env-app.onrender.com` (`/api/backend/*` and `/api/ai/*`). Render is the public API origin for every client; it proxies `/api/*` application routes and directly serves media processors. Android accepts `-PENV_API_BASE_URL=...` and iOS uses the `ENV_API_BASE_URL` build setting to override the application origin for another deployment. Provider keys remain server-only and must never be put in a mobile build. Anonymous AI session cookies are stored locally so the server can apply the same per-session protections as the web client.
 
 The shared catalog contains **10,000 records across 42 active categories**. Web-only tools must not be represented as locally executable until their Kotlin and Swift handlers and tests are in place.
