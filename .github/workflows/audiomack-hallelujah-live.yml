@@ -67,11 +67,11 @@ jobs:
           echo "Vendored extractor audio acceptance passed (playable MP3)."
       - name: Verify real album preview enumerates individual Audiomack songs
         env:
-          MUSIC_ACCEPTANCE_API: https://env-q3mq.onrender.com/api/backend/url-media
+          MUSIC_ACCEPTANCE_API: https://env-app.onrender.com/api/backend/url-media
         run: node scripts/media/audiomack-album-preview-smoke.mjs
       - name: Inspect public song and validate actual downloadable audio
         env:
-          MUSIC_ACCEPTANCE_API: https://env-q3mq.onrender.com/api/backend/url-media
+          MUSIC_ACCEPTANCE_API: https://env-app.onrender.com/api/backend/url-media
           MUSIC_ACCEPTANCE_SONG: https://audiomack.com/chas-d/song/hallelujah?share-user-id=118614535
         run: |
           set -euo pipefail
