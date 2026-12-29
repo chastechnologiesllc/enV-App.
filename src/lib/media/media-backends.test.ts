@@ -58,7 +58,7 @@ test("server media adapter strips binary fields before serializing params", asyn
     requests++;
     if (String(input).includes("/api/backend/media-upload-token")) {
       return new Response(JSON.stringify({
-        endpoint: "https://env-q3mq.onrender.com/media",
+        endpoint: "https://env-app.onrender.com/media",
         token: "signed-short-lived-token",
         maxFileBytes: 50 * 1024 * 1024,
       }), { status: 200, headers: { "content-type": "application/json" } });
