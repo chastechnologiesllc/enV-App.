@@ -179,7 +179,7 @@ export function infantItems(master: MasterItem[], newborn: boolean, girl: boolea
 
 export function addCane(items: MasterItem[]): MasterItem[] {
   const at = items.findIndex((i) => i.p === "handR");
-  const stick = "M 512,640 C 512,604 556,604 556,646 L 566,1216";
+  const stick = "M 528,734 C 526,704 554,704 552,738 L 568,1216";
   return [
     ...items.slice(0, at),
     line("cane", stick, 16),

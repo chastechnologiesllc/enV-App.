@@ -207,7 +207,7 @@ export class FramePainter {
     composeFrame({
       ctx,
       scene: this.composed,
-      layers: this.animals ? state.layers.map((layer) => layer.type === "animal" ? { ...layer, type: "image" as const, asset: this.animals!.assetFor(layer.id, state.time) } : layer) : state.layers,
+      layers: this.animals ? state.layers.map((layer) => layer.type === "animal" ? this.animals!.layerAt(layer, state.time) : layer) : state.layers,
       picture3d: this.renderer ? this.renderer.canvas : null,
       transparent3d: this.renderer !== null && (scene.layers.some((l) => l.plane === "back") || (sequence !== null && plan!.plane === "back")),
       time: state.time,
@@ -228,6 +228,11 @@ export class FramePainter {
         if (o.type !== "character") return o;
         const speaker = speakerForObject(this.mouths, o.id);
         return speaker === undefined ? o : { ...o, mouth: shapes[speaker] };
+      }),
+      layers: state.layers.map((l) => {
+        if (l.type !== "character") return l;
+        const speaker = speakerForObject(this.mouths, l.id);
+        return speaker === undefined ? l : { ...l, mouth: shapes[speaker] };
       }),
     };
   }

@@ -18,6 +18,8 @@ export const ACTIONS = [
   "laugh",
   "hips",
   "crouch",
+  "sit",
+  "dance",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 export type Mood = "neutral" | "happy" | "sad" | "surprised" | "angry";
@@ -35,7 +37,19 @@ export interface Push {
 export interface Forces {
   pushes?: readonly Push[];
   wind?: number;
+  /** Seen from the side, a few gestures reach forward instead of out to the sides. */
+  side?: boolean;
 }
+
+/** Those gestures, as arm angles seen from the side: forward from hanging, and how far the elbow bends. */
+const SIDE_ARMS: Partial<Record<Action, Partial<Record<"upperR" | "foreR" | "upperL" | "foreL", number>>>> = {
+  flex: { upperR: 68, foreR: 100, upperL: 52, foreL: 100 },
+  cheer: { upperR: 138, foreR: 10, upperL: 152, foreL: 10 },
+  think: { upperR: 74, foreR: 132, upperL: 4, foreL: 8 },
+  hips: { upperR: -52, foreR: 96, upperL: -52, foreL: 96 },
+  // hands resting on the lap
+  sit: { upperR: 22, foreR: 58, upperL: 28, foreL: 58 },
+};
 /** What the body is made of. Soft amounts are in centimetres; chest and butt are zero for children. */
 export interface Physique {
   age: number;
@@ -68,6 +82,7 @@ const SPRINGS = {
   head: [55, 11],
   sway: [20, 7.5],
   dip: [170, 20],
+  seat: [90, 17],
   hop: [500, 36],
   shrug: [90, 13],
   liftL: [260, 26],
@@ -87,6 +102,7 @@ const REST: Pose = {
   head: -4,
   sway: 0,
   dip: 0,
+  seat: 0,
   hop: 0,
   shrug: 0,
   liftL: 0,
@@ -184,16 +200,45 @@ function target(action: Action, t: number, seed: number): Pose {
   else if (action === "point") set({ upperR: 82, foreR: 8, head: -10, sway: -7 });
   else if (action === "shrug") set({ ...arms(26, 68), shrug: 1, head: -12 });
   else if (action === "think")
-    set({ upperR: 30, foreR: -168, handR: 10, head: -11, sway: 10, dip: 0.05 });
+    set({ upperR: -41, foreR: -148, handR: -8, head: -11, sway: 10, dip: 0.05 });
   else if (action === "laugh")
-    set({ ...arms(14, 42), hop: 8 * Math.abs(s(t * 11)), head: -5 + 4 * s(t * 11), dip: 0.14 });
+    set({ ...arms(18, -70), hop: 8 * Math.abs(s(t * 11)), head: -5 + 4 * s(t * 11), dip: 0.14 });
   else if (action === "hips")
-    set({ upperR: 40, foreR: -100, handR: 12, upperL: 40, foreL: -100, handL: 12, sway: 8 });
-  else if (action === "crouch") set({ ...arms(34, 40), dip: 1.35, head: -2 });
+    set({ upperR: 42, foreR: -108, handR: 8, upperL: 42, foreL: -108, handL: 8, sway: 8 });
+  else if (action === "crouch") set({ ...arms(14, -6), dip: 1.35, head: -2 });
+  else if (action === "sit") set({ ...arms(10, -24), dip: 0.9, seat: 1, head: -3 });
+  else if (action === "dance") {
+    // one arm up then the other, hips swinging, a small bounce on the beat
+    const beat = t * Math.PI * 2;
+    const up = (s(beat) + 1) / 2;
+    set({
+      upperR: 36 + 104 * up,
+      foreR: 62 - 30 * up,
+      upperL: 140 - 104 * up,
+      foreL: 32 + 30 * up,
+      sway: 20 * s(beat),
+      dip: 0.22 * Math.abs(s(beat)),
+      hop: 16 * Math.abs(s(beat * 2)),
+      head: -5 + 7 * s(beat),
+    });
+  }
   return pose;
 }
 
-const MOOD: Partial<Record<Action, Mood>> = { cheer: "happy", laugh: "happy", shrug: "surprised" };
+const MOOD: Partial<Record<Action, Mood>> = { cheer: "happy", laugh: "happy", shrug: "surprised", dance: "happy" };
+
+/** The simulation saved every half second, so a long video does not replay a performance from the start for each frame. */
+const EVERY = 30;
+const SAVED = new Map<string, number[][]>();
+function savedFor(key: string): number[][] {
+  let found = SAVED.get(key);
+  if (!found) {
+    // a scene has a handful of performers; the oldest is forgotten first
+    if (SAVED.size >= 48) SAVED.delete(SAVED.keys().next().value as string);
+    SAVED.set(key, (found = []));
+  }
+  return found;
+}
 
 export function motionAt(
   beats: readonly Beat[],
@@ -258,11 +303,39 @@ export function motionAt(
     climb = 0,
     wasCrouching = false;
   const steps = Math.round(time / dt);
-  for (let i = 1; i <= steps; i++) {
+  const channels = Object.keys(SPRINGS) as Channel[];
+  const BALANCE = ["standing", "falling", "down", "rising"] as const;
+  const snapshot = (): number[] => [
+    ...channels.map((k) => pos[k]),
+    ...channels.map((k) => vel[k]),
+    hair, hv, puff, pv, jiggle, jv, wobble, wv, cloth, cv, y, yv,
+    lean, spin, BALANCE.indexOf(balance), since, side, effort, breathing, alt, climb, wasCrouching ? 1 : 0,
+  ];
+  const saved = savedFor(JSON.stringify([list, seed, body, forces.side === true, forces.wind ?? 0, forces.pushes ?? []]));
+  const have = Math.max(0, Math.min(Math.floor(steps / EVERY), saved.length));
+  if (have > 0) {
+    const state = saved[have - 1];
+    let n = 0;
+    for (const k of channels) pos[k] = state[n++];
+    for (const k of channels) vel[k] = state[n++];
+    let at = 0;
+    [hair, hv, puff, pv, jiggle, jv, wobble, wv, cloth, cv, y, yv, lean, spin, at, since, side, effort, breathing, alt, climb] = state.slice(n);
+    balance = BALANCE[at];
+    wasCrouching = state[state.length - 1] === 1;
+  }
+  for (let i = have * EVERY + 1; i <= steps; i++) {
     const now = i * dt;
     const beat = beatAt(now);
     const local = now - beat.at;
     const goal = target(beat.action, local, seed);
+    if (forces.side) {
+      Object.assign(goal, SIDE_ARMS[beat.action]);
+      // the far arm is mostly hidden, so a one-handed gesture while talking uses the near one
+      if (beat.action === "talk" && goal.foreL > goal.foreR) {
+        [goal.upperR, goal.upperL] = [goal.upperL, goal.upperR];
+        [goal.foreR, goal.foreL] = [goal.foreL, goal.foreR];
+      }
+    }
     // a jump is a crouch, a take-off, then gravity; the flight finishes even if the next action has begun
     if (beat.action === "jump") {
       const crouch = 0.34 / agility,
@@ -380,6 +453,7 @@ export function motionAt(
     // exertion makes the breathing quicker for a while
     effort += (Math.abs(speed) * 0.00035 - effort * 0.35) * dt;
     breathing += dt * (1.9 + Math.min(1.5, effort) * 4);
+    if (i % EVERY === 0 && saved.length === i / EVERY - 1) saved.push(snapshot());
   }
 
   const beat = beatAt(time);
@@ -417,8 +491,11 @@ export function motionAt(
     pos.upperL += -tilt * 0.8 + Math.max(0, wild) * 45;
   }
   const clear = Math.max(0, (body.girth - 1) * 30);
-  pos.upperR = Math.max(pos.upperR, clear - 2);
-  pos.upperL = Math.max(pos.upperL, clear - 2);
+  // Side-on the arms pass in front of and behind the body; a sharply folded arm crosses in front of it (hand to chin).
+  const low = (fore: number) =>
+    forces.side ? -90 : clear - 2 - 45 * Math.max(0, Math.min(1, (Math.abs(fore) - 20) / 80));
+  pos.upperR = Math.max(pos.upperR, low(pos.foreR));
+  pos.upperL = Math.max(pos.upperL, low(pos.foreL));
   const wave = Math.sin(time * 9.5);
   const hurt = balance === "down" && since < 0.45;
   return {

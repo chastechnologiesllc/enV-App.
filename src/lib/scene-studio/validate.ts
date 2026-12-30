@@ -1,3 +1,4 @@
+import { directScene, personDefaults } from "./direct.ts";
 import { ACTIONS, CARTOONS, CONTROLS, LOOKS, OUTFITS } from "./character-kit/index.ts";
 import {
   CAMERA_PROPERTIES,
@@ -687,8 +688,8 @@ function readLayers(ctx: Ctx, input: unknown, duration: number, frame: { width: 
       id,
       type,
       plane: oneOf(ctx, item, "plane", path, LAYER_PLANES, "front"),
-      position: vec2(ctx, item, "position", path, type === "animal" ? [frame.width / 2, frame.height * (offGround(item) ? 0.5 : 0.8)] : type === "svg" ? [frame.width / 2, frame.height / 2] : [0, 0]),
-      size: vec2(ctx, item, "size", path, type === "animal" ? [Math.min(frame.width, frame.height) * 0.6, Math.min(frame.width, frame.height) * 0.5] : type === "text" ? [0, 0] : svgDoc && svgFit ? [svgDoc.width * svgFit.scale, svgDoc.height * svgFit.scale] : [100, 100]),
+      position: vec2(ctx, item, "position", path, type === "animal" ? [frame.width / 2, frame.height * (offGround(item) ? 0.5 : 0.8)] : type === "svg" ? [frame.width / 2, frame.height / 2] : type === "character" ? personDefaults(frame.width, frame.height).position : [0, 0]),
+      size: vec2(ctx, item, "size", path, type === "animal" ? [Math.min(frame.width, frame.height) * 0.6, Math.min(frame.width, frame.height) * 0.5] : type === "text" ? [0, 0] : svgDoc && svgFit ? [svgDoc.width * svgFit.scale, svgDoc.height * svgFit.scale] : type === "character" ? personDefaults(frame.width, frame.height).size : [100, 100]),
       anchor: vec2(ctx, item, "anchor", path, type === "animal" && !offGround(item) ? [0.5, 0.93] : [0.5, 0.5]),
       scale: has(item, "scale") && item.scale !== undefined ? scale2Value(ctx, item.scale, `${path}.scale`, "scale") ?? [1, 1] : [1, 1],
       rotation: num(ctx, item, "rotation", path, 0, -36000, 36000),
@@ -751,7 +752,7 @@ function readAnimal(ctx: Ctx, item: Rec, path: string, layer: SceneLayer) {
 function readCharacter(ctx: Ctx, input: unknown, path: string): LayerCharacter {
   const item = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
   if (input !== undefined && item !== input) ctx.error("wrong-type", path, `"character" must be an object but ${describe(input)} was given.`, `Write it as { "sex": "male", "age": 30 }.`);
-  checkKnown(ctx, item, path, ["sex", "age", "heightCm", "weight", "muscle", "skin", "hair", "outfit", "color", "trousers", "accent", "beard", "look", "action", "facing", "expression", "cartoon", "shape", "face", "wear", "style", "timeline", "pushes", "wind"]);
+  checkKnown(ctx, item, path, ["sex", "age", "heightCm", "weight", "muscle", "skin", "hair", "outfit", "color", "trousers", "accent", "beard", "look", "action", "facing", "expression", "cartoon", "shape", "face", "wear", "style", "timeline", "turns", "pushes", "wind"]);
   const colour = (key: string, fallback: string): string => {
     const value = color(ctx, item, key, path, fallback) ?? fallback;
     return /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
@@ -788,7 +789,7 @@ function readCharacter(ctx: Ctx, input: unknown, path: string): LayerCharacter {
     character[group] = Object.fromEntries(Object.entries(given).filter(([key, v]) => key in CONTROLS[group] && ["number", "string", "boolean"].includes(typeof v))) as Record<string, number | string | boolean>;
   }
   if (item.timeline !== undefined) {
-    const list = Array.isArray(item.timeline) ? item.timeline.slice(0, 40) : [];
+    const list = Array.isArray(item.timeline) ? item.timeline.slice(0, 400) : [];
     if (!Array.isArray(item.timeline)) ctx.error("wrong-type", `${path}.timeline`, `"timeline" must be a list but ${describe(item.timeline)} was given.`, `Write [ { "at": 0, "action": "idle" }, { "at": 2, "action": "wave" } ].`);
     character.timeline = list.map((entry, i) => {
       const beat = entry && typeof entry === "object" && !Array.isArray(entry) ? (entry as Record<string, unknown>) : {};
@@ -799,6 +800,15 @@ function readCharacter(ctx: Ctx, input: unknown, path: string): LayerCharacter {
         action: oneOf(ctx, beat, "action", where, ACTIONS, "idle"),
         ...(beat.expression !== undefined ? { expression: oneOf(ctx, beat, "expression", where, ["neutral", "happy", "sad", "surprised", "angry"] as const, "neutral") } : {}),
       };
+    });
+  }
+  if (item.turns !== undefined) {
+    if (!Array.isArray(item.turns)) ctx.error("wrong-type", `${path}.turns`, `"turns" must be a list but ${describe(item.turns)} was given.`, `Write [ { "at": 0, "facing": "right" } ].`);
+    else character.turns = item.turns.slice(0, 400).map((entry, i) => {
+      const step = entry && typeof entry === "object" && !Array.isArray(entry) ? (entry as Record<string, unknown>) : {};
+      const where = `${path}.turns[${i}]`;
+      checkKnown(ctx, step, where, ["at", "facing"]);
+      return { at: num(ctx, step, "at", where, 0, 0, 600), facing: oneOf(ctx, step, "facing", where, ["front", "back", "left", "right"] as const, "front") };
     });
   }
   if (item.wind !== undefined) character.wind = num(ctx, item, "wind", path, 0, -1, 1);
@@ -1434,9 +1444,13 @@ function readExport(ctx: Ctx, input: unknown): ExportSettings {
  * comes back as an issue with a JSON path, a plain-words message and a fix.
  * `ok` is false when any issue has severity "error"; warnings never block.
  */
-export function validateScene(input: unknown, options: ValidateOptions = {}): ValidationResult {
+export function validateScene(given: unknown, options: ValidateOptions = {}): ValidationResult {
   const ctx = new Ctx(options);
   try {
+    // "do" lists become ordinary keyframes, beats and dialogue before anything is checked
+    const directed = directScene(given);
+    for (const issue of directed.issues) (issue.severity === "error" ? ctx.error : ctx.warn).call(ctx, issue.code, issue.path, issue.message, issue.fix);
+    const input = directed.scene;
     if (!isRec(input)) {
       ctx.error("wrong-type", "$", `A scene must be a JSON object but ${describe(input)} was given.`, `Reply with a single JSON object that starts with { and ends with }.`);
       return { ok: false, scene: null, issues: ctx.issues };

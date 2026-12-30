@@ -21,7 +21,9 @@ import type { Humanoid } from "./humanoid-retarget.ts";
 import { EMITTER_ADDITIVE, EMITTER_COLORS, hash01, particleAt, particleCount } from "./particles.ts";
 import type { EmitterType } from "./particles.ts";
 import type { QualityPlan } from "./render-look.ts";
-import type { SceneObject, Vec3 } from "./types.ts";
+import type { Scene, SceneObject, Vec3 } from "./types.ts";
+import { performanceOf } from "./walkers.ts";
+import { visemeForMouth } from "./lip-sync.ts";
 import { waveHeightAt } from "./water.ts";
 import { getSceneStudioAsset } from "./asset-catalog.ts";
 import { humanMaterialColour } from "./human-materials.ts";
@@ -44,6 +46,8 @@ export interface AssetBytes {
 
 export interface BuildContext {
   scene: B.Scene;
+  /** The scene being built, for builders that need to know what happens to their object later. */
+  def: Scene;
   quality: QualityPlan;
   qualityName: "low" | "medium" | "high";
   seed: number;
@@ -457,20 +461,75 @@ function buildPipe(kit: Kit, o: SceneObject, p: ObjectPlan): void {
 
 const AGE_YEARS: Record<string, number> = { toddler: 3, child: 9, teen: 15, adult: 30, elder: 72 };
 
-function buildKitPerson(kit: Kit, o: SceneObject, p: ObjectPlan): BuiltObject["update"] {
-  const height = num(p, "height") || 1.75;
-  const ageWord = typeof p.params.age === "string" ? p.params.age : "auto";
-  const age = AGE_YEARS[ageWord] ?? (height < 1.1 ? 6 : height < 1.45 ? 11 : height < 1.62 ? 15 : 30);
+/** The body words a scene uses for a 3D person, as the kit's own settings. */
+function kitPersonOptions(o: SceneObject, p: ObjectPlan, height: number, age: number) {
+  const word = (name: string): string | undefined => (typeof p.params[name] === "string" && p.params[name] !== "auto" ? (p.params[name] as string) : undefined);
   const colour = (name: string, fallback: string): string => {
     const v = p.params[name];
     return typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : fallback;
   };
-  const tex = new B.DynamicTexture(`${o.id}-kit-person`, { width: 512, height: 1024 }, kit.ctx.scene, true);
+  const sex: "female" | "male" = word("sex") === "male" ? "male" : word("sex") === "female" ? "female" : p.params.beard === true ? "male" : "female";
+  const tune = (name: string): number => (typeof p.params[name] === "number" ? (p.params[name] as number) : 1);
+  const named = word("shape"),
+    build = word("build");
+  const shape: Record<string, number> = {
+    head: tune("headSize") * (named === "bighead" ? 1.5 : 1),
+    neck: tune("neckLength"),
+    shoulders: tune("shoulderWidth"),
+    chest: tune("chest"),
+    belly: tune("waist") * (named === "heavyset" ? 1.5 : 1),
+    hips: tune("hips") * (named === "pear" ? 1.35 : named === "hourglass" ? 1.2 : 1),
+    bust: named === "hourglass" ? 1.3 : 1,
+    armLength: tune("armLength") * (named === "lanky" ? 1.15 : 1),
+    armThickness: tune("armGirth"),
+    hands: tune("handSize"),
+    legLength: tune("legLength") * (named === "lanky" ? 1.2 : named === "stocky" ? 0.85 : 1),
+    legThickness: tune("legGirth"),
+    feet: tune("footSize"),
+  };
+  const top = word("top"),
+    bottom = word("bottom");
+  const wear: Record<string, string> = {
+    ...(top === "tshirt" || top === "tank" ? { top: "tshirt" } : top === "longsleeve" ? { top: "hoodie" } : {}),
+    ...(bottom === "gown" ? { top: "dress" } : bottom === "shorts" || bottom === "skirt" || bottom === "trousers" ? { bottom } : {}),
+    ...(o.params.shoes !== undefined ? { shoeColor: colour("shoes", "#f7f5f2") } : {}),
+  };
+  return {
+    person: {
+      age,
+      sex,
+      heightCm: Math.round(height * 100),
+      muscle: named === "bodybuilder" ? 1 : named === "athletic" || build === "strong" ? 0.6 : 0,
+      weight: named === "heavyset" ? 1 : named === "stocky" ? 0.5 : named === "lanky" || build === "slim" ? -0.4 : 0,
+      skin: colour("skin", "#c98a5e"),
+      hair: { color: colour("hairColor", "#2b2118") },
+      face: { beard: p.params.beard === true ? ("full" as const) : ("none" as const) },
+      outfit: { top: colour("shirt", o.color ?? "#ec6a41"), bottomColor: colour("pants", "#34527a") },
+    },
+    shape,
+    wear,
+  };
+}
+
+/** The drawing is 6.8 units to the centimetre with the feet at (400, 1225). */
+const KIT_UNITS_PER_M = 680;
+
+function buildKitPerson(kit: Kit, o: SceneObject, p: ObjectPlan): BuiltObject["update"] {
+  const height = num(p, "height") || 1.75;
+  const ageWord = typeof p.params.age === "string" ? p.params.age : "auto";
+  const age = AGE_YEARS[ageWord] ?? (height < 1.1 ? 6 : height < 1.45 ? 11 : height < 1.62 ? 15 : 30);
+  const performance = performanceOf(kit.ctx.def, o, height);
+  const options = kitPersonOptions(o, p, height, age);
+  const facingSaid = str(p, "facing");
+
+  const tex = new B.DynamicTexture(`${o.id}-kit-person`, { width: 768, height: 1024 }, kit.ctx.scene, true);
   tex.hasAlpha = true;
   kit.disposables.push(tex);
   const g = tex.getContext() as unknown as CanvasRenderingContext2D;
-  const plane = B.MeshBuilder.CreatePlane(`${o.id}-person`, { width: height * 0.55, height, sideOrientation: B.Mesh.DOUBLESIDE }, kit.ctx.scene);
-  plane.position.y = height / 2;
+  // the sheet is a quarter taller than the person so raised arms fit, and the size never changes with the pose
+  const sheet = height * 1.25;
+  const plane = B.MeshBuilder.CreatePlane(`${o.id}-person`, { width: sheet * 0.75, height: sheet, sideOrientation: B.Mesh.DOUBLESIDE }, kit.ctx.scene);
+  plane.position.y = sheet / 2 - (sheet * 12) / 1024;
   plane.billboardMode = B.Mesh.BILLBOARDMODE_Y;
   const mat = new B.StandardMaterial(`${o.id}-person-material`, kit.ctx.scene);
   mat.disableLighting = true;
@@ -484,29 +543,43 @@ function buildKitPerson(kit: Kit, o: SceneObject, p: ObjectPlan): BuiltObject["u
   plane.material = mat;
   kit.mesh(plane, kit.root, false);
   plane.receiveShadows = false;
+  const pixelsPerUnit = 1024 / (height * KIT_UNITS_PER_M * 1.25);
 
   let drawn = "";
   return (state, uc) => {
-    const clip = resolveClip(state.clip) ?? "";
-    const action = /run/i.test(clip) ? "run" : /walk/i.test(clip) ? "walk" : /wave/i.test(clip) ? "wave" : /jump|fall/i.test(clip) ? "jump" : /talk/i.test(clip) ? "talk" : /flex/i.test(clip) ? "flex" : "idle";
-    const bucket = Math.floor(uc.time * 8);
-    const key = `${action}:${bucket}:${state.mouth ? "talk" : ""}`;
+    const walk = performance.at(uc.time);
+    // which way they face on screen: the way they go, seen from where the camera is
+    let facing: "front" | "back" | "left" | "right" | undefined = facingSaid === "front" || facingSaid === "back" || facingSaid === "left" || facingSaid === "right" ? facingSaid : undefined;
+    if (!facing && walk.heading) {
+      const [hx, hz] = walk.heading;
+      const across = hx * uc.right.x + hz * uc.right.z;
+      const tx = uc.position.x - state.position[0],
+        tz = uc.position.z - state.position[2];
+      const toward = (hx * tx + hz * tz) / (Math.hypot(tx, tz) || 1);
+      facing = Math.abs(across) >= Math.abs(toward) * 0.6 ? (across > 0 ? "right" : "left") : toward > 0 ? "front" : "back";
+    }
+    const gait = performance.travels
+      ? { travel: walk.travelled * KIT_UNITS_PER_M, strength: Math.max(0, Math.min(1, (walk.speed - 0.05) / (height * 0.25))) }
+      : undefined;
+    const viseme = state.mouth ? visemeForMouth(state.mouth) : undefined;
+    const key = `${facing}:${Math.floor(uc.time * 12)}:${gait ? Math.round(gait.travel / 10) : ""}:${viseme ?? ""}`;
     if (key === drawn) return;
     drawn = key;
     const picture = characterPicture({
-      person: {
-        age, sex: p.params.beard === true ? "male" : "female", heightCm: Math.round(height * 100),
-        skin: colour("skin", "#c98a5e"), hair: { color: colour("hairColor", "#2b2118") },
-        face: { beard: p.params.beard === true ? "full" : "none" },
-        outfit: { top: colour("shirt", o.color ?? "#ec6a41"), bottomColor: colour("pants", "#34527a") },
-      },
-      look: "anime", action, time: uc.time, fit: true,
+      ...options,
+      look: "anime",
+      timeline: performance.beats,
+      ...(facing ? { facing } : {}),
+      ...(gait ? { gait } : {}),
+      ...(viseme ? { viseme } : {}),
+      time: uc.time,
+      fit: true,
     });
     const doc = parseSvg(picture.svg).doc;
     if (!doc) return;
-    g.clearRect(0, 0, 512, 1024);
-    const scale = Math.min(512 / picture.view.width, 1024 / picture.view.height);
-    drawSvg(g, doc, { left: (512 - picture.view.width * scale) / 2, top: 1024 - picture.view.height * scale, width: picture.view.width * scale, height: picture.view.height * scale }, cssFont);
+    g.clearRect(0, 0, 768, 1024);
+    const { x, y, width, height: tall } = picture.view;
+    drawSvg(g, doc, { left: 384 - (400 - x) * pixelsPerUnit, top: 1012 - (1225 - y) * pixelsPerUnit, width: width * pixelsPerUnit, height: tall * pixelsPerUnit }, cssFont);
     tex.update(true);
   };
 }

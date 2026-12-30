@@ -13,6 +13,8 @@ import { BUILDERS, GENERATORS } from "./registry.ts";
 import type { ParamSpec } from "./registry.ts";
 import type { SceneIssue } from "./types.ts";
 import { catalogue } from "./kits/catalogue.ts";
+import { ACTIONS } from "./character-kit/motion.ts";
+import { GESTURE_NAMES } from "./direct.ts";
 
 /** Small examples shown to the chatbot. A test checks that each one passes the validator. */
 export const EXAMPLE_3D = {
@@ -197,7 +199,7 @@ function mediaFileList(uploads: readonly string[] | undefined, max: number): str
  * How to use the person's photos, clips, music, sounds and voice recordings. Written once for both tiers of the instructions, from the same
  * constants the validator and the planner use.
  */
-function mediaInstructions(tier: "full" | "short", uploads: readonly string[] | undefined): string {
+function mediaInstructions(tier: "full" | "short" | "joined", uploads: readonly string[] | undefined): string {
   const r = MEDIA_RANGES;
   const files = `THE PERSON'S FILES (use these ids, or "photo 1", "video 1"...)\n${mediaFileList(uploads, tier === "full" ? 80 : 40)}`;
   const featuredMusic = searchSceneStudioSounds("music background cheerful calm", { kind: "music", limit: 4 });
@@ -215,15 +217,13 @@ Scene Studio ships its own sounds. Name one by its library id, its file name, or
 Examples from the library:
 ${libraryLines}
 Prefer the person's own uploaded sounds when they added one for the job; use the built-in library when they ask for music or an effect and added none. Never invent a library id: use an example above, a file name from the library, or plain words ("rain", "applause", "whoosh", "footsteps").`;
-  if (tier === "short") {
+  if (tier !== "full") {
     return `PHOTOS AND VIDEOS THE PERSON ADDED (any number; also music, sounds and voice recordings)
 Show them with a "sequence". Name a file as "photo 1", "photo 2" (in file-name order), "video 1", "music 1", "sound 1", "voice 1". One beat per photo or clip, in the order they should appear.
 ${code(EXAMPLE_SEQUENCE)}
 - A beat can have: "media", "caption" (words on screen), "say" (words a voice speaks), "title" (big words; a title card when there is no media), "duration" (seconds; leave it out unless asked, it is worked out), "motion" (${list(MEDIA_MOTIONS.filter((m) => m !== "auto"))}), "transition" (${list(MEDIA_TRANSITIONS)}), "in" and "out" (seconds of a video), "sound" ("sound 1"), "restyle" (redraw it as a drawing: ${list(RESTYLE_NAMES.filter((n) => n !== "none"))}), "depth" (2.5D camera move: ${list(DEPTH_MOVES.filter((m) => m !== "none"))}).
 - In "sequence": "music": "music 1", "captions": { "position": ${list(CAPTION_POSITIONS)} }, "photoSeconds": ${SEQUENCE_DEFAULTS.photoSeconds}, "restyle": "pencil" (only if they ask for a drawn look; it redraws all their photos and videos), "depth": "orbit" (only if they ask for 2.5D, parallax or depth; a camera moves through all their photos and videos). Write a small "duration" in "settings" (like 1): the scene is made as long as the story needs.
-- Never write a file's contents, base64 or a web address. Only use the files below.
-${libraryNote}
-${files}`;
+- Never write a file's contents, base64 or a web address. ${tier === "joined" ? "Only use the files listed in section 2, where the built-in sounds are too." : `Only use the files below.\n${libraryNote}\n${files}`}`;
   }
   return `PHOTOS, VIDEOS, MUSIC, SOUNDS AND VOICE RECORDINGS THE PERSON ADDED
 The person can add any number of photos (screenshots too), video clips, music, sound effects and voice recordings, loose or in one zip. Scene Studio keeps the files; you never write their contents, only WHICH one to show or play and WHEN. A "sequence" does that. It can stand alone (a slideshow, a story told with pictures) or sit in the same scene as 3D "objects", 2D "layers", "dialogue" and "audio".
@@ -277,14 +277,14 @@ export interface InstructionOptions {
  * The "Copy AI instructions" text. Everything that can change (types, limits, options) is read from the
  * same constants the validator uses, so the instructions cannot drift from what the app accepts.
  */
-export function buildAiInstructions(options: InstructionOptions = {}): string {
+export function buildAiInstructions(options: InstructionOptions = {}, joined = false): string {
   const models = options.manifest ? bundledAssets(options.manifest, "model") : [];
   const catalogueModels = searchSceneStudioAssets(options.assetQuery?.trim() || "human tree animal", 36);
   const hdris = options.manifest ? bundledAssets(options.manifest, "hdri") : [];
   const audio = options.manifest ? bundledAssets(options.manifest, "audio") : [];
   const names = (xs: { id: string; clips?: string[] }[]) => (xs.length ? xs.map((a) => (a.clips?.length ? `${a.id} (clips: ${a.clips.join(", ")})` : a.id)).join("\n  ") : "none are bundled yet");
   const out: string[] = [];
-  out.push(`You are a scene director for Scene Studio. The person talking to you is not technical. Turn what they describe into ONE JSON scene that Scene Studio will play and turn into a video.
+  out.push(`${joined ? "" : `You are a scene director for Scene Studio. The person talking to you is not technical. Turn what they describe into ONE JSON scene that Scene Studio will play and turn into a video.
 
 HOW TO ANSWER
 - Reply with a single JSON object in one code block, then one short plain sentence about what you made. Nothing else.
@@ -294,7 +294,7 @@ HOW TO ANSWER
 - Stay inside the limits: at most ${LIMITS.maxObjects} objects, ${LIMITS.maxLayers} layers, ${LIMITS.maxShots} shots, ${LIMITS.maxDialogueLines} dialogue lines, ${LIMITS.maxDurationSeconds} seconds, ${LIMITS.maxFps} fps, ${LIMITS.maxKeyframesPerTrack} keyframes per animation, text up to ${LIMITS.maxTextLength} characters.
 - Every field except "version" is optional and has a default, so leave out what you do not need.
 
-THREE INDEPENDENT SPATIAL MODES
+`}THREE INDEPENDENT SPATIAL MODES
 The "dimension" chooses the structure of the scene. The "look.preset" independently chooses its artistic treatment. Never infer one from the other when the person has specified both.
 - 1D: ${DIMENSION_GUIDE["1d"]}. Use line-compatible generators such as "numberLine", "axis" and "graph"; fills are suppressed even when the chosen art look is pencil, ink, cartoon or realistic.
 - 2D: ${DIMENSION_GUIDE["2d"]}. Use 2D "layers" for text, shapes and images, and 2D generators for charts and diagrams.
@@ -332,8 +332,8 @@ TOP-LEVEL FIELDS
 - Pixels. Origin is the top-left corner. +x is right, +y is DOWN. Rotation is in degrees, clockwise.
 - Layer types: ${list(LAYER_TYPES)}. Fields: "plane": "front" | "back", "position": [x, y], "size": [w, h], "anchor": [0 to 1, 0 to 1] (default centre), "scale": number or [x, y], "rotation", "opacity" 0 to 1, "start" and "end" in seconds, "color", "text", "font" (${list(FONTS)}), "fontSize", "strokeColor", "strokeWidth", "asset" (for images), "svg" (the drawing, for layers of type "svg"), "depth" (0 to 1, for parallax).
 - Layers are drawn in list order; later layers sit on top. "solid" fills the whole canvas.
-- "character" layers draw a person with the character kit. Use { "id": "woman", "type": "character", "position": [170, 1150], "size": [10, 540], "character": { "age": 28, "heightCm": 163, "action": "wave", "expression": "happy" } }; "position" is where the feet stand and the second "size" number is how tall in pixels a 180 cm person is. Optional character fields: "sex" ("female" | "male"), "age", "heightCm", "weight" (-1 to 1), "muscle" (0 to 1), "skin" (1 to 10 or a colour), "hair", "outfit" ("casual" | "suit"), "color", "trousers", "accent", "beard", "look", "action" ("idle" | "wave" | "talk" | "walk" | "run" | "jump" | "flex" | "cheer" | "point" | "shrug" | "think" | "laugh" | "hips" | "crouch"), "facing" ("front" | "back" | "left" | "right"), "timeline" ([{ "at": seconds, "action": action }], actions blend on springs), "pushes" ([{ "at": seconds, "force": -5 to 5 }], about 3 knocks an adult over and they get up), "wind" (-1 to 1) and "expression" ("neutral" | "happy" | "sad" | "surprised" | "angry"). Walk and run face sideways; a person moved by animation or layer physics turns to face their direction automatically. There is no sitting yet.
-- "animal" layers draw a ready-made animal: { "id": "rex", "type": "animal", "animal": "dog", "pose": "walk" }. Never draw these animals yourself. "animal" is one of: ${catalogue().filter((a) => a.status === "ready").map((a) => a.name).join(", ")}. Optional: "variant" ("female", "young"), "coat", "pose" ("stand", "walk"; "fly" for most birds; "swim" for fish and sea mammals; "sit" or "stand" for the cat), "look" ("realistic", "flat", "ink", "pencil", "line"), "turn" (0 faces right, 90 faces the viewer, 180 faces left). "position" is where its feet stand (its middle when flying or for a water animal), "size" is its box; move it with "position" keyframes.
+- "character" layers draw a person with the character kit. Use { "id": "woman", "type": "character", "character": { "sex": "female", "age": 28 }, "do": [ "wave", { "say": "Hello!" } ] }. "do" lists what they do in order and the app animates it (see PEOPLE AND ANIMALS); prefer it to keyframes, "action" or "timeline". "position" is where the feet stand and the second "size" number is how tall in pixels a 180 cm person is; leave both out and they stand on the floor. Optional "character" fields: "sex" ("female" | "male"), "age", "heightCm", "weight" (-1 to 1), "muscle" (0 to 1), "skin" (1 to 10 or a colour), "hair", "outfit" ("casual" | "suit"), "color", "trousers", "accent", "beard", "look", "action" (${list(ACTIONS)}), "facing" ("front" | "back" | "left" | "right"), "timeline" ([{ "at": seconds, "action": action }]), "pushes" ([{ "at": seconds, "force": -5 to 5 }], about 3 knocks an adult over and they get up), "wind" (-1 to 1) and "expression" ("neutral" | "happy" | "sad" | "surprised" | "angry"). A person moved by animation or layer physics walks and turns the way they go.
+- "animal" layers draw a ready-made animal: { "id": "rex", "type": "animal", "animal": "dog", "pose": "walk" }. Never draw these animals yourself. "animal" is one of: ${catalogue().filter((a) => a.status === "ready").map((a) => a.name).join(", ")}. Optional: "variant" ("female", "young"), "coat", "pose" ("stand", "walk"; "fly" for most birds; "swim" for fish and sea mammals; "sit" or "stand" for the cat), "look" ("realistic", "flat", "ink", "pencil", "line"), "turn" (0 faces right, 90 faces the viewer, 180 faces left). "position" is where its feet stand (its middle when flying or for a water animal), "size" is its box; move it with "do": [ { "walkTo": 200 } ] or "position" keyframes.
 
 WHICH FORMAT FOR WHICH DIMENSION
 The scene is always one JSON object. JSON holds the structure, positions, timing and settings; a picture inside it can be drawn in the format that suits its dimension. Use the simplest format that fits, and write only the fields that dimension needs.
@@ -428,33 +428,50 @@ MAKING IT LOOK GOOD
 - Put captions near the lower third: placement "bottomCenter", anchorY about 0.78, wordsPerGroup 3.
 - Add "audio" ambience (rain, music) quietly (volume 0.3 to 0.5) under speech.
 
-${mediaInstructions("full", options.uploads)}
+${joined ? "" : `${DO_LISTS()}\n\n`}${mediaInstructions("full", options.uploads)}
 
-EXAMPLE (3D)
-\`\`\`json
-${JSON.stringify(EXAMPLE_3D, null, 2)}
-\`\`\`
+${joined ? "" : `EXAMPLE (3D)
+${code(EXAMPLE_3D, true)}
 
 EXAMPLE (2D)
-\`\`\`json
-${JSON.stringify(EXAMPLE_2D, null, 2)}
-\`\`\`
+${code(EXAMPLE_2D, true)}
 
-EXAMPLE (2D drawing with SVG and depth)
-\`\`\`json
-${JSON.stringify(EXAMPLE_SVG, null, 2)}
-\`\`\`
+`}EXAMPLE (2D drawing with SVG and depth)
+${code(EXAMPLE_SVG, !joined)}
 
 EXAMPLE (hand-drawn pencil look)
-\`\`\`json
-${JSON.stringify(EXAMPLE_PENCIL, null, 2)}
-\`\`\`
+${code(EXAMPLE_PENCIL, !joined)}
 
 Now wait for the person to describe the scene they want.`);
   return out.join("\n");
 }
 
 // ---- the quick start: a fixed route to a valid scene ---------------------------------------------------------------
+
+/** A story worked example: people and an animal say what they do, and the app works out how. */
+export const COMPACT_STORY = {
+  version: SCENE_FORMAT_VERSION,
+  settings: { width: 1280, height: 720, background: "#cfe8ff" },
+  layers: [
+    { id: "grass", type: "rect", plane: "back", position: [640, 690], size: [1280, 100], color: "#8fbf6a" },
+    { id: "ada", type: "character", character: { sex: "female", age: 28 }, do: [{ enter: "left" }, "wave", { say: "Hi Ben!" }, { say: "Look at this.", mood: "happy" }, { walkTo: "right" }, "cheer"] },
+    { id: "ben", type: "character", character: { sex: "male", age: 34 }, do: [{ say: "Hello Ada." }, { say: "What is it?" }, "think"] },
+    { id: "rex", type: "animal", animal: "dog", position: [1150, 650], size: [220, 180], do: [{ wait: 6 }, { say: "Woof!" }] },
+  ],
+} as const;
+
+/** How people and animals are written, for every model: what they do, in order. */
+const DO_WORDS = GESTURE_NAMES.filter((n) => n !== "talk" && n !== "idle").map((n) => `"${n}"`).join(", ");
+const DO_LISTS = () => `PEOPLE AND ANIMALS: SAY WHAT THEY DO (for every scene with people or animals)
+Give each one a "do" list of steps, in order. The app animates walking, gestures, mouths, turns to talk, facing, timing and length. Do not write keyframes, "dialogue" or "duration".
+STORY EXAMPLE
+${code(COMPACT_STORY)}
+- Steps: { "say": "words" }, { "enter": "left" }, { "exit": "right" }, { "walkTo": 640 }, { "runTo": "right" }, { "wait": 2 }, { "face": "left" }, { "mood": "happy" }.
+- "walkTo" and "runTo" take a number across the picture, [x, y], "left", "center", "right", "offLeft", "offRight" or another one's id. In 3D: a number (x) or [x, z] in metres.
+- One word is a step too: ${DO_WORDS}. To set how long: { "wave": 3 }. "face" takes left, right, front, back or an id; "mood" takes happy, sad, surprised, angry or neutral.
+- Lines are spoken in turns: everyone's first "say", then everyone's second. Add "wait" for a pause.
+- A person is a "character" layer with "character": { "sex": "female" or "male", "age": 30 }. An animal is an "animal" layer with "animal": "dog"; animals walk, run, wait and speak. Leave "position" out to stand them side by side, or give [x, y] where the feet are.
+- A car or ball layer moves too: "do": [ { "walkTo": "right" } ].`;
 
 /** 1D worked example for the quick start: a curve drawn on axes. */
 export const COMPACT_1D = {
@@ -494,15 +511,14 @@ export const COMPACT_25D = {
 /** 3D worked example for the quick start: a tuned character in a meadow with trees from the real model pack. */
 export const COMPACT_3D = {
   version: SCENE_FORMAT_VERSION,
-  settings: { width: 1280, height: 720, duration: 6 },
+  settings: { width: 1280, height: 720, duration: 6, background: "#bfe6ff" },
   camera: { position: [0, 1.5, 6], lookAt: [0, 1, 0], fov: 40 },
   environment: { preset: "day" },
   objects: [
     { id: "ground", type: "plane", color: "#6f9f52", size: [600, 600, 1], rotation: [-90, 0, 0], params: { surface: "grass", relief: 4 } },
     { id: "trees", type: "scatter", params: { kit: "birch", count: 14, innerRadius: 9, outerRadius: 60, arc: 200, avoid: [0, 0, 3] } },
-    { id: "boy", type: "character", position: [0, 0, 0], params: { height: 1.3, age: "child", top: "tshirt", shirt: "#e4572e", hairColor: "#5a3a1a", chest: 1.1, appearanceKeys: ["shirt", "hairColor"] } },
+    { id: "boy", type: "character", position: [-2, 0, 0], params: { height: 1.3, sex: "male", age: "child", top: "tshirt", shirt: "#e4572e", hairColor: "#5a3a1a", chest: 1.1, appearanceKeys: ["shirt", "hairColor"] }, do: [{ walkTo: 1 }, "wave", { say: "Hello!" }] },
   ],
-  animations: [{ target: "boy", property: "position", easing: "easeInOut", keyframes: [{ time: 0, value: [-2, 0, 0] }, { time: 6, value: [2, 0, 0] }] }],
 } as const;
 
 /** The first sentence of a description, cut short, for the quick start's list of object types. */
@@ -517,10 +533,10 @@ const brief = (text: string, max = 78): string => {
  * repairs the slips it can (repair-scene.ts).
  * Examples are the same objects a test checks against the validator, so this text cannot drift from what the app accepts.
  */
-export function buildCompactAiInstructions(options: InstructionOptions = {}): string {
+export function buildCompactAiInstructions(options: InstructionOptions = {}, joined = false): string {
   const types = BUILDERS.filter((b) => b.type !== "generator" && b.type !== "group" && b.type !== "scatter").map((b) => `- "${b.type}": ${brief(b.description)}`);
   const generators = GENERATORS.filter((g) => g.ready).map((g) => g.name);
-  const catalogue = searchSceneStudioAssets(options.assetQuery?.trim() || "human tree animal", 12).map((asset) => `${asset.id} (${sceneStudioAssetLabel(asset)})`);
+  const catalogue = searchSceneStudioAssets(options.assetQuery?.trim() || "human tree animal", 8).map((asset) => `${asset.id} (${sceneStudioAssetLabel(asset)})`);
   const code = (value: unknown) => `\`\`\`json\n${JSON.stringify(value)}\n\`\`\``;
   return [
     `You turn a description into ONE scene for Scene Studio, written as JSON. Answer with one code block of JSON and then one short sentence. Nothing else. Do not ask questions: choose something sensible.`,
@@ -531,12 +547,14 @@ export function buildCompactAiInstructions(options: InstructionOptions = {}): st
 4. Colours are "#rrggbb".
 5. Every object and layer has a unique "id": letters, digits, _ or - only, starting with a letter. No spaces.
 6. Never write code. Never use web addresses. Only use the names listed here.
-7. At most ${LIMITS.maxObjects} objects, ${LIMITS.maxLayers} layers, ${LIMITS.maxDurationSeconds} seconds.`,
+7. At most ${LIMITS.maxObjects} objects, ${LIMITS.maxLayers} layers, ${LIMITS.maxDurationSeconds} seconds. Also at most ${LIMITS.maxShots} shots, ${LIMITS.maxDialogueLines} dialogue lines, ${LIMITS.maxFps} fps, ${LIMITS.maxKeyframesPerTrack} keyframes per animation, text up to ${LIMITS.maxTextLength} characters.`,
+    DO_LISTS(),
     `STEP 1 - PICK ONE KIND, then copy its example below and change the values. Leave out anything you do not need.
 - 1D: a line, numbers, a graph.  Use "objects" with type "generator".  Generators: ${generators.join(", ")}.
 - 2D: a flat picture, a poster, a cartoon, a diagram.  Use "layers"; draw things as "svg" layers.
 - 2.5D: a flat picture with depth.  2D layers each with "depth" (0 nearest to 1 far), and animate the "camera" "position".
 - 3D: a world with people, animals, trees and rooms.  Use "objects".
+- A story or a conversation: copy the STORY EXAMPLE above.
 - Photos, videos, music or voice recordings the person added: use a "sequence" (see PHOTOS AND VIDEOS below). It can be mixed with any of the above.`,
     `1D EXAMPLE\n${code(COMPACT_1D)}`,
     `2D EXAMPLE\n${code(COMPACT_2D)}`,
@@ -545,23 +563,20 @@ export function buildCompactAiInstructions(options: InstructionOptions = {}): st
     `SVG RULES (for "svg" layers)
 - Write the drawing on ONE line inside "svg" and use SINGLE quotes for every attribute inside it, never double quotes.
 - Always give a viewBox, like viewBox='0 0 100 100'. The picture is fitted and centred in the layer's "size".
-- Use only: path, rect, circle, ellipse, line, polyline, polygon, text, g, linearGradient, radialGradient, stop, clipPath, pattern, filter (feDropShadow, feGaussianBlur). Use fill, stroke, stroke-width, opacity and transform. No script, style, filter, image or use.
+- Use only: path, rect, circle, ellipse, line, polyline, polygon, text, g, linearGradient, radialGradient, stop, clipPath, pattern, filter (feDropShadow, feGaussianBlur). Use fill, stroke, stroke-width, opacity and transform. No script, style, mask, image or use.
 - Build things from simple shapes: a head is a circle, a body is a rect, arms and legs are thick lines with stroke-linecap='round'.
 - Something that moves on its own is its own "svg" layer, moved by "animations".`,
     `ANIMATION: "animations": [{ "target": "id", "property": "position", "easing": "easeInOut", "keyframes": [{ "time": 0, "value": [0, 0, 0] }, { "time": 4, "value": [3, 0, 0] }] }]
 - Properties: position, rotation (degrees), scale, opacity, color, visible. For layers, position is [x, y]. For the camera, target is "camera".
 - Keyframe times must go up, never back.`,
-    `PEOPLE AND ANIMALS IN 2D
-- A person is a "character" layer: { "id": "woman", "type": "character", "position": [170, 1150], "size": [10, 540], "character": { "age": 28, "heightCm": 163, "action": "wave", "expression": "happy" } }. "position" is where the feet stand; the second "size" number is how tall in pixels a 180 cm person is. Actions: idle, wave, talk, jump, flex, walk, run. "facing": front, back, left or right; walk/run and physics movement face sideways automatically. No sitting yet.
-- An animal is an "animal" layer: { "id": "rex", "type": "animal", "animal": "dog", "pose": "walk" }, placed by its feet.
-- Never use a library model for a person; there are no human library models.`,
     `3D RULES
 - Metres. +Y is up. The ground is y = 0. A person is about 1.75 m tall. The camera looks down -Z, so put it at a positive z.
 - Always add a ground: { "type": "plane", "rotation": [-90, 0, 0], "size": [600, 600, 1] }. Add "scatter" objects for trees, rocks and grass ("kit": pine, birch, oak, palm, bush, grass, flowers, rock, cactus, cloud).
-- A person is { "type": "character", "params": { "height": 1.75, "age": "adult", "top": "tshirt", "shirt": "#e4572e", "hairColor": "#222222", "appearanceKeys": ["shirt", "hairColor"] } }. Change the body with chest, waist, hips, legLength, torsoLength, armLength, shoulderWidth, headSize (1 is normal, 1.3 is bigger, 0.8 is smaller). A giant has a big "height". "bottom" can be trousers, shorts, skirt or gown.`,
-    mediaInstructions("short", options.uploads),
-    `OBJECT TYPES (use exactly these names in "type"; settings go in "params")\n${types.join("\n")}`,
-    catalogue.length ? `MODELS you may put in an object's "asset" field:\n  ${catalogue.join("\n  ")}` : "",
+- A person is { "type": "character", "params": { "height": 1.75, "sex": "female", "age": "adult", "top": "tshirt", "shirt": "#e4572e", "hairColor": "#222222", "appearanceKeys": ["shirt", "hairColor"] }, "do": [ ... ] }. Never a library model: there are no human library models. Change the body with chest, waist, hips, legLength, torsoLength, armLength, shoulderWidth, headSize (1 is normal, 1.3 is bigger, 0.8 is smaller). A giant has a big "height". "bottom" can be trousers, shorts, skirt or gown.`,
+    mediaInstructions(joined ? "joined" : "short", options.uploads),
+    // joined with the full reference, the lists are there once, not twice
+    joined ? "" : `OBJECT TYPES (use exactly these names in "type"; settings go in "params")\n${types.join("\n")}`,
+    joined || !catalogue.length ? "" : `MODELS you may put in an object's "asset" field:\n  ${catalogue.join("\n  ")}`,
     `Now wait for the person to describe the scene they want.`,
   ]
     .filter((part) => part !== "")
@@ -576,8 +591,8 @@ const WAIT_LINE = /\n*Now wait for the person to describe the scene they want\.\
  * one heading and one closing line. Nothing in the text names a kind of model: every model gets the same file.
  */
 export function buildCombinedAiInstructions(options: InstructionOptions = {}): string {
-  const quick = buildCompactAiInstructions(options).replace(WAIT_LINE, "");
-  const full = buildAiInstructions(options).replace(WAIT_LINE, "");
+  const quick = buildCompactAiInstructions(options, true).replace(WAIT_LINE, "");
+  const full = buildAiInstructions(options, true).replace(WAIT_LINE, "");
   return [
     `SCENE STUDIO: INSTRUCTIONS FOR THE AI`,
     `HOW TO USE THESE INSTRUCTIONS

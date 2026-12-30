@@ -123,7 +123,12 @@ export interface LayerState {
   svg?: string;
   animal?: string;
   pose?: string;
-  character?: SceneLayer["character"];
+  /** With `gait` while the layer travels: pixels covered so far, and 0 (standing) to 1 (full stride). */
+  character?: SceneLayer["character"] & { gait?: { travelled: number; strength: number } };
+  /** An animal that is moved: pixels covered, pixels a second now, and the way it faces (1 right, -1 left). */
+  travel?: { travelled: number; speed: number; heading: -1 | 0 | 1 };
+  /** The mouth shape of a drawn person while their line is spoken; added by the painter. */
+  mouth?: { open: number; wide: number };
   /** Seconds since the layer appeared, for layers that move by themselves. */
   age?: number;
 }
@@ -194,6 +199,42 @@ export function createFrameSampler(scene: Scene, options: FrameSamplerOptions = 
       if (o.motion) motions.set(o.id, createMotion(o.motion, motionBodyOf(o), (time) => positionOf(o, time), { fps: scene.settings.fps, duration: scene.settings.duration }));
     }
   }
+
+  // only layers that can move need their path worked out, and each only once
+  const paths = new Map<string, WalkPath>();
+  const pathOf = (layer: SceneLayer): WalkPath | undefined => {
+    const simulated = layerPhysics.get(layer.id);
+    if (!simulated && !tracks.get(layer.id)?.get("position")) return undefined;
+    let path = paths.get(layer.id);
+    if (!path) {
+      const frames = Math.max(1, Math.round(scene.settings.duration * scene.settings.fps) + 1);
+      paths.set(layer.id, (path = walkPath(layer, simulated, tracks, frames, scene.settings.fps)));
+    }
+    return path;
+  };
+
+  const travellingCharacter = (layer: SceneLayer, scale: Vec2, frame: number): LayerState["character"] => {
+    const path = pathOf(layer);
+    return path ? directedCharacter(layer, path, scale, frame, scene.settings.fps) : layer.character;
+  };
+
+  const animalTravel = (layer: SceneLayer, frame: number): LayerState["travel"] => {
+    const path = pathOf(layer);
+    if (!path) return undefined;
+    const last = path.x.length - 1,
+      fps = scene.settings.fps;
+    if (path.travelled[last] < 8) return undefined;
+    const at = (f: number) => Math.max(0, Math.min(last, f));
+    const from = at(frame - Math.round(0.15 * fps)),
+      to = at(frame + Math.round(0.1 * fps));
+    // before it first moves it already looks where it is going to go
+    const heading = path.heading[to] || (path.heading.find((h) => h !== 0) ?? 0);
+    return {
+      travelled: path.travelled[at(frame)],
+      speed: to > from ? ((path.travelled[to] - path.travelled[from]) * fps) / (to - from) : 0,
+      heading: heading as -1 | 0 | 1,
+    };
+  };
 
   return (frame) => {
     const time = timeAtFrame(frame, scene.settings.fps);
@@ -302,43 +343,76 @@ export function createFrameSampler(scene: Scene, options: FrameSamplerOptions = 
         asset: l.asset,
         svg: l.svg,
         ...(l.animal === undefined ? {} : { animal: l.animal, pose: l.pose }),
-        ...(l.character ? { character: directedCharacter(l, position, simulated, frame, scene.settings.fps, tracks, time), age: Math.max(0, time - l.start) } : {}),
+        ...(l.type === "animal" ? ((travel) => (travel ? { travel } : {}))(animalTravel(l, frame)) : {}),
+        ...(l.character ? { character: travellingCharacter(l, asVec2(get(l.id, "scale")) ?? l.scale, frame), age: Math.max(0, time - l.start) } : {}),
       });
     }
     return { frame, time, camera, objects, layers };
   };
 }
 
-/**
- * A person faces where they are going: physics velocity or position animation turns them sideways
- * (and an idle person moving fast walks or runs), unless the scene named a facing itself.
- */
-function directedCharacter(
-  layer: SceneLayer,
-  position: Vec2,
-  simulated: Vec2[] | undefined,
-  frame: number,
-  fps: number,
-  tracks: TrackIndex,
-  time: number,
-): SceneLayer["character"] {
-  const character = layer.character;
-  if (!character || character.facing) return character;
-  let vx = 0;
-  if (simulated && frame > 0) {
-    const prev = simulated[Math.min(frame - 1, simulated.length - 1)];
-    const now = simulated[Math.min(frame, simulated.length - 1)];
-    if (prev && now) vx = (now[0] - prev[0]) * fps;
-  } else {
-    const track = tracks.get(layer.id)?.get("position");
-    if (track) {
-      const before = asVec2(sampleTrack(track, Math.max(0, time - 1 / fps)));
-      if (before) vx = (position[0] - before[0]) * fps;
-    }
+/** Where a layer is sideways at every frame: what its legs need so the steps match the ground they cover. */
+interface WalkPath {
+  x: Float64Array;
+  /** Pixels covered up to each frame, either way. */
+  travelled: Float64Array;
+  /** The direction of the latest real movement up to each frame: 1, -1, or 0 before the first. */
+  heading: Int8Array;
+}
+
+/** Slower than this (pixels a second) is drift, not walking. */
+const STILL = 24;
+
+function walkPath(layer: SceneLayer, simulated: Vec2[] | undefined, tracks: TrackIndex, frames: number, fps: number): WalkPath {
+  const track = tracks.get(layer.id)?.get("position");
+  const path: WalkPath = { x: new Float64Array(frames), travelled: new Float64Array(frames), heading: new Int8Array(frames) };
+  // moving most of a body height between two frames is a cut to a new spot, not a step
+  const cut = Math.max(1, Math.abs(layer.size[1] * layer.scale[1])) * 0.25;
+  for (let f = 0; f < frames; f++) {
+    const at = simulated ? simulated[Math.min(f, simulated.length - 1)] : track ? asVec2(sampleTrack(track, timeAtFrame(f, fps))) : undefined;
+    path.x[f] = (at ?? layer.position)[0];
+    if (f === 0) continue;
+    const dx = path.x[f] - path.x[f - 1],
+      step = Math.abs(dx) < cut ? Math.abs(dx) : 0;
+    path.travelled[f] = path.travelled[f - 1] + step;
+    path.heading[f] = step * fps >= STILL ? (Math.sign(dx) as 1 | -1) : path.heading[f - 1];
   }
-  if (Math.abs(vx) < 24) return character;
-  const action = character.action === "idle" ? (Math.abs(vx) > 420 ? "run" : "walk") : character.action;
-  return { ...character, facing: vx > 0 ? "right" : "left", action };
+  return path;
+}
+
+/** A person who moves faces the way they go and walks or runs it, with steps that fit the distance. */
+function directedCharacter(layer: SceneLayer, path: WalkPath, scale: Vec2, frame: number, fps: number): LayerState["character"] {
+  if (!layer.character) return layer.character;
+  // the way they were last told to face; walking turns them the way they go, below
+  const turned = layer.character.turns?.filter((t) => t.at <= timeAtFrame(frame, fps) + 1e-9).pop();
+  const character = turned && !layer.character.facing ? { ...layer.character, facing: turned.facing } : layer.character;
+  const tall = Math.max(1, Math.abs(layer.size[1] * scale[1]));
+  const last = path.x.length - 1;
+  // a layer that hardly moves over the whole scene keeps walking on the spot if that is what it asks for
+  if (path.travelled[last] < tall * 0.25) return character;
+  const at = (f: number) => Math.max(0, Math.min(last, f));
+  const now = at(frame),
+    from = at(frame - Math.round(0.15 * fps)),
+    to = at(frame + Math.round(0.1 * fps));
+  const speed = to > from ? ((path.travelled[to] - path.travelled[from]) * fps) / (to - from) : 0;
+  const stepping = character.action === "walk" || character.action === "run";
+  // standing sideways for half a second after stopping reads better than snapping to the front
+  const justMoved = path.travelled[to] - path.travelled[at(frame - Math.round(0.5 * fps))] > tall * 0.02;
+  let heading: number = stepping || justMoved || speed >= STILL ? path.heading[to] : 0;
+  if (!heading && stepping) heading = path.heading[path.heading.findIndex((h) => h !== 0)] ?? 0;
+  let action = character.action;
+  if (speed >= STILL) {
+    // `tall` is a 180 cm person; faster than your own height a second is running
+    const own = (tall * (character.heightCm ?? (character.age !== undefined && character.age < 13 ? 135 : 170))) / 180;
+    if (action === undefined || action === "idle") action = speed > own ? "run" : "walk";
+    else if (action === "walk" && speed > own * 1.6) action = "run";
+  }
+  return {
+    ...character,
+    ...(action === undefined ? {} : { action }),
+    ...(!layer.character.facing && heading ? { facing: heading > 0 ? ("right" as const) : ("left" as const) } : {}),
+    gait: { travelled: path.travelled[now], strength: Math.max(0, Math.min(1, (speed - 8) / (tall * 0.25))) },
+  };
 }
 
 /** One-off convenience for tests and tools. */

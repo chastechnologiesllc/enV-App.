@@ -43,7 +43,12 @@ function planOf(spec: AnimalSpec): Plan {
   if (!request) throw new Error(notes.join(" "));
   if (request.kit === "cat") {
     const cat = resolveCat(request.input).request;
-    return { look: cat.look, turn: cat.turn, pose: "still", build: () => buildCat(cat) };
+    return {
+      look: cat.look,
+      turn: cat.turn,
+      pose: cat.pose === "walk" ? "walk" : "still",
+      build: (step) => buildCat({ ...cat, step }),
+    };
   }
   const { look, turn } = request;
   if (request.kit === "swimmer") {
@@ -85,6 +90,20 @@ export function spriteIndex(count: number, pose: string | undefined, seconds: nu
       ? CYCLE.swim
       : CYCLE.walk;
   return Math.floor(Math.max(0, seconds) * perSecond * count) % count;
+}
+
+/**
+ * The same animal as it should be drawn while it is being moved across the picture, or nothing when it already moves (or
+ * cannot): legs walk, fish swim, and a bird well above the ground flies. A pose the scene names is left alone.
+ */
+export function travellingSpec(spec: AnimalSpec, offGround: boolean): AnimalSpec | undefined {
+  if (spec.pose !== undefined) return undefined;
+  const { request } = resolveAnimal({ animal: spec.animal, variant: spec.variant });
+  if (!request) return undefined;
+  const pose = request.kit === "swimmer" ? "swim" : request.kit === "bird" ? (offGround ? "fly" : undefined) : "walk";
+  if (!pose) return undefined;
+  const moving = { ...spec, pose };
+  return spriteCount(moving) > 1 ? moving : undefined;
 }
 
 export function renderSprite(

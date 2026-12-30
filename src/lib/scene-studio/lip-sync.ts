@@ -201,3 +201,10 @@ export function speakerForObject(track: MouthTrack, objectId: string): string | 
   const lower = objectId.toLowerCase();
   return Object.keys(track).find((s) => s.toLowerCase() === lower);
 }
+
+/** A measured mouth shape as the closest of the drawn person's mouths. */
+export function visemeForMouth(shape: { open: number; wide: number }): "rest" | "A" | "E" | "O" | "MBP" {
+  if (shape.open < 0.08) return "rest";
+  if (shape.open > 0.55) return "A";
+  return shape.wide > 0.55 ? "E" : "O";
+}

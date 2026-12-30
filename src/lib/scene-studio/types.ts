@@ -123,6 +123,8 @@ export interface LayerCharacter {
   look: string;
   cartoon?: string;
   timeline?: { at: number; action: LayerCharacter["action"]; expression?: LayerCharacter["expression"] }[];
+  /** Which way the person faces over time; moving still turns them the way they go. */
+  turns?: { at: number; facing: "front" | "back" | "left" | "right" }[];
   pushes?: { at: number; force: number }[];
   wind?: number;
   shape?: Record<string, number | string | boolean>;

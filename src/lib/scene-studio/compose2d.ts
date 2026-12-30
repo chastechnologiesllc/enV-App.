@@ -14,6 +14,7 @@
  *  - Fonts are family groups, not exact files, so letter shapes differ a little between devices:
  *    sans, serif, display (heavy, for headlines) and mono.
  */
+import { visemeForMouth } from "./lip-sync.ts";
 import { captionAt } from "./captions.ts";
 import type { CaptionDraw, CaptionGroup, CaptionOptions } from "./captions.ts";
 import { wrapWords } from "./captions.ts";
@@ -97,16 +98,18 @@ export interface LayerAssets {
 }
 
 /** A person standing with the feet at the current origin. `tall` is how many pixels a 180 cm person would be. */
-function drawCharacter(ctx: Ctx2D, c: NonNullable<LayerState["character"]>, time: number, tall: number): void {
+function drawCharacter(ctx: Ctx2D, c: NonNullable<LayerState["character"]>, time: number, tall: number, stretch: number, mouth?: LayerState["mouth"]): void {
+  const px = tall / (180 * UNITS_PER_CM);
+  // the distance covered on screen, in the drawing's own units, so the feet keep to the ground
+  const gait = c.gait && px > 0 ? { travel: c.gait.travelled / (px * (Math.abs(stretch) || 1)), strength: c.gait.strength } : undefined;
   const picture = characterPicture({
     person: { age: c.age, sex: c.sex, heightCm: c.heightCm, weight: c.weight, muscle: c.muscle, skin: c.skin, face: { beard: c.beard ? "full" : "none" }, hair: { color: c.hair }, outfit: { top: c.color, bottomColor: c.trousers } },
     outfit: c.outfit, cartoon: c.cartoon, timeline: c.timeline, pushes: c.pushes, wind: c.wind, shape: c.shape, face: c.face, wear: c.wear, style: c.style, band: c.accent, look: c.look as Parameters<typeof characterPicture>[0] extends { look?: infer L } | undefined ? L : never,
-    action: c.action, facing: c.facing, expression: c.expression, time, fit: true,
+    action: c.action, facing: c.facing, expression: c.expression, time, gait, viseme: mouth ? visemeForMouth(mouth) : undefined, fit: true,
   });
   // not cached: a moving person is a new picture every frame
   const doc = parseSvg(picture.svg).doc;
   if (!doc) return;
-  const px = tall / (180 * UNITS_PER_CM);
   const { x, y, width, height } = picture.view;
   drawSvg(ctx, doc, { left: (x - FEET[0]) * px, top: (y - FEET[1]) * px, width: width * px, height: height * px }, svgFont);
 }
@@ -158,7 +161,7 @@ function drawLayer(ctx: Ctx2D, layer: LayerState, frame: { width: number; height
   }
 
   if (layer.type === "character" && layer.character) {
-    drawCharacter(ctx, layer.character, layer.age ?? 0, layer.size[1]);
+    drawCharacter(ctx, layer.character, layer.age ?? 0, layer.size[1], layer.scale[0], layer.mouth);
     ctx.restore();
     return;
   }

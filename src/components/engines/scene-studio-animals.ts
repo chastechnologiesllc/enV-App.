@@ -3,7 +3,8 @@
  * same animal is not drawn twice.
  */
 import type { Quality, Scene, SceneLayer } from "@/lib/scene-studio/types";
-import { renderSprite, spriteCount, spriteIndex } from "@/lib/scene-studio/kits/sprite";
+import type { LayerState } from "@/lib/scene-studio/frame-state";
+import { renderSprite, spriteCount, spriteIndex, travellingSpec } from "@/lib/scene-studio/kits/sprite";
 import type { AnimalSpec } from "@/lib/scene-studio/kits/sprite";
 
 /** Longest side of an animal picture: larger is sharper and slower to draw. */
@@ -34,8 +35,8 @@ function startWorker() {
 
 export interface AnimalPictures {
   images: ReadonlyMap<string, ImageBitmap>;
-  /** The picture name for an animal layer at this time in the scene. */
-  assetFor(layerId: string, time: number): string;
+  /** The picture for an animal layer at this time: walking while it travels, and facing the way it goes. */
+  layerAt(layer: LayerState, time: number): LayerState;
 }
 
 export async function drawAnimals(
@@ -49,8 +50,16 @@ export async function drawAnimals(
     (l): l is SceneLayer & { animal: string } => l.type === "animal" && !!l.animal,
   );
   const images = new Map<string, ImageBitmap>();
-  const info = new Map<string, { count: number; pose?: string; start: number }>();
-  const total = layers.reduce((sum, l) => sum + spriteCount(specOf(l)), 0);
+  interface Cycle { count: number; pose?: string; prefix: string }
+  const info = new Map<string, { still: Cycle; moving?: Cycle; start: number; turned: boolean }>();
+  // an animal with a moving position needs its walking (or swimming, flying) pictures as well
+  const sets = layers.map((layer) => {
+    const spec = specOf(layer);
+    const moves = !!layer.physics || scene.animations.some((a) => a.target === layer.id && a.property === "position");
+    const offGround = layer.position[1] < scene.settings.height * 0.6;
+    return { layer, spec, moving: moves ? travellingSpec(spec, offGround) : undefined };
+  });
+  const total = sets.reduce((sum, s) => sum + spriteCount(s.spec) + (s.moving ? spriteCount(s.moving) : 0), 0);
   let done = 0;
   let worker = layers.length > 0 ? startWorker() : null;
   let jobs = 0;
@@ -86,28 +95,36 @@ export async function drawAnimals(
   };
 
   try {
-    for (const layer of layers) {
-      const spec = specOf(layer);
+    for (const { layer, spec, moving } of sets) {
       const [w, h] = layer.size;
       const fit = Math.min(scale, LONGEST[quality] / Math.max(w, h));
       const width = Math.max(32, Math.round(w * fit));
       const height = Math.max(32, Math.round(h * fit));
-      const count = spriteCount(spec);
-      info.set(layer.id, { count, pose: layer.pose, start: layer.start });
-      for (let index = 0; index < count; index++) {
-        if (signal?.aborted) throw new DOMException("Stopped", "AbortError");
-        const key = JSON.stringify([spec, width, height, index]);
-        let bitmap = kept.get(key);
-        if (!bitmap) {
-          const rgba = await draw(spec, width, height, index);
-          bitmap = await createImageBitmap(
-            new ImageData(new Uint8ClampedArray(rgba), width, height),
-          );
-          kept.set(key, bitmap);
+      const drawSet = async (spec: AnimalSpec, prefix: string): Promise<Cycle> => {
+        const count = spriteCount(spec);
+        for (let index = 0; index < count; index++) {
+          if (signal?.aborted) throw new DOMException("Stopped", "AbortError");
+          const key = JSON.stringify([spec, width, height, index]);
+          let bitmap = kept.get(key);
+          if (!bitmap) {
+            const rgba = await draw(spec, width, height, index);
+            bitmap = await createImageBitmap(
+              new ImageData(new Uint8ClampedArray(rgba), width, height),
+            );
+            kept.set(key, bitmap);
+          }
+          images.set(`${prefix}:${index}`, bitmap);
+          onProgress?.(++done, total);
         }
-        images.set(`animal:${layer.id}:${index}`, bitmap);
-        onProgress?.(++done, total);
-      }
+        return { count, pose: spec.pose, prefix };
+      };
+      info.set(layer.id, {
+        still: await drawSet(spec, `animal:${layer.id}`),
+        ...(moving ? { moving: await drawSet(moving, `animal-moving:${layer.id}`) } : {}),
+        start: layer.start,
+        // a turn the scene chose is kept as it is
+        turned: layer.turn !== undefined,
+      });
     }
   } finally {
     worker?.terminate();
@@ -119,11 +136,23 @@ export async function drawAnimals(
 
   return {
     images,
-    assetFor(layerId, time) {
-      const layer = info.get(layerId);
-      return layer
-        ? `animal:${layerId}:${spriteIndex(layer.count, layer.pose, time - layer.start)}`
-        : "";
+    layerAt(layer, time) {
+      const found = info.get(layer.id);
+      if (!found) return { ...layer, type: "image", asset: "" };
+      const travel = layer.travel;
+      const walking = travel && found.moving && travel.speed >= 12 ? found.moving : undefined;
+      let asset: string;
+      if (walking) {
+        // one cycle for about a third of the animal's width, so the feet keep pace with the ground
+        const cycle = Math.max(1, Math.abs(layer.size[0] * layer.scale[0]) * 0.35);
+        const index = Math.floor((travel!.travelled / cycle) * walking.count) % walking.count;
+        asset = `${walking.prefix}:${index}`;
+      } else {
+        const cycle = found.still;
+        asset = `${cycle.prefix}:${spriteIndex(cycle.count, cycle.pose, time - found.start)}`;
+      }
+      const flip = !found.turned && travel?.heading === -1;
+      return { ...layer, type: "image", asset, ...(flip ? { scale: [-layer.scale[0], layer.scale[1]] } : {}) };
     },
   };
 }

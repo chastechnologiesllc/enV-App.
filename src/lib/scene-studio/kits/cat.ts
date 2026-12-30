@@ -22,7 +22,7 @@ import type {
 
 export const CAT_VARIANTS = ["female", "male", "kitten", "giant", "african-wildcat"] as const;
 export const CAT_COATS = ["tabby", "ginger", "black", "white", "grey", "tuxedo", "sand"] as const;
-export const CAT_POSES = ["sit", "stand"] as const;
+export const CAT_POSES = ["sit", "stand", "walk"] as const;
 export type CatVariant = (typeof CAT_VARIANTS)[number];
 export type CatCoat = (typeof CAT_COATS)[number];
 export type CatPose = (typeof CAT_POSES)[number];
@@ -73,7 +73,7 @@ const WORDS: Record<string, Record<string, string>> = {
     brown: "tabby",
     "black and white": "tuxedo",
   },
-  pose: { sitting: "sit", seated: "sit", standing: "stand" },
+  pose: { sitting: "sit", seated: "sit", standing: "stand", walking: "walk", run: "walk", running: "walk" },
   look: {
     "2.5d": "realistic",
     "2d": "flat",
@@ -260,7 +260,7 @@ const mix = (a: Vec3, b: Vec3, t: number): Vec3 => [
 ];
 
 /** Builds the labelled parts of one cat. */
-export function buildCat(request: Pick<CatRequest, "variant" | "coat" | "pose">): Creature {
+export function buildCat(request: Pick<CatRequest, "variant" | "coat" | "pose"> & { step?: number }): Creature {
   const shape = SHAPES[request.variant];
   const coat = COATS[request.coat];
   const sit = request.pose === "sit";
@@ -363,14 +363,29 @@ export function buildCat(request: Pick<CatRequest, "variant" | "coat" | "pose">)
     ball("hips", "torso", [-8.8, 20.6, 0], [7, 6.9, 6], 3);
     cone("neck", "neck", [10, 22.6, 0], [15.6, 28, 0], 5, 3.7, 2.4);
     neckTop = [17.8, 30.6, 0];
+    const walking = request.pose === "walk";
     for (const side of [-1, 1]) {
       const label = side < 0 ? "left" : "right";
-      const front = side < 0 ? -1.3 : 1.2;
+      const front = walking ? 0 : side < 0 ? -1.3 : 1.2;
+      // the paws land one after another: hind, then the fore on the same side, then the other side
+      const gait = (phase: number) => {
+        const t = ((request.step ?? 0) + phase) % 1,
+          reach = 3.4;
+        if (!walking) return { move: 0, lift: 0 };
+        return t < 0.25
+          ? { move: reach * (-1 + 8 * t), lift: Math.sin((t / 0.25) * Math.PI) * reach * 0.75 }
+          : { move: reach * (1 - (2 * (t - 0.25)) / 0.75), lift: 0 };
+      };
+      const hindStep = gait(side < 0 ? 0 : 0.5),
+        foreStep = gait(side < 0 ? 0.25 : 0.75);
+      // how much of the step each joint takes: none at the body, all of it at the paw
+      const f = (p: Vec3, w: number): Vec3 => [p[0] + foreStep.move * w, p[1] + foreStep.lift * w, p[2]];
+      const h = (p: Vec3, w: number): Vec3 => [p[0] + hindStep.move * w, p[1] + hindStep.lift * w, p[2]];
       cone(
         `front-${label}-upper-leg`,
         "leg",
         [9.4, 19.5, side * 3.4],
-        [9 + front * 0.5, 11.5, side * 3.5],
+        f([9 + front * 0.5, 11.5, side * 3.5], 0.45),
         3.1,
         1.95,
         1.4,
@@ -379,8 +394,8 @@ export function buildCat(request: Pick<CatRequest, "variant" | "coat" | "pose">)
       cone(
         `front-${label}-lower-leg`,
         "leg",
-        [9 + front * 0.5, 11.5, side * 3.5],
-        [10 + front, 2.6, side * 3.4],
+        f([9 + front * 0.5, 11.5, side * 3.5], 0.45),
+        f([10 + front, 2.6, side * 3.4], 1),
         1.95,
         1.4,
         0.8,
@@ -389,7 +404,7 @@ export function buildCat(request: Pick<CatRequest, "variant" | "coat" | "pose">)
       ball(
         `front-${label}-paw`,
         "paw",
-        [11 + front, 1.45, side * 3.4],
+        f([11 + front, 1.45, side * 3.4], 1),
         [2.5, 1.55, 1.9],
         0.9,
         legGirth,
@@ -398,7 +413,7 @@ export function buildCat(request: Pick<CatRequest, "variant" | "coat" | "pose">)
         `hind-${label}-thigh`,
         "leg",
         [-9, 19.4, side * 3.6],
-        [-5.6 - front, 12.4, side * 4],
+        h([-5.6 - front, 12.4, side * 4], 0.3),
         4.6,
         2.5,
         1.8,
@@ -407,8 +422,8 @@ export function buildCat(request: Pick<CatRequest, "variant" | "coat" | "pose">)
       cone(
         `hind-${label}-shin`,
         "leg",
-        [-5.6 - front, 12.4, side * 4],
-        [-12.2 - front, 7.2, side * 3.8],
+        h([-5.6 - front, 12.4, side * 4], 0.3),
+        h([-12.2 - front, 7.2, side * 3.8], 0.65),
         2.4,
         1.7,
         0.9,
@@ -417,8 +432,8 @@ export function buildCat(request: Pick<CatRequest, "variant" | "coat" | "pose">)
       cone(
         `hind-${label}-hock`,
         "leg",
-        [-12.2 - front, 7.2, side * 3.8],
-        [-10.8 - front, 2.2, side * 3.7],
+        h([-12.2 - front, 7.2, side * 3.8], 0.65),
+        h([-10.8 - front, 2.2, side * 3.7], 1),
         1.7,
         1.55,
         0.8,
@@ -427,7 +442,7 @@ export function buildCat(request: Pick<CatRequest, "variant" | "coat" | "pose">)
       ball(
         `hind-${label}-paw`,
         "paw",
-        [-9.6 - front, 1.4, side * 3.7],
+        h([-9.6 - front, 1.4, side * 3.7], 1),
         [2.6, 1.45, 1.9],
         0.8,
         legGirth,

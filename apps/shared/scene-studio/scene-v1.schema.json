@@ -298,6 +298,14 @@
             "maxLength": 64,
             "description": "Initial animation clip name from a GLB."
           },
+          "do": {
+            "type": "array",
+            "maxItems": 100,
+            "description": "character objects: what this person does, in order, such as [{ \"walkTo\": 2 }, \"wave\", { \"say\": \"Hi\" }]. Movement, clips and dialogue are worked out from it.",
+            "items": {
+              "type": ["string", "object"]
+            }
+          },
           "clipSpeed": {
             "type": "number",
             "minimum": 0,
@@ -924,9 +932,17 @@
             "type": "string",
             "maxLength": 200
           },
+          "do": {
+            "type": "array",
+            "maxItems": 100,
+            "description": "character and animal layers: what this one does, in order, such as [{ \"enter\": \"left\" }, \"wave\", { \"say\": \"Hi\" }]. Movement, gestures, dialogue, facing and timing are worked out from it.",
+            "items": {
+              "type": ["string", "object"]
+            }
+          },
           "character": {
             "type": "object",
-            "description": "character layers (the one human kit): sex, age, heightCm, weight, muscle, skin, hair, outfit (casual or suit), color, trousers, accent, beard, look, action (idle, wave, talk, walk, run, jump, flex, cheer, point, shrug, think, laugh, hips, crouch), facing (front, back, left, right), timeline, pushes, wind, expression",
+            "description": "character layers (the one human kit): sex, age, heightCm, weight, muscle, skin, hair, outfit (casual or suit), color, trousers, accent, beard, look, action (idle, wave, talk, walk, run, jump, flex, cheer, point, shrug, think, laugh, hips, crouch, sit, dance), facing (front, back, left, right), timeline, turns, pushes, wind, expression",
             "additionalProperties": true
           },
           "svg": {

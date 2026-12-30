@@ -9,6 +9,9 @@ import type { MasterItem } from "./master-anime.ts";
 import { CARTOONS, faceItems, settle, warp, wearItems } from "./tune.ts";
 import type { Settings, Tuning } from "./tune.ts";
 import { addCane, armsDown, fists, infantItems, maleItems, suitItems } from "./variants.ts";
+import { GAITS, profileLimbs } from "./profile.ts";
+import { backItems, hang, sideItems, threeQuarter } from "./views.ts";
+import type { GaitName } from "./profile.ts";
 
 export const LOOKS = [
   "anime",
@@ -54,6 +57,11 @@ export interface CharacterOptions extends Tuning {
   expression?: Expression;
   viseme?: Viseme;
   time?: number;
+  /**
+   * How the legs really move, when the caller knows: `travel` is the distance covered so far in drawing units (6.8 per cm),
+   * `strength` is 0 standing still to 1 in full stride. Without it, walk and run step on the spot.
+   */
+  gait?: { travel: number; strength: number };
   /** A colour behind the character; leave out for a see-through picture. */
   background?: string;
   /** Frame the picture tightly on this person instead of the shared full-height frame (which keeps everyone to scale). */
@@ -200,7 +208,9 @@ function shapeOf(spec: ReturnType<typeof mergeSpec>, chibi: boolean, tune: Setti
         ? hipY - (HIP - y) * torso
         : chinY - (CHIN - y) * head * T("head"),
   ];
-  return { body: b, morph };
+  // arms keep the body's measure all the way down: below the hips they are still arms, not legs
+  const armMorph = ([x, y]: P): P => (y >= CHIN ? [400 + (x - 400) * at(y), hipY - (HIP - y) * torso] : morph([x, y]));
+  return { body: b, morph: Object.assign(morph, { arm: armMorph }) };
 }
 
 const mirror = (d: string) => write(d, ([x, y]) => [800 - x, y]);
@@ -268,7 +278,9 @@ export function characterPicture(options: CharacterOptions = {}): {
   // adult body shapes stay off for children, whatever is asked
   if (minor) Object.assign(shape, { bust: 1, butt: 1, chest: 1, hips: 1 });
   const { body, morph } = shapeOf(spec, look === "chibi", shape);
-  const pivot = (part: string, p: P) => morph(warp(part, p, shape, face));
+  const armMorph = morph.arm;
+  const isArm = (part: string) => /^(upper|fore|hand)/.test(part);
+  const pivot = (part: string, p: P) => (isArm(part) ? armMorph(hang(part, warp(part, p, shape, face))) : morph(warp(part, p, shape, face)));
   const male = spec.sex === "male";
   const infant = spec.age < 1.5,
     newborn = spec.age < 0.25;
@@ -278,7 +290,7 @@ export function characterPicture(options: CharacterOptions = {}): {
     : [{ at: 0, action: options.action ?? "idle" }];
   const facing =
     options.facing ??
-    (beats.some((b) => b.action === "walk" || b.action === "run") ? "right" : "front");
+    (beats.some((b) => b.action === "walk" || b.action === "run" || b.action === "sit") ? "right" : "front");
   // weight from height and build; the soft amounts are already zero for children's chest and hips
   const physique: Physique = {
     age: body.spec.age,
@@ -299,13 +311,30 @@ export function characterPicture(options: CharacterOptions = {}): {
     softChest: body.soft.bust + ((shape.bust as number) - 1) * 6,
     softButt: body.soft.butt + ((shape.butt as number) - 1) * 6,
   };
-  const motion = motionAt(
+  const posed = motionAt(
     beats,
     t,
     (Math.round(spec.age * 7 + (male ? 3 : 0)) % 17) + 1,
     physique,
-    { pushes: options.pushes, wind: options.wind },
+    {
+      pushes: options.pushes,
+      wind: options.wind,
+      side: !infant && (facing === "left" || facing === "right"),
+    },
   );
+  // the right hand is busy with the stick, so whoever carries one makes their gestures with the left
+  const motion =
+    !infant && spec.age >= 88
+      ? {
+          ...posed,
+          upperR: posed.upperL,
+          foreR: posed.foreL,
+          handR: posed.handL,
+          upperL: posed.upperR,
+          foreL: posed.foreR,
+          handL: posed.handR,
+        }
+      : posed;
   const doing = motion.action;
   expression = options.expression ?? motion.expression;
   const viseme = options.viseme ?? motion.mouth;
@@ -389,6 +418,80 @@ export function characterPicture(options: CharacterOptions = {}): {
       );
       return q;
     };
+  // ---- seen from the side: jointed limbs that can stride ----------------------------------------------------------
+  const sideways = !infant && (facing === "left" || facing === "right");
+  const roughen = (q: P): P =>
+    rough
+      ? [
+          q[0] + rough * Math.sin(q[1] * 0.11 + q[0] * 0.05 + seed),
+          q[1] + rough * Math.sin(q[0] * 0.09 - q[1] * 0.04 + seed * 1.7),
+        ]
+      : q;
+  const topple = (q: P): P => {
+    if (!motion.tilt) return q;
+    const edge = Math.sign(motion.tilt) * 105 * Math.min(1, Math.abs(motion.tilt) / 16);
+    const r = turn(q, [400 + edge, GROUND], motion.tilt);
+    // lying down, the body rests on the floor rather than in it
+    return [r[0], r[1] - Math.abs(Math.sin((motion.tilt * Math.PI) / 180)) * 48];
+  };
+  const stepping = doing === "walk" || doing === "run";
+
+  const gaitName: GaitName = doing === "run" ? "run" : "walk";
+  const travelled = options.gait;
+  const strength = travelled ? Math.max(0, Math.min(1, travelled.strength)) : stepping ? 1 : 0;
+  const legGait: GaitName = stepping ? gaitName : "walk";
+  const hipMaster = morph([400, 605])[1],
+    ankleMaster = morph([400, 1165])[1];
+  const phase = travelled
+    ? travelled.travel / (GAITS[legGait].stride * (ankleMaster - hipMaster))
+    : t * GAITS[legGait].rate;
+  // walking and running carry their own hip bob, sway and footfalls
+  const hop = sideways && (stepping || strength > 0) ? 0 : motion.hop;
+  const upperBody = (q: P, drop: number, lean: number): P =>
+    turn([q[0], q[1] + drop], [400, hipMaster + drop], lean);
+  const facingDir = facing === "left" ? -1 : 1;
+  const whole = (q: P): P => {
+    const r = topple([400 + facingDir * (q[0] - 400), q[1] - hop]);
+    return roughen(r);
+  };
+  const limbs = sideways
+    ? profileLimbs(
+        {
+          hipY: hipMaster,
+          kneeY: morph([400, 885])[1],
+          ankleY: ankleMaster,
+          groundY: GROUND,
+          shoulderY: morph([400, 415])[1],
+          elbowY: armMorph([400, 552])[1],
+          wristY: armMorph([400, 690])[1],
+          // side-on, a broad build shows as much less extra width than it does from the front
+          legWide: ((morph([500, 800])[0] - 400) / 100) ** 0.7,
+          armWide: ((morph([500, 450])[0] - 400) / 100) ** 0.6,
+          muscle: body.spec.muscle,
+          gait: legGait,
+          phase,
+          strength,
+          swingArms: stepping || (strength > 0.02 && doing === "idle"),
+          action: doing,
+          arms: motion,
+          sit: motion.seat,
+          dip: stepping ? 0 : motion.dip,
+          liftR: stepping ? 0 : motion.liftR,
+          liftL: stepping ? 0 : motion.liftL,
+          hop,
+          fists: doing === "flex" || doing === "cheer",
+          wear: {
+            top: wear.top as string,
+            bottom: wear.bottom as string,
+            shoes: wear.shoes as string,
+          },
+          cane: spec.age >= 88,
+        },
+        upperBody,
+        whole,
+      )
+    : undefined;
+
   const place = (part: string, p: P): P => {
     if (infant) {
       // the master head, smaller, with full cheeks and a short chin, on a body already drawn in place
@@ -432,7 +535,9 @@ export function characterPicture(options: CharacterOptions = {}): {
       if (y0 > 318 && part === "face") y0 = 318 + (y0 - 318) * (0.55 + 0.25 * m);
     }
     if (male && part === "neck" && grown) x = 400 + (x - 400) * (1.25 + 0.55 * m);
-    let q = morph([x, y0]);
+    [x, y0] = hang(part, [x, y0]);
+    if (sideways) [x, y0] = threeQuarter(part, [x, y0]);
+    let q = isArm(part) || (part === "cane" && y0 < 800) ? armMorph([x, y0]) : morph([x, y0]);
     if (part === "puff")
       q = [
         q[0],
@@ -472,6 +577,25 @@ export function characterPicture(options: CharacterOptions = {}): {
     const hipY = morph([400, HIP])[1],
       legScale = (GROUND - hipY) / (GROUND - HIP);
     let [bx, by] = q;
+    if (limbs) {
+      // turned side-on the body is slimmer, rides on the hips and leans into the step
+      const head = HEAD.has(part) || part === "beard" || part === "glasses" || part === "hat";
+      let wide = head ? 0.92 : 0.74;
+      // a skirt or long dress spreads with the stride
+      if ((part === "skirt" || part === "torso") && p[1] > 590)
+        wide *= 1 + 0.75 * strength * Math.min(1, (p[1] - 590) / 250);
+      bx = 400 + (bx - 400) * wide + (head ? 8 : part === "neck" ? 4 : 0);
+      by -= motion.breath * 2.4;
+      if (part === "torso" || part === "skirt") {
+        bx += motion.cloth * 0.6 * Math.max(0, Math.min(1, (p[1] - 560) / 220));
+        // sitting, a skirt or long dress folds up along the thighs instead of hanging through the seat
+        if (p[1] > 590 && motion.seat > 0) {
+          by -= (by - morph([400, 590])[1]) * 0.72 * motion.seat;
+          bx += 150 * motion.seat * Math.min(1, (p[1] - 590) / 150);
+        }
+      }
+      return whole(upperBody([bx - limbs.back, by], limbs.drop, limbs.lean));
+    }
     const leg = part === "legs" || part === "shoes";
     const outer = ramp(Math.abs(p[0] - 400) / 28),
       right = p[0] > 400;
@@ -514,27 +638,10 @@ export function characterPicture(options: CharacterOptions = {}): {
     if (part === "skirt") bx += motion.cloth * ramp((p[1] - 580) / 230) + motion.wobble * 0.4;
     if (part === "legs" || part === "skirt")
       by += motion.jiggle * near(660, 60) * Math.min(0.7, physique.softButt / 8);
-    q = [bx, by - motion.hop];
     // the whole body leans or topples about the outer edge of the feet; the ground shadow stays put
-    if (motion.tilt) {
-      const edge = Math.sign(motion.tilt) * 105 * Math.min(1, Math.abs(motion.tilt) / 16);
-      q = turn(q, [400 + edge, GROUND], motion.tilt);
-      // lying down, the body rests on the floor rather than in it
-      q = [q[0], q[1] - Math.abs(Math.sin((motion.tilt * Math.PI) / 180)) * 48];
-    }
-    if (facing !== "front" && !infant) {
-      const dir = facing === "left" ? -1 : 1;
-      const narrow = facing === "back" ? 0.94 : 0.64;
-      q = [400 + dir * (q[0] - 400) * narrow, q[1]];
-      if (facing !== "back" && (HEAD.has(part) || part === "beard" || part === "glasses" || part === "hat"))
-        q = [q[0] + dir * 30, q[1]];
-    }
-    if (rough)
-      q = [
-        q[0] + rough * Math.sin(q[1] * 0.11 + q[0] * 0.05 + seed),
-        q[1] + rough * Math.sin(q[0] * 0.09 - q[1] * 0.04 + seed * 1.7),
-      ];
-    return q;
+    q = topple([bx, by - motion.hop]);
+    if (facing === "back" && !infant) q = [400 + (q[0] - 400) * 0.94, q[1]];
+    return roughen(q);
   };
 
   // ---- which shapes are drawn ----------------------------------------------------------------------------------
@@ -545,7 +652,7 @@ export function characterPicture(options: CharacterOptions = {}): {
   else if (male) items = maleItems(items, body.spec.age, body.face.beard === "full");
   if (!infant && spec.age >= 88) items = addCane(items);
   if (!infant) items = armsDown(items);
-  if (!infant && (doing === "flex" || doing === "cheer")) items = fists(items);
+  if (!infant && !sideways && (doing === "flex" || doing === "cheer")) items = fists(items);
   if (!infant) {
     if (wear.top === "suit") items = suitItems(items, body.spec.muscle);
     items = faceItems(wearItems(items, wear), face, spec.age, ITEMS);
@@ -555,6 +662,15 @@ export function characterPicture(options: CharacterOptions = {}): {
     if (at >= 0)
       items = [...items.slice(0, at), ...shapes, ...items.slice(at).filter((i) => i.p !== part)];
   };
+  if (limbs) {
+    // swap the front-view legs and arms for the jointed ones: far side behind, near side in front
+    const limbPart = /^(legs|shoes|upper|fore|hand|armL|cane)/;
+    const first = items.findIndex((i) => i.p === "legs");
+    const before = items.slice(0, first).filter((i) => !limbPart.test(i.p));
+    const after = items.slice(first).filter((i) => !limbPart.test(i.p));
+    const belt = items.filter((i) => i.p === "legs" && (i.f === "#4a2e26" || i.s === "#f2b632"));
+    items = [...limbs.far, ...before, ...limbs.legs, ...belt, ...after, ...limbs.near];
+  }
   const mouth = mouthShapes(viseme, expression);
   if (mouth) replace("mouth", mouth);
   const lid = blink
@@ -575,12 +691,11 @@ export function characterPicture(options: CharacterOptions = {}): {
   }
   if (look === "silhouette")
     items = items.filter((i) => !DETAIL.test(i.p) && !i.f.startsWith("url"));
+  const bald = face.hair === "bald",
+    ring = male && !bald && face.hair === "default" && spec.age >= 68;
   if (facing === "back" && !infant)
-    items = items.filter((i) => !/^(eye|brow|nose|mouth|blush|glasses|beard|wrinkle)/.test(i.p));
-  if ((facing === "left" || facing === "right") && !infant) {
-    const far = facing === "right" ? /^(eyeL|browL)$/ : /^(eyeR|browR)$/;
-    items = items.filter((i) => !far.test(i.p));
-  }
+    items = backItems(items, { top: wear.top as string, bottom: wear.bottom as string }, bald, ring);
+  if (sideways) items = sideItems(items, bald || (male && face.hair === "default" && spec.age >= 68));
 
   // ---- the finish ----------------------------------------------------------------------------------------------
   const id = `${look}${options.outfit ?? ""}${Math.round(body.height)}${male ? "m" : "f"}${Math.round(spec.age * 10)}`;
@@ -607,10 +722,22 @@ export function characterPicture(options: CharacterOptions = {}): {
   const tag = (d: string, fill: string, extra = "") => `<path d="${d}" fill="${fill}"${extra}/>`;
   const line = (s: string, w: number) =>
     ` stroke="${s}" stroke-width="${Math.round(w * 10) / 10}" stroke-linejoin="round" stroke-linecap="round"`;
+  const measured = (p: P): P => {
+    box.splice(
+      0,
+      4,
+      Math.min(box[0], p[0]),
+      Math.min(box[1], p[1]),
+      Math.max(box[2], p[0]),
+      Math.max(box[3], p[1]),
+    );
+    return p;
+  };
   let under = "",
     out = "";
   for (const item of items) {
-    const move = mover(item.p);
+    // the jointed limbs arrive already in place
+    const move = item.p.startsWith("limb-") ? measured : mover(item.p);
     // pupils and their highlights glance about inside the eye
     const pupil =
       item.p.startsWith("eye") &&

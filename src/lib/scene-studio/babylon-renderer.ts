@@ -124,6 +124,7 @@ export class SceneRenderer {
     const softSprite = makeSoftSprite(this.scene);
     const ctx: BuildContext = {
       scene: this.scene,
+      def,
       quality: qualityPlan,
       qualityName: quality,
       seed: def.settings.seed,
