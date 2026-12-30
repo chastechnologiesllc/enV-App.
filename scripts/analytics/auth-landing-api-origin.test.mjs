@@ -29,5 +29,5 @@ test("successful email and social sign-in return to a validated tool destination
 test("native API gateway remains separate from the Web same-origin API", () => {
   assert.match(backendDocs, /Web client calls the same-origin Vercel routes/);
   assert.match(backendDocs, /Android and iOS remain independent native clients/);
-  assert.match(backendDocs, /https:\/\/env-q3mq\.onrender\.com/);
+  assert.match(backendDocs, /https:\/\/env-app\.onrender\.com/);
 });

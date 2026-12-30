@@ -315,8 +315,11 @@ for (const route of renderedRoutes) {
   const canonical = canonicals[0] ? attribute(canonicals[0], "href") : "";
   if (route.videoTool) {
     const visibleBody = html.slice(Math.max(0, html.toLowerCase().indexOf("<body")));
-    for (const hiddenCopy of ["How to use ", "Before you start", "Processing path:", "Processing disclosure", "Common questions about ", "What this tool does", "Read the full guide", "Caption accessibility"]) {
+    for (const hiddenCopy of ["How to use ", "Before you start", "Processing path:", "Processing disclosure", "Common questions about ", "Caption accessibility"]) {
       if (visibleBody.includes(hiddenCopy)) failures.push(route.path + ": Video tool page must not render SEO discovery copy: " + hiddenCopy);
+    }
+    if (!visibleBody.includes("What this tool does") || !visibleBody.includes("Read the full guide")) {
+      failures.push(route.path + ": Video tool page must retain the shared tool description and full-guide link.");
     }
   }
 
@@ -605,6 +608,20 @@ async function auditVideoDuplicateRedirect() {
     failures.push("video-cropper must have an explicit HTTP 301 redirect to /tools/video/video-crop in vercel.json.");
   }
   if (!process.env.SEO_AUDIT_BASE_URL) return;
+  const host = baseUrl.hostname.toLowerCase();
+  const isLocalPreview = host === "127.0.0.1" || host === "0.0.0.0" || host === "localhost" || host === "::1" || host === "[::1]" || host.endsWith(".localhost");
+  if (isLocalPreview) {
+    // Nitro/Vite preview does not apply Vercel edge redirects. The explicit
+    // vercel.json rule is checked above; probe HTTP behavior on deployed hosts.
+    report.push({
+      path: "/tools/video/video-cropper",
+      kind: "permanent-redirect",
+      configuredStatusCode: rule?.statusCode ?? null,
+      location: rule?.destination ?? "",
+      liveProbe: "skipped for local preview; Vercel redirect config validated",
+    });
+    return;
+  }
   try {
     const response = await fetch(new URL("/tools/video/video-cropper", baseUrl), {
       redirect: "manual",

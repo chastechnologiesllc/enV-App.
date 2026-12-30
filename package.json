@@ -8,7 +8,7 @@
     "zod": "$zod",
     "fast-uri": "3.1.9",
     "undici": "6.29.1",
-    "minimatch": "11.0.10",
+    "minimatch": "11.0.31",
     "cross-spawn": "7.1.2"
   },
   "scripts": {

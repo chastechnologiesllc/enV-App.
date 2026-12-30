@@ -296,7 +296,9 @@ async function checkRenderedRoute(path, schema) {
   const jsonLd = [...head.matchAll(/<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)]
     .map((match) => match[1]);
 
-  assert(title.length >= 8 && title.length <= 65, path + " title is missing or exceeds 65 characters (" + title.length + ")");
+  const isCanonicalHomepageTitle = path === "/" && title === EXPECTED_HOMEPAGE_TITLE;
+  assert((isCanonicalHomepageTitle || title.length >= 8) && title.length <= 65,
+    path + " title is missing or exceeds 65 characters (" + title.length + ")");
   if (path === "/") {
     assert(title === EXPECTED_HOMEPAGE_TITLE, "Homepage title must use the canonical enV product identity: " + title);
     assert(description === EXPECTED_HOMEPAGE_DESCRIPTION, "Homepage description must accurately identify enV and the platform's supported product areas.");

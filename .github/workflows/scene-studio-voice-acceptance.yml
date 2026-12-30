@@ -59,6 +59,8 @@ jobs:
 
       - name: Start Scene Studio browser test server and generate the route tree
         shell: bash
+        env:
+          VITE_AUTH_ENABLED: "true"
         run: |
           npm run dev > /tmp/enV-scene-studio-voice.log 2>&1 &
           echo $! > /tmp/enV-scene-studio-voice.pid
@@ -75,6 +77,8 @@ jobs:
         run: npm run typecheck
 
       - name: Verify first-run install, the two Phonon default voices and audible browser playback
+        env:
+          SCENE_STUDIO_CI_ACCESS_FIXTURE: "1"
         run: npm run audit:scene-studio:browser
 
       - name: Upload browser acceptance report

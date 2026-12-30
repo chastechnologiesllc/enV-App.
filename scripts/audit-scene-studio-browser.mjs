@@ -107,6 +107,63 @@ try {
     serviceWorkers: "block",
   });
   page = await context.newPage();
+  if (process.env.SCENE_STUDIO_CI_ACCESS_FIXTURE === "1") {
+    // CI uses a synthetic authenticated user and a synthetic, approved billing
+    // response. These routes exist only in this Playwright page; production
+    // auth, pricing, reservation and access-gate code remain enabled and intact.
+    const now = new Date().toISOString();
+    const userId = "scene-studio-ci-user";
+    const sessionId = "scene-studio-ci-session";
+    const reservationId = "scene-studio-ci-reservation";
+    await page.route("**/api/auth/get-session*", async (requestRoute) => {
+      if (requestRoute.request().method() !== "GET") return requestRoute.continue();
+      await requestRoute.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          session: {
+            id: sessionId,
+            token: "scene-studio-ci-session-token",
+            userId,
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+            createdAt: now,
+            updatedAt: now,
+          },
+          user: {
+            id: userId,
+            name: "Scene Studio CI",
+            email: "scene-studio-ci@example.invalid",
+            emailVerified: true,
+            createdAt: now,
+            updatedAt: now,
+          },
+        }),
+      });
+    });
+    await page.route("**/api/billing/tool-access", async (requestRoute) => {
+      const request = requestRoute.request();
+      if (request.method() !== "POST") return requestRoute.continue();
+      let payload;
+      try {
+        payload = request.postDataJSON();
+      } catch {
+        return requestRoute.fulfill({ status: 400, json: { ok: false, error: "INVALID_TEST_FIXTURE_REQUEST" } });
+      }
+      const approvedSceneStudioRequest = payload?.toolId === "scene-studio" && (
+        (payload.action === "reserve" && typeof payload.sessionId === "string") ||
+        (["settle", "release"].includes(payload.action) && payload.reservationId === reservationId)
+      );
+      if (!approvedSceneStudioRequest) {
+        return requestRoute.fulfill({ status: 403, json: { ok: false, error: "TEST_FIXTURE_DENIED" } });
+      }
+      return requestRoute.fulfill({
+        status: 200,
+        json: payload.action === "reserve"
+          ? { ok: true, data: { reservationId, reservedTokens: 1, unitLabel: "test run" } }
+          : { ok: true, data: { reservationId, status: payload.action === "settle" ? "settled" : "released" } },
+      });
+    });
+  }
   page.setDefaultTimeout(45000);
 
   const glbTasks = [];
