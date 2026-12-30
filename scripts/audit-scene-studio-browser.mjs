@@ -313,7 +313,7 @@ try {
 
   const addButton = composer.getByRole("button", { name: "Add files, photos, examples or project settings" });
   const expandButton = composer.getByRole("button", { name: "Preview your scene text" });
-  const micButton = composer.getByRole("button", { name: "Choose a dialogue voice" });
+  const micButton = composer.getByRole("button", { name: "Voice and built-in sounds" });
   const buildButton = composer.getByRole("button", { name: "Build video from this scene" });
   for (const control of [addButton, expandButton, micButton, buildButton]) {
     assert.equal(await control.evaluate((element) => element.closest('section[aria-label="Scene input"]') !== null), true,
@@ -357,8 +357,8 @@ try {
   const instructionBytes = await readFile(await instructionsDownload.path());
   assert.ok(instructionBytes.length > 2000, "the downloaded AI instructions file must contain the full guide");
   const instructionText = instructionBytes.toString("utf8");
-  assert.match(instructionText, /You are a scene director for Scene Studio/,
-    "the TXT file must contain the complete Scene Studio instructions");
+  assert.match(instructionText, /You turn a description into ONE scene for Scene Studio/,
+    "the TXT file must contain the current quick-start instructions");
   assert.match(instructionText, /THREE INDEPENDENT SPATIAL MODES/,
     "the TXT file must include the dimension guidance");
   assert.match(instructionText, /ASSETS YOU MAY USE/,
@@ -407,7 +407,7 @@ try {
   record("Compact single voice selector", "one 36px selector contains Automatic and all 37 voices; duplicate list removed");
   const voiceStatus = voiceDialog.getByRole("status");
   await page.waitForFunction(() => {
-    const dialog = document.querySelector('[role="dialog"][aria-label="Voice"]');
+    const dialog = document.querySelector('[role="dialog"][aria-label="Voice and sounds"]');
     const status = dialog?.querySelector('[role="status"]')?.textContent?.trim();
     return status === "Ready" || status === "Failed" || status === "Unavailable";
   }, null, { timeout: 600000 });
