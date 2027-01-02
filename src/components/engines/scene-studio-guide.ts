@@ -8,7 +8,7 @@ import { abortError, withTimeout } from "@/lib/scene-studio/bounded-wait";
 import type { SequencePlan } from "@/lib/scene-studio/sequence-plan";
 import { FACE_DETECTOR, PERSON_DETECTOR } from "@/lib/scene-studio/swap-model";
 import type { DetectorSpec } from "@/lib/scene-studio/swap-model";
-import { FACE_POINTS, GuideStore, autoLevels, fromCut, guideRequests, headCuts } from "@/lib/scene-studio/swap-guide";
+import { FACE_POINTS, GuideStore, autoHaze, autoLevels, fromCut, guideRequests, headCuts } from "@/lib/scene-studio/swap-guide";
 import type { GuideRequest } from "@/lib/scene-studio/swap-guide";
 
 /** Moments of a clip looked at each second, and the most in all (the places in between are blended). */
@@ -273,6 +273,7 @@ export async function prepareGuides(options: PrepareGuideOptions): Promise<Prepa
       const blob = blobs.get(request.file);
       if (!blob) continue; // the painter already says the file is missing
       const tones: Uint8ClampedArray[] = [];
+      let toneWidth = 0;
       let maskContext: CanvasRenderingContext2D | null = null;
       let toneContext: CanvasRenderingContext2D | null = null;
       try {
@@ -281,6 +282,7 @@ export async function prepareGuides(options: PrepareGuideOptions): Promise<Prepa
           onProgress?.("Finding faces and people…", `${++finished} of ${total}`);
           const tone = sized(picture.width, picture.height, TONE_SIDE);
           toneContext ??= canvasOf(tone.width, tone.height);
+          toneWidth = toneContext.canvas.width;
           toneContext.drawImage(picture, 0, 0, tone.width, tone.height);
           tones.push(toneContext.getImageData(0, 0, tone.width, tone.height).data);
           let found: Float32Array[] = [];
@@ -308,7 +310,8 @@ export async function prepareGuides(options: PrepareGuideOptions): Promise<Prepa
       }
       const mask = maskContext as CanvasRenderingContext2D | null;
       if (tones.length > 0) {
-        store.describe(request.file, { maskWidth: mask?.canvas.width ?? 0, maskHeight: mask?.canvas.height ?? 0, levels: autoLevels(tones) });
+        const levels = autoLevels(tones);
+        store.describe(request.file, { maskWidth: mask?.canvas.width ?? 0, maskHeight: mask?.canvas.height ?? 0, levels, haze: autoHaze(tones, toneWidth, levels) });
         store.finish(request.file);
       }
     }

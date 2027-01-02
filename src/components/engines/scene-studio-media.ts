@@ -19,13 +19,14 @@ import type { DepthStore } from "@/lib/scene-studio/depth-plan";
 import { imageSizeOf } from "@/lib/scene-studio/image-size";
 import { DEFAULT_PIXEL_BUDGET_MP, LOW_MEMORY_PIXEL_BUDGET_MP, fitDecodeSize, megapixels, neededKeys, pickEvictions } from "@/lib/scene-studio/media-budget";
 import { isRestyled, planRestyle, restyleKey, restyleStamp, restyleUniforms } from "@/lib/scene-studio/restyle-plan";
-import { autoLevels, faceBox, guidePicture } from "@/lib/scene-studio/swap-guide";
-import type { Guide, GuideStore, Levels } from "@/lib/scene-studio/swap-guide";
+import { autoHaze, autoLevels, faceBox, guidePicture } from "@/lib/scene-studio/swap-guide";
+import type { Guide, GuideStore, Haze, Levels } from "@/lib/scene-studio/swap-guide";
 import { drawAt, duckEnvelope, mixClipInto } from "@/lib/scene-studio/sequence-plan";
 import type { MediaDraw, SequenceAudioClip, SequencePlan } from "@/lib/scene-studio/sequence-plan";
 import type { Quality } from "@/lib/scene-studio/types";
-import { fetchSceneStudioSound, sceneStudioSoundByFile } from "@/lib/scene-studio/sound-library";
 import { Restyler } from "./scene-studio-restyle";
+import { lineWeightsNow, loadLineWeights } from "./scene-studio-lines";
+import { fetchSceneStudioSound, sceneStudioSoundByFile } from "@/lib/scene-studio/sound-library";
 import { DepthWarper } from "./scene-studio-depth";
 
 /** Where the file bytes come from: loose files the person picked, or slices of a zip. Never copies. */
@@ -101,7 +102,7 @@ export class MediaLoader {
   private readonly moved = new Map<string, { canvas: HTMLCanvasElement; stamp: string }>();
   /** The guide pictures of what is on screen, and the tone correction of files the detectors did not look at. */
   private readonly guidePictures = new Map<string, { stamp: string; data: Uint8ClampedArray; width: number; height: number }>();
-  private readonly tones = new Map<string, Levels>();
+  private readonly tones = new Map<string, { levels: Levels; haze: Haze }>();
   private readonly versions = new WeakMap<object, number>();
   private nextVersion = 1;
   private readonly said = new Set<string>();
@@ -128,6 +129,9 @@ export class MediaLoader {
       clipKeys.add(d.key);
       showing.push(this.ensureClipFrame(d.key, d.mediaTime ?? 0, mode));
     }
+    // a drawn look's lines come from the line finder, whose numbers are fetched the first time one is shown
+    const linesWanted = !lineWeightsNow() && draws.some((d) => d.kind !== "card" && isRestyled(d.restyle) && d.restyle.style !== "oil");
+    if (linesWanted) showing.push(this.fetchLines());
     await Promise.all(mode === "export" ? [...showing, ...ahead] : showing);
     for (const key of now) {
       const held = this.held.get(key);
@@ -149,6 +153,10 @@ export class MediaLoader {
     if (this.said.has(note)) return;
     this.said.add(note);
     this.notes.push(note);
+  }
+
+  private async fetchLines(): Promise<void> {
+    if (!(await loadLineWeights())) this.say("The line finder could not be loaded, so the lines were worked out the simpler way.");
   }
 
   /** A number that changes when a picture or clip canvas is replaced by another. */
@@ -181,8 +189,10 @@ export class MediaLoader {
       this.restyler ??= new Restyler();
       const picture = source as unknown as CanvasImageSource & { width: number; height: number };
       const faceWidth = found ? Math.max(0, ...found.faces.map((face) => faceBox(face).width)) * source.width : 0;
-      const uniforms = restyleUniforms(plan, source, frameNumber, seed, { levels: found?.levels ?? this.toneOf(d.key, picture), faceWidth });
-      const drawn = this.restyler.render(picture, uniforms, canvas, found ? { guide: this.guideOf(key, found, source), faces: found.faces, face: plan.face } : {});
+      const tone = found ?? this.toneOf(d.key, picture);
+      const uniforms = restyleUniforms(plan, source, frameNumber, seed, { levels: tone?.levels, haze: tone?.haze, faceWidth });
+      const sight = found ? { guide: this.guideOf(key, found, source), faces: found.faces, face: plan.face } : {};
+      const drawn = this.restyler.render(picture, uniforms, canvas, d.kind === "video" ? { ...sight, clip: { key, time: d.mediaTime ?? 0 } } : sight);
       if (drawn) {
         this.redrawn.set(key, { canvas, stamp });
         this.images.set(key, canvas as unknown as Drawable);
@@ -212,17 +222,19 @@ export class MediaLoader {
   }
 
   /** The tone correction of a file nobody looked at beforehand (a preview): worked out once, so a clip never pulses. */
-  private toneOf(file: string, source: CanvasImageSource & { width: number; height: number }): Levels | undefined {
-    let levels = this.tones.get(file);
-    if (levels) return levels;
+  private toneOf(file: string, source: CanvasImageSource & { width: number; height: number }): { levels: Levels; haze: Haze } | undefined {
+    const known = this.tones.get(file);
+    if (known) return known;
     const k = Math.min(1, 96 / Math.max(source.width, source.height));
     const small = newCanvas(Math.max(1, Math.round(source.width * k)), Math.max(1, Math.round(source.height * k)));
     const ctx = small.getContext("2d", { willReadFrequently: true });
     if (!ctx) return undefined;
     ctx.drawImage(source, 0, 0, small.width, small.height);
-    levels = autoLevels([ctx.getImageData(0, 0, small.width, small.height).data]);
-    this.tones.set(file, levels);
-    return levels;
+    const pixels = ctx.getImageData(0, 0, small.width, small.height).data;
+    const levels = autoLevels([pixels]);
+    const tone = { levels, haze: autoHaze([pixels], small.width, levels) };
+    this.tones.set(file, tone);
+    return tone;
   }
 
   // ---- 2.5D -------------------------------------------------------------------------------------------------

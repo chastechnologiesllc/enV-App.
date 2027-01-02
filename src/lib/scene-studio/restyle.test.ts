@@ -236,7 +236,7 @@ test("the shaders declare every uniform the renderer sets and run on WebGL 1 (no
   const passes = Object.entries(shaders)
     .filter(([name]) => name.endsWith("_SHADER") && name !== "RESTYLE_VERTEX_SHADER")
     .map(([name, text]) => [String(text), (shaders as Record<string, unknown>)[name.replace("_SHADER", "_UNIFORMS")] as readonly string[]] as const);
-  assert.equal(passes.length, 9);
+  assert.equal(passes.length, 14);
   for (const [text, uniforms] of passes) {
     for (const name of uniforms) assert.ok(`${shaders.RESTYLE_VERTEX_SHADER}${text}`.includes(name), name);
     assert.ok(!text.includes("#version"));

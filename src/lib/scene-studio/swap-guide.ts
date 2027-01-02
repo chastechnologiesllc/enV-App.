@@ -5,7 +5,8 @@
  *
  *   - faces: 468 points each, as fractions of the picture (the MediaPipe face mesh layout);
  *   - mask: one byte per cell, 255 = a person;
- *   - levels: one black point, white point and gamma for the whole clip, so hazy footage is drawn clearly and never pulses.
+ *   - levels: one black point, white point and gamma for the whole clip, so hazy footage is drawn clearly and never pulses;
+ *   - haze: the colour of the washed-out air over the clip and how much of it to clear, so faded areas come back.
  */
 import type { PlannedBeat } from "./sequence-plan.ts";
 
@@ -60,6 +61,65 @@ export function autoLevels(pictures: ReadonlyArray<ArrayLike<number>>): Levels {
   return { lo, hi, gamma: clamp(Math.log(0.55) / Math.log(mean), 0.62, 1.15) };
 }
 
+/** Washed-out air over a clip: its colour (after the levels) and how much of it to clear (worked out once, so it never pulses). */
+export interface Haze {
+  amount: number;
+  air: [number, number, number];
+}
+export const NO_HAZE: Haze = { amount: 0, air: [1, 1, 1] };
+/** The most haze ever cleared: more than this turns white walls and shirts grey. */
+export const HAZE_MOST = 0.6;
+
+/**
+ * How washed out a picture is (or a clip, from samples of it, all `width` wide). Where even the darkest colour near a place is
+ * far from black, something pale lies over it (sky glare, fog, a soft lens): its colour is that of the palest such places.
+ */
+export function autoHaze(pictures: ReadonlyArray<ArrayLike<number>>, width: number, levels: Levels): Haze {
+  const count = new Uint32Array(256);
+  const colour = new Float64Array(256 * 3);
+  let total = 0;
+  let sum = 0;
+  const table = Array.from({ length: 256 }, (_, v) => levelled(v, levels));
+  for (const rgba of pictures) {
+    const height = Math.floor(rgba.length / 4 / Math.max(1, width));
+    if (width < 1 || height < 1) continue;
+    const least = new Float32Array(width * height);
+    for (let p = 0; p < width * height; p++) least[p] = Math.min(table[rgba[p * 4]], table[rgba[p * 4 + 1]], table[rgba[p * 4 + 2]]);
+    // the darkest within two places, across and then down
+    const across = new Float32Array(width * height);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        let low = 255;
+        for (let d = -2; d <= 2; d++) low = Math.min(low, least[y * width + clamp(x + d, 0, width - 1)]);
+        across[y * width + x] = low;
+      }
+    }
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        let low = 255;
+        for (let d = -2; d <= 2; d++) low = Math.min(low, across[clamp(y + d, 0, height - 1) * width + x]);
+        const bin = Math.round(low);
+        const p = y * width + x;
+        count[bin]++;
+        for (let i = 0; i < 3; i++) colour[bin * 3 + i] += table[rgba[p * 4 + i]];
+        sum += low / 255;
+        total++;
+      }
+    }
+  }
+  if (total === 0) return NO_HAZE;
+  // the colour of the air: the mean of the palest half of a hundredth of places
+  const air = [0, 0, 0];
+  let taken = 0;
+  for (let bin = 255; bin >= 0 && taken < total * 0.005; bin--) {
+    if (count[bin] === 0) continue;
+    taken += count[bin];
+    for (let i = 0; i < 3; i++) air[i] += colour[bin * 3 + i];
+  }
+  const t = clamp((sum / total - 0.05) / 0.25, 0, 1);
+  return { amount: HAZE_MOST * t * t * (3 - 2 * t), air: air.map((v) => clamp(v / taken / 255, 0.6, 1)) as Haze["air"] };
+}
+
 /** One 0..255 colour value with the correction applied. */
 export function levelled(value: number, levels: Levels): number {
   return Math.pow(clamp((value / 255 - levels.lo) / (levels.hi - levels.lo), 0, 1), levels.gamma) * 255;
@@ -72,6 +132,7 @@ export interface Guide {
   maskWidth: number;
   maskHeight: number;
   levels: Levels;
+  haze?: Haze;
   /** Changes whenever what the guide says changes. */
   stamp: string;
 }
@@ -87,6 +148,7 @@ interface Track {
   maskWidth: number;
   maskHeight: number;
   levels: Levels;
+  haze: Haze;
 }
 
 /** The centre and width (cheek to cheek) of a face, in fractions of the picture. */
@@ -186,7 +248,7 @@ export class GuideStore {
     track.samples.sort((a, b) => a.t - b.t);
   }
 
-  describe(file: string, info: { maskWidth: number; maskHeight: number; levels: Levels }): void {
+  describe(file: string, info: { maskWidth: number; maskHeight: number; levels: Levels; haze?: Haze }): void {
     Object.assign(this.track(file), info);
   }
 
@@ -235,7 +297,7 @@ export class GuideStore {
     const b = list[Math.min(list.length - 1, next)];
     const f = b.t > a.t ? Math.round(clamp((t - a.t) / (b.t - a.t), 0, 1) * 16) / 16 : 0;
     const stamp = `${file}@${a.t}+${f}`;
-    const base = { maskWidth: track.maskWidth, maskHeight: track.maskHeight, levels: track.levels, stamp };
+    const base = { maskWidth: track.maskWidth, maskHeight: track.maskHeight, levels: track.levels, haze: track.haze, stamp };
     if (f === 0) return { ...base, faces: a.faces, mask: a.mask };
     if (f === 1) return { ...base, faces: b.faces, mask: b.mask };
     const match = matchFaces(a.faces, b.faces);
@@ -256,7 +318,7 @@ export class GuideStore {
 
   private track(file: string): Track {
     let track = this.files.get(file);
-    if (!track) this.files.set(file, (track = { samples: [], maskWidth: 0, maskHeight: 0, levels: IDENTITY_LEVELS }));
+    if (!track) this.files.set(file, (track = { samples: [], maskWidth: 0, maskHeight: 0, levels: IDENTITY_LEVELS, haze: NO_HAZE }));
     return track;
   }
 }

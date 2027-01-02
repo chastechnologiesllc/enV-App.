@@ -114,6 +114,20 @@ export interface FaceInk {
   paper: Rgb;
 }
 
+/** How evenly the tip of the nose has to sit between the two sides of a face for it to count as facing the camera. */
+const SQUARE_FROM = 0.48;
+
+/**
+ * Whether a face looks at the camera closely enough for features to be painted on it. On a head seen from the side the
+ * finder's points for the far eye and the mouth are guesses, and painted eyes would stare where the person's own look down.
+ */
+export function facesCamera(face: Float32Array, width: number, height: number): boolean {
+  const [nose, left, right] = facePoints(face, [1, 234, 454], width, height);
+  const a = distance(nose, left);
+  const b = distance(nose, right);
+  return Math.min(a, b) >= SQUARE_FROM * Math.max(a, b);
+}
+
 /** The shapes of one face. `source` is the untouched picture the points were found on. */
 export function faceShapes(source: Pixels, face: Float32Array, style: FaceInk, levels: Levels): FaceShape[] {
   const at = (numbers: readonly number[]): Point[] => facePoints(face, numbers, source.width, source.height);

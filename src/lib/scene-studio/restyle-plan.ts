@@ -2,9 +2,11 @@
  * Redrawing a photo or a video clip as a drawing, on the device (the `restyle` field of a beat, a media entry or the sequence).
  *
  * The drawing uses no picture-making AI: every pixel is worked out from its neighbours in a few small passes.
- *   1. Tone. Haze and dimness are corrected with one black point, white point and gamma for the whole clip.
+ *   1. Tone. Haze and dimness are corrected with one black point, white point and gamma for the whole clip; pale air over
+ *      a washed-out place is then cleared, so faded areas come back.
  *   2. Painting. On a half-size copy, which way the edges run (the flow) is worked out, and a painterly filter stretched
- *      along it (anisotropic Kuwahara) turns skin, walls and busy cloth into even paint while edges stay.
+ *      along it (anisotropic Kuwahara) turns skin, walls and busy cloth into even paint while edges stay. For the drawn
+ *      looks the paint is then laid flat between the lines and given hard shadows and glints, as a cel is painted.
  *   3. Lines. The difference of two blurs taken across each edge and gathered along it, which gives clean running strokes.
  *   4. The style. Steps of light (cartoon, flat, comic), two-tone shading (anime), paint (watercolour, oil), big dots (pop
  *      art), blocks (pixel), glow (neon), chalk, graphite (pencil), solid ink, or nothing but lines. Where the detectors have
@@ -31,6 +33,64 @@ export type PaperName = NonNullable<SceneRestyle["paper"]>;
 export const MAX_SMOOTH_RADIUS = 3;
 /** The light a pixel needs, relative to the paper, to stay paper in the ink style. */
 export const INK_LEVEL = 0.42;
+/** The long side of the picture the line finder (line-model.ts) reads, by quality setting. */
+export const LINE_SIDE: Record<Quality, number> = { low: 480, medium: 640, high: 768 };
+/** In a clip: how much of a new frame gets into a patch that has not moved, and the change (0..1) that counts as movement. */
+export const STEADY_NEW = 0.35;
+export const STEADY_MOVES: [number, number] = [0.018, 0.055];
+/** The longest gap between two frames of a clip, in seconds, over which the earlier one still steadies the later. */
+export const STEADY_GAP = 0.1;
+/** How sure the line finder must be before a line starts to show, and where it is at full strength. */
+export const LINE_EDGES: [number, number] = [0.6, 0.86];
+/**
+ * Faint detail brought up before anything is drawn: a blurred or hazy face still holds its eyes, nose and mouth, only softly.
+ * How much the soft differences are enlarged.
+ */
+export const FAINT_BOOST = 1.15;
+/** How far apart in light two places may be and still count as one surface, which faint detail is measured within. */
+export const FAINT_ALIKE = 0.09;
+/** How sure the line finder must be of an edge before colour is kept from flowing over it, and where nothing flows over. */
+export const WALL_EDGES: [number, number] = [0.5, 0.8];
+/** Laying colour flat: the gaps (in pixels of the smaller copy) of each pass, for the flat colour and then for its surroundings. */
+export const FLAT_GAPS: Record<Quality, { base: number[]; region: number[] }> = {
+  low: { base: [1, 3], region: [6, 14] },
+  medium: { base: [1, 2, 4], region: [4, 8, 16] },
+  high: { base: [1, 2, 4], region: [4, 8, 16] },
+};
+/** How different (0..1, all three colours together) two colours may be and still be laid as one flat colour. */
+export const FLAT_REACH = { base: 0.13, region: 0.16 };
+
+/** How a look is finished: what makes people and places read as drawn in that look, not as a filtered photograph. */
+export interface Finish {
+  /** How flat the colour is laid between the lines, 0..1.2 (0 = left as painted). */
+  flat: number;
+  /** Hard shadows where the light dips, 0..1, and what they multiply the colour by. */
+  shade: number;
+  tint: [number, number, number];
+  /** Glints where the light catches, 0..1. */
+  glint: number;
+  /** A heavier line (in the neon look, a glow) round the figures, 0..1. */
+  outline: number;
+  /** Washed-out, bright background is given a sky's colour, 0..1. */
+  sky: number;
+}
+
+const PLAIN: Finish = { flat: 0, shade: 0, tint: [1, 1, 1], glint: 0, outline: 0, sky: 0 };
+const FINISH: Record<Exclude<RestyleName, "none">, Finish> = {
+  cartoon: { flat: 1, shade: 0.8, tint: [0.76, 0.69, 0.8], glint: 0.22, outline: 1, sky: 0.55 },
+  anime: { flat: 1, shade: 1, tint: [0.74, 0.68, 0.92], glint: 0.3, outline: 0.55, sky: 0.9 },
+  flat: { ...PLAIN, flat: 1.2, sky: 0.45 },
+  comic: { flat: 0.85, shade: 1, tint: [0.56, 0.5, 0.64], glint: 0, outline: 1, sky: 0 },
+  watercolour: { flat: 0.6, shade: 0.4, tint: [0.82, 0.8, 0.92], glint: 0, outline: 0, sky: 0.45 },
+  oil: PLAIN,
+  popart: { ...PLAIN, flat: 0.9, outline: 0.9 },
+  pixel: { flat: 0.7, shade: 0.6, tint: [0.72, 0.66, 0.86], glint: 0.2, outline: 0, sky: 0.5 },
+  neon: { ...PLAIN, flat: 0.6, outline: 1 },
+  chalk: { ...PLAIN, flat: 0.5, outline: 0.8 },
+  pencil: { flat: 0.6, shade: 0.5, tint: [0.76, 0.76, 0.76], glint: 0, outline: 0.7, sky: 0 },
+  ink: { flat: 0.5, shade: 0.4, tint: [0.72, 0.72, 0.72], glint: 0, outline: 0.8, sky: 0 },
+  line: { ...PLAIN, outline: 0.8 },
+};
 
 /** The way the colours are put down, on top of `tone`. The numbers are what the style shader reads. */
 export const ART_CODES = { classic: 0, anime: 1, watercolour: 2, oil: 3, popart: 4, pixel: 5, neon: 6, chalk: 7 } as const;
@@ -65,7 +125,7 @@ const D = LOOK_PRESET_DEFAULTS;
 const RECIPES: Record<Exclude<RestyleName, "none">, Recipe> = {
   cartoon: { face: "colour", tone: "colour", bands: 6, saturation: 1.3, lines: 0.6, lineWeight: D.cartoon.lineWeight, lineColour: "#141414", detail: 0.5, hatch: 0, halftone: 0, paper: D.cartoon.paper, wobble: D.cartoon.wobble },
   anime: { art: "anime", face: "anime", tone: "colour", bands: 3, saturation: 1.45, lines: 0.6, lineWeight: 3, lineColour: "#2b1b24", detail: 0.3, hatch: 0, halftone: 0, paper: "none", wobble: 0 },
-  flat: { face: "colour", tone: "colour", bands: 4, saturation: 1.15, lines: 0.35, lineWeight: D.flat.lineWeight, lineColour: "#1a1a1a", detail: 0.3, hatch: 0, halftone: 0, paper: D.flat.paper, wobble: D.flat.wobble },
+  flat: { face: "colour", tone: "colour", bands: 4, saturation: 1.15, lines: 0.15, lineWeight: D.flat.lineWeight, lineColour: "#1a1a1a", detail: 0.3, hatch: 0, halftone: 0, paper: D.flat.paper, wobble: D.flat.wobble },
   comic: { face: "colour", tone: "colour", bands: 5, saturation: 1.35, lines: 0.7, lineWeight: 4, lineColour: "#101010", detail: 0.5, hatch: 0, halftone: 0.8, paper: "none", wobble: 0 },
   watercolour: { art: "watercolour", face: "colour", tone: "colour", bands: 7, saturation: 1.2, lines: 0.4, lineWeight: 3, lineColour: "#4b3a36", detail: 0.5, hatch: 0, halftone: 0, paper: "white", wobble: 0.3 },
   oil: { art: "oil", face: "none", tone: "colour", bands: 0, saturation: 1.3, lines: 0, lineWeight: 2, lineColour: "#2a1c14", detail: 0.2, hatch: 0, halftone: 0, paper: "none", wobble: 0 },
@@ -99,6 +159,11 @@ export interface RestylePlan {
   paperGrain: number;
   inkLevel: number;
   wobble: { amplitudePx: number; wavelengthPx: number; onTwos: boolean };
+  /** The long side the line finder reads this picture at; 0 for a look with neither lines nor flat colour. */
+  lineSide: number;
+  finish: Finish;
+  /** The gaps of the passes that lay colour flat; empty for a look that leaves the paint as it is. */
+  flatGaps: { base: number[]; region: number[] };
   /** Plain-words things the person should know (a style that is lighter on a slow setting). */
   notes: string[];
 }
@@ -142,6 +207,7 @@ export function planRestyle(restyle: SceneRestyle & { style: Exclude<RestyleName
   }
 
   const art = recipe.art ?? "classic";
+  const finish = FINISH[restyle.style];
   const ground = GROUNDS[art] ?? (paper === "none" ? "#ffffff" : PAPER_COLOURS[paper]);
   const lowEdge = 0.22 + (0.03 - 0.22) * lines;
   return {
@@ -165,6 +231,9 @@ export function planRestyle(restyle: SceneRestyle & { style: Exclude<RestyleName
     paperColour: ground,
     paperGrain: paper === "none" ? 0 : PAPER_GRAIN[paper],
     inkLevel: INK_LEVEL,
+    lineSide: lines > 0 || finish.flat > 0 ? LINE_SIDE[quality] : 0,
+    finish,
+    flatGaps: finish.flat > 0 ? FLAT_GAPS[quality] : { base: [], region: [] },
     wobble: { amplitudePx: wobble * WOBBLE_MAX_PX * scale, wavelengthPx: WOBBLE_WAVELENGTH_PX * scale, onTwos: wobble > 0 },
     notes,
   };
@@ -198,11 +267,18 @@ export interface RestyleUniforms {
   wobble: [number, number];
   phase: [number, number];
   ink: number;
+  lineSide: number;
+  /** The colour of washed-out air (after the levels) and how much of it to clear. */
+  air: [number, number, number];
+  haze: number;
+  finish: Finish;
+  flatGaps: { base: number[]; region: number[] };
 }
 
 /** What the detectors saw in this picture, when they ran. */
 export interface Seen {
   levels?: { lo: number; hi: number; gamma: number };
+  haze?: { amount: number; air: [number, number, number] };
   /** The width of the widest face, in pixels of the picture. */
   faceWidth?: number;
 }
@@ -231,6 +307,11 @@ export function restyleUniforms(plan: RestylePlan, size: { width: number; height
     wobble: [plan.wobble.amplitudePx, plan.wobble.wavelengthPx],
     phase: wobblePhase(sceneSeed, frameNumber, plan.wobble.onTwos),
     ink: plan.inkLevel,
+    lineSide: plan.lineSide,
+    air: seen.haze?.air ?? [1, 1, 1],
+    haze: seen.haze?.amount ?? 0,
+    finish: plan.finish,
+    flatGaps: plan.flatGaps,
   };
 }
 
@@ -271,7 +352,7 @@ export function workSize(width: number, height: number): { width: number; height
 const PUNCH: Record<ArtName, number> = { classic: 0.8, anime: 0.6, watercolour: 0.5, oil: 0.6, popart: 0.8, pixel: 0.6, neon: 0.6, chalk: 0.8 };
 
 /** What the painting and line passes need beyond the look's own numbers; the same for the GPU and the plain-code version. */
-export function paintNumbers(u: RestyleUniforms): { painted: boolean; radii: number[]; punch: number; lineSigma: number; strokes: boolean } {
+export function paintNumbers(u: RestyleUniforms): { painted: boolean; radii: number[]; punch: number; keep: number; lineSigma: number; strokes: boolean; brush: number; seed: [number, number] } {
   const art = (Object.keys(ART_CODES) as ArtName[]).find((name) => ART_CODES[name] === u.art) ?? "classic";
   const graphite = u.tone === TONE_CODES.graphite;
   const ink = u.tone === TONE_CODES.ink;
@@ -283,7 +364,14 @@ export function paintNumbers(u: RestyleUniforms): { painted: boolean; radii: num
     // one painting pass after another: a broad first one, then a finer one that tidies it
     radii: painted ? Array.from({ length: Math.max(1, u.passes) }, (_, i) => reach * (i ? 0.85 : 1.2)) : [],
     punch: ink ? 1.4 : graphite ? 0.9 : PUNCH[art],
+    // how much of the untouched picture comes back on fine strokes: less where colour is laid flat, or its noise returns with it
+    keep: u.finish.flat > 0 ? 0.55 : 0.85,
     lineSigma: Math.max(0.7, u.sigma * 0.6),
-    strokes: u.hatch > 0 && (graphite || ink || art === "chalk"),
+    // oil paint gets brush strokes: the same strokes as a pencil's, several times as broad
+    strokes: art === "oil" || (u.hatch > 0 && (graphite || ink || art === "chalk")),
+    brush: art === "oil" ? 3.5 : 1,
+    // a hand-made drawing that wobbles gets its strokes anew with each drawing; without wobble they stay where they were put,
+    // or a clip would seethe
+    seed: u.wobble[0] > 0 ? u.phase : [0, 0],
   };
 }

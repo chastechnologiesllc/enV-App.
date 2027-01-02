@@ -6,18 +6,23 @@
  * - Without WebGL, or if the context is lost, the same arithmetic runs in plain code on a smaller copy of the picture, so it
  *   still works, only much slower and a little softer. `slow` says so, and the loader tells the person once.
  * - Where the detectors found faces, their features are drawn on top (lib/scene-studio/face-art.ts).
+ * - Lines come from a small line-finding network run on the same chip (scene-studio-lines.ts) where the device can run it.
+ *   The same lines keep colour from flowing across edges when it is laid flat.
+ * - Frames of a clip drawn one after another are steadied against each other, so the drawing does not crawl.
  */
-import { faceShapes } from "@/lib/scene-studio/face-art";
+import { facesCamera, faceShapes } from "@/lib/scene-studio/face-art";
 import type { FaceShape, Point, Rgb } from "@/lib/scene-studio/face-art";
 import { restylePixels } from "@/lib/scene-studio/restyle-cpu";
 import type { GuidePicture } from "@/lib/scene-studio/restyle-cpu";
-import { ART_CODES, paintNumbers, workSize } from "@/lib/scene-studio/restyle-plan";
+import { ART_CODES, FAINT_BOOST, FLAT_REACH, STEADY_GAP, STEADY_NEW, paintNumbers, workSize } from "@/lib/scene-studio/restyle-plan";
 import type { FaceLook, RestyleUniforms } from "@/lib/scene-studio/restyle-plan";
 import {
-  RESTYLE_ABS_SHADER, RESTYLE_ABS_UNIFORMS, RESTYLE_DOG_SHADER, RESTYLE_DOG_UNIFORMS, RESTYLE_HALF_SHADER, RESTYLE_HALF_UNIFORMS, RESTYLE_LINES_SHADER,
+  RESTYLE_ABS_SHADER, RESTYLE_ABS_UNIFORMS, RESTYLE_CEL_SHADER, RESTYLE_CEL_UNIFORMS, RESTYLE_CLEAR_SHADER, RESTYLE_CLEAR_UNIFORMS, RESTYLE_DOG_SHADER,
+  RESTYLE_DOG_UNIFORMS, RESTYLE_FLAT_SHADER, RESTYLE_FLAT_UNIFORMS, RESTYLE_HALF_SHADER, RESTYLE_HALF_UNIFORMS, RESTYLE_HAZE_SHADER, RESTYLE_HAZE_UNIFORMS, RESTYLE_LINES_SHADER,
   RESTYLE_LINES_UNIFORMS, RESTYLE_PREP_SHADER, RESTYLE_PREP_UNIFORMS, RESTYLE_SMOOTH_SHADER, RESTYLE_SMOOTH_UNIFORMS, RESTYLE_SOFT_SHADER,
-  RESTYLE_SOFT_UNIFORMS, RESTYLE_STYLE_SHADER, RESTYLE_STYLE_UNIFORMS, RESTYLE_TENSOR_SHADER, RESTYLE_TENSOR_UNIFORMS, RESTYLE_VERTEX_SHADER,
+  RESTYLE_SOFT_UNIFORMS, RESTYLE_STEADY_SHADER, RESTYLE_STEADY_UNIFORMS, RESTYLE_STYLE_SHADER, RESTYLE_STYLE_UNIFORMS, RESTYLE_TENSOR_SHADER, RESTYLE_TENSOR_UNIFORMS, RESTYLE_VERTEX_SHADER,
 } from "@/lib/scene-studio/restyle-shader";
+import { LineFinder, lineWeightsNow } from "./scene-studio-lines";
 import { FACE_OVAL, facePoints } from "@/lib/scene-studio/swap-guide";
 
 /** The longest side the plain-code version works on: beyond this a frame takes seconds. */
@@ -30,6 +35,8 @@ export interface Sight {
   /** Each face's points, as fractions of the picture. */
   faces?: Float32Array[];
   face?: FaceLook;
+  /** For a frame of a clip: which clip it is from and its moment in it, in seconds. */
+  clip?: { key: string; time: number };
 }
 
 interface Program {
@@ -40,18 +47,25 @@ interface Program {
 interface Gpu {
   gl: WebGLRenderingContext;
   canvas: HTMLCanvasElement;
-  programs: Record<"prep" | "half" | "tensor" | "soft" | "smooth" | "abs" | "dog" | "lines" | "style", Program>;
+  programs: Record<"prep" | "haze" | "clear" | "steady" | "half" | "tensor" | "soft" | "smooth" | "flat" | "cel" | "abs" | "dog" | "lines" | "style", Program>;
   /** `FULL` ones are the picture's size, `WORK` ones half of it, `BROAD` ones an eighth; `source` and `guide` are uploaded. */
   textures: Record<"source" | "guide" | (typeof FULL)[number] | (typeof WORK)[number] | (typeof BROAD)[number], WebGLTexture>;
   frame: WebGLFramebuffer;
   buffer: WebGLBuffer;
   size: string;
+  /** The line finder, made once its numbers have arrived; null where this chip cannot run it. */
+  lines?: LineFinder | null;
+  /** For each clip being drawn: the steadied picture of its last frame, and that frame's moment. */
+  clips: Map<string, { texture: WebGLTexture; time: number; size: string }>;
 }
+
+/** The most clips whose last frame is kept. */
+const MOST_CLIPS = 3;
 
 type Source = CanvasImageSource & { width: number; height: number };
 
-const FULL = ["base", "abs", "dog", "lines"] as const;
-const WORK = ["small", "tensorA", "tensorB", "paintA", "paintB"] as const;
+const FULL = ["raw", "base", "abs", "dog", "lines"] as const;
+const WORK = ["small", "tensorA", "tensorB", "paintA", "paintB", "flatA", "flatB", "flatC"] as const;
 const BROAD = ["broadA", "broadB"] as const;
 
 function compile(gl: WebGLRenderingContext, vertex: string, fragment: string, names: readonly string[]): Program | null {
@@ -107,10 +121,15 @@ function createGpu(): Gpu | null {
   const make = (fragment: string, names: readonly string[]) => compile(gl, RESTYLE_VERTEX_SHADER, fragment, names);
   const programs = {
     prep: make(RESTYLE_PREP_SHADER, RESTYLE_PREP_UNIFORMS),
+    haze: make(RESTYLE_HAZE_SHADER, RESTYLE_HAZE_UNIFORMS),
+    clear: make(RESTYLE_CLEAR_SHADER, RESTYLE_CLEAR_UNIFORMS),
+    steady: make(RESTYLE_STEADY_SHADER, RESTYLE_STEADY_UNIFORMS),
     half: make(RESTYLE_HALF_SHADER, RESTYLE_HALF_UNIFORMS),
     tensor: make(RESTYLE_TENSOR_SHADER, RESTYLE_TENSOR_UNIFORMS),
     soft: make(RESTYLE_SOFT_SHADER, RESTYLE_SOFT_UNIFORMS),
     smooth: make(RESTYLE_SMOOTH_SHADER, RESTYLE_SMOOTH_UNIFORMS),
+    flat: make(RESTYLE_FLAT_SHADER, RESTYLE_FLAT_UNIFORMS),
+    cel: make(RESTYLE_CEL_SHADER, RESTYLE_CEL_UNIFORMS),
     abs: make(RESTYLE_ABS_SHADER, RESTYLE_ABS_UNIFORMS),
     dog: make(RESTYLE_DOG_SHADER, RESTYLE_DOG_UNIFORMS),
     lines: make(RESTYLE_LINES_SHADER, RESTYLE_LINES_UNIFORMS),
@@ -123,7 +142,7 @@ function createGpu(): Gpu | null {
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   // one triangle that covers the whole picture
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  return { gl, canvas, programs: programs as Gpu["programs"], textures: textures as Gpu["textures"], frame, buffer, size: "" };
+  return { gl, canvas, programs: programs as Gpu["programs"], textures: textures as Gpu["textures"], frame, buffer, size: "", clips: new Map() };
 }
 
 /** A smooth line through points: each one bends the curve, which passes through the middles between them. */
@@ -184,6 +203,13 @@ export class Restyler {
   private layer: HTMLCanvasElement | null = null;
   /** True once a picture has had to be drawn in plain code. */
   slow = false;
+  /** Whether the last picture's lines came from the line finder. */
+  learned = false;
+
+  /** What the line finder saw in the last picture, for checks of the two drawing paths against each other. */
+  lineMap(): { data: Uint8Array; width: number; height: number } | null {
+    return this.learned ? this.gpu?.lines?.read() ?? null : null;
+  }
 
   /** Draws `source` restyled into `out` (which is given the source's size). False when nothing could be drawn. */
   render(source: Source, uniforms: RestyleUniforms, out: HTMLCanvasElement, sight: Sight = {}): boolean {
@@ -195,9 +221,10 @@ export class Restyler {
     const target = out.getContext("2d");
     if (!target) return false;
     let drawn = false;
+    this.learned = false;
     try {
       if (this.gpu === undefined) this.gpu = createGpu();
-      if (this.gpu && !this.gpu.gl.isContextLost() && this.draw(this.gpu, source, uniforms, width, height, sight.guide)) {
+      if (this.gpu && !this.gpu.gl.isContextLost() && this.draw(this.gpu, source, uniforms, width, height, sight.guide, sight.clip)) {
         target.drawImage(this.gpu.canvas, 0, 0);
         drawn = true;
       }
@@ -205,11 +232,13 @@ export class Restyler {
       /* fall through to the plain-code version */
     }
     if (!drawn && !this.drawPlain(source, uniforms, out, target, sight.guide)) return false;
-    if (sight.faces?.length && sight.face && sight.face !== "none") this.drawFaces(source, uniforms, target, sight.faces, sight.face);
+    // where the line finder ran it has already drawn turned heads from their own features: only faces looking at us are painted
+    const faces = this.learned ? sight.faces?.filter((face) => facesCamera(face, width, height)) : sight.faces;
+    if (faces?.length && sight.face && sight.face !== "none") this.drawFaces(source, uniforms, target, faces, sight.face);
     return true;
   }
 
-  private draw(gpu: Gpu, source: Source, u: RestyleUniforms, width: number, height: number, guide: GuidePicture | undefined): boolean {
+  private draw(gpu: Gpu, source: Source, u: RestyleUniforms, width: number, height: number, guide: GuidePicture | undefined, clip: Sight["clip"]): boolean {
     const gl = gpu.gl;
     const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
     if (width > limit || height > limit) return false;
@@ -269,7 +298,70 @@ export class Restyler {
       run(programs.soft, at, to, [spare], step(0, 1 / to.height));
     };
 
-    run(programs.prep, textures.base, full, [textures.source], (a) => gl.uniform3f(a.uLevels, u.levels[0], u.levels[1], u.levels[2]));
+    const levelled = (into: WebGLTexture): void => run(programs.prep, into, full, [textures.source], (a) => gl.uniform3f(a.uLevels, u.levels[0], u.levels[1], u.levels[2]));
+    // the tone, then any pale air cleared and faint detail brought up; the textures borrowed here are all written again further on
+    const corrected = (into: WebGLTexture): void => {
+      levelled(textures.abs);
+      run(programs.half, textures.small, work, [textures.abs], step(0.25 / work.width, 0.25 / work.height));
+      if (u.haze > 0) {
+        run(programs.haze, textures.broadA, broad, [textures.small], (a) => {
+          gl.uniform2f(a.uStep, 2 / work.width, 2 / work.height);
+          gl.uniform3f(a.uAir, u.air[0], u.air[1], u.air[2]);
+        });
+        soften(textures.broadA, textures.broadB, broad);
+      }
+      run(programs.clear, into, full, [textures.abs, textures.broadA, textures.small, textures.guide], (a) => {
+        gl.uniform1i(a.uDark, 1);
+        gl.uniform1i(a.uSmall, 2);
+        gl.uniform1i(a.uGuide, 3);
+        gl.uniform3f(a.uAir, u.air[0], u.air[1], u.air[2]);
+        gl.uniform1f(a.uHaze, u.haze);
+        gl.uniform2f(a.uSmallSize, work.width, work.height);
+        gl.uniform1f(a.uBoost, FAINT_BOOST);
+        gl.uniform1f(a.uMask, guide ? 1 : 0);
+      });
+    };
+    // a frame of a clip that follows the last one drawn is steadied against it
+    let held = clip ? gpu.clips.get(clip.key) : undefined;
+    if (held && held.size !== size) {
+      gl.deleteTexture(held.texture);
+      gpu.clips.delete(clip!.key);
+      held = undefined;
+    }
+    const gap = held ? clip!.time - held.time : Number.NaN;
+    const follows = gap >= 0 && gap <= STEADY_GAP;
+    if (held && follows) {
+      corrected(textures.raw);
+      run(programs.steady, textures.base, full, [textures.raw, held.texture], (a) => {
+        gl.uniform1i(a.uLast, 1);
+        gl.uniform2f(a.uSize, width, height);
+        gl.uniform1f(a.uScale, u.scale);
+        // the very same moment drawn again keeps what it had
+        gl.uniform1f(a.uLow, gap === 0 ? 0 : STEADY_NEW);
+      });
+    } else corrected(textures.base);
+    if (clip) {
+      if (!held) {
+        const made = texture(gl)!;
+        gl.bindTexture(gl.TEXTURE_2D, made);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        for (const key of [...gpu.clips.keys()].slice(0, Math.max(0, gpu.clips.size - MOST_CLIPS + 1))) {
+          gl.deleteTexture(gpu.clips.get(key)!.texture);
+          gpu.clips.delete(key);
+        }
+        gpu.clips.set(clip.key, (held = { texture: made, time: clip.time, size }));
+      }
+      held.time = clip.time;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, gpu.frame);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, textures.base, 0);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, held.texture);
+      gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+    }
+    // where a line belongs, from the line finder; without it the lines are worked out from the light below
+    const weights = lineWeightsNow();
+    if (weights && gpu.lines === undefined) gpu.lines = LineFinder.create(gl, weights);
+    const learned = u.lineSide > 0 ? gpu.lines?.find(textures.base, width, height, u.lineSide, clip ? { key: clip.key, follows } : undefined) ?? null : null;
     // the painting is worked out on a smaller copy, along the flow of its edges
     run(programs.half, textures.small, work, [textures.base], step(0.25 / work.width, 0.25 / work.height));
     run(programs.tensor, textures.tensorA, work, [textures.small], (a) => gl.uniform2f(a.uSize, work.width, work.height));
@@ -284,6 +376,45 @@ export class Restyler {
       });
       painted = into;
     });
+    // the drawn looks: the paint is laid flat between the lines, once closely and once widely, then shaded as a cel
+    if (u.finish.flat > 0) {
+      const flatten = (from: WebGLTexture, into: WebGLTexture, gap: number, reach: number): void =>
+        run(programs.flat, into, work, [from, learned ?? textures.guide, textures.guide], (a) => {
+          gl.uniform1i(a.uEdges, 1);
+          gl.uniform1i(a.uGuide, 2);
+          gl.uniform2f(a.uSize, work.width, work.height);
+          gl.uniform1f(a.uGap, gap);
+          gl.uniform1f(a.uReach, reach * u.finish.flat);
+          gl.uniform1f(a.uWalls, learned ? 1 : 0);
+        });
+      let flat = painted;
+      u.flatGaps.base.forEach((gap, i) => {
+        const into = i % 2 ? textures.flatB : textures.flatA;
+        flatten(flat, into, gap, FLAT_REACH.base * 0.8 ** i);
+        flat = into;
+      });
+      if (u.finish.shade > 0 || u.finish.glint > 0) {
+        // the surroundings are worked out in the two textures that do not hold the flat colour
+        const spare = [textures.flatC, flat === textures.flatA ? textures.flatB : textures.flatA];
+        let around = flat;
+        u.flatGaps.region.forEach((gap, i) => {
+          const into = spare[i % 2];
+          flatten(around, into, gap, FLAT_REACH.region * 0.8 ** i);
+          around = into;
+        });
+        const into = [textures.flatA, textures.flatB, textures.flatC].find((t) => t !== flat && t !== around)!;
+        run(programs.cel, into, work, [flat, around, textures.guide], (a) => {
+          gl.uniform1i(a.uRegion, 1);
+          gl.uniform1i(a.uGuide, 2);
+          gl.uniform2f(a.uSize, work.width, work.height);
+          gl.uniform1f(a.uShade, u.finish.shade);
+          gl.uniform3f(a.uTint, u.finish.tint[0], u.finish.tint[1], u.finish.tint[2]);
+          gl.uniform1f(a.uGlint, u.finish.glint);
+        });
+        flat = into;
+      }
+      painted = flat;
+    }
     run(programs.half, textures.broadA, broad, [painted], step(0.25 / broad.width, 0.25 / broad.height));
     soften(textures.broadA, textures.broadB, broad);
     run(programs.abs, textures.abs, full, [painted, textures.small, textures.base, textures.broadA], (a) => {
@@ -295,6 +426,7 @@ export class Restyler {
       gl.uniform1f(a.uPunch, paint.punch);
       gl.uniform1f(a.uScale, u.scale);
       gl.uniform1f(a.uMode, paint.painted ? 1 : 0);
+      gl.uniform1f(a.uKeep, paint.keep);
     });
     // lines: across each edge, then gathered along it
     run(programs.dog, textures.dog, full, [textures.abs, textures.base, textures.tensorA], (a) => {
@@ -303,21 +435,25 @@ export class Restyler {
       gl.uniform2f(a.uSize, width, height);
       gl.uniform1f(a.uSigma, paint.lineSigma);
     });
-    run(programs.lines, textures.lines, full, [textures.dog, textures.tensorA, textures.abs], (a) => {
+    run(programs.lines, textures.lines, full, [textures.dog, textures.tensorA, textures.abs, learned ?? textures.guide], (a) => {
       gl.uniform1i(a.uTensor, 1);
       gl.uniform1i(a.uCaption, 2);
+      gl.uniform1i(a.uLearned, 3);
+      gl.uniform1f(a.uLearnedOn, learned ? 1 : 0);
       gl.uniform2f(a.uSize, width, height);
       gl.uniform1f(a.uStep, Math.max(1, paint.lineSigma));
       gl.uniform4f(a.uEdge, u.edge[0], u.edge[1], u.edge[2], u.edge[3]);
       gl.uniform1f(a.uStroke, paint.strokes ? 1 : 0);
+      gl.uniform1f(a.uBrush, paint.brush);
       gl.uniform1f(a.uScale, u.scale);
-      gl.uniform2f(a.uSeed, u.phase[0], u.phase[1]);
+      gl.uniform2f(a.uSeed, paint.seed[0], paint.seed[1]);
     });
-    run(programs.style, null, full, [textures.abs, textures.lines, textures.guide, textures.base, textures.broadA], (b) => {
+    run(programs.style, null, full, [textures.abs, textures.lines, textures.guide, textures.base, textures.broadA, textures.source], (b) => {
       gl.uniform1i(b.uLines, 1);
       gl.uniform1i(b.uGuide, 2);
       gl.uniform1i(b.uBase, 3);
       gl.uniform1i(b.uBroad, 4);
+      gl.uniform1i(b.uSource, 5);
       gl.uniform2f(b.uSize, width, height);
       gl.uniform1f(b.uTone, u.tone);
       gl.uniform1f(b.uArt, u.art);
@@ -334,7 +470,14 @@ export class Restyler {
       gl.uniform1f(b.uScale, u.scale);
       gl.uniform1f(b.uRing, u.ring);
       gl.uniform4f(b.uEdge, u.edge[0], u.edge[1], u.edge[2], u.edge[3]);
+      gl.uniform1f(b.uLearnedOn, learned ? 1 : 0);
+      gl.uniform1f(b.uShade, u.finish.shade);
+      gl.uniform1f(b.uOutline, u.finish.outline);
+      gl.uniform1f(b.uSky, u.finish.sky);
+      // whether the detectors looked: without them nothing is known to be a person, and the light is stepped as ever
+      gl.uniform1f(b.uMask, guide ? 1 : 0);
     });
+    this.learned = learned !== null;
     gl.activeTexture(gl.TEXTURE0);
     return !gl.isContextLost();
   }
