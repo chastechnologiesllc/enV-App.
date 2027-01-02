@@ -11,7 +11,7 @@
  */
 
 export const LINE_MODEL = {
-  url: "/models/lines/teed-biped-f16.bin",
+  url: "/models/lines/teed-biped-f16.bin.b64",
   bytes: 117_820,
   sha256: "2ababcdd0f6d1526524270806f38bc58400ab56fe5e421979b65fc412daf54de",
 } as const;

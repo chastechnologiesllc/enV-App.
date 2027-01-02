@@ -19,7 +19,12 @@ export function loadLineWeights(): Promise<LineWeights | null> {
       // a connection that never answers must not hold the video up
       const answer = await fetch(LINE_MODEL.url, typeof AbortSignal.timeout === "function" ? { signal: AbortSignal.timeout(20_000) } : {});
       if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
-      return (loaded = parseLineWeights(await answer.arrayBuffer()));
+      // weights ship base64-encoded (.bin.b64) so they travel through text-only tooling; decode to the exact bytes
+      const text = await answer.text();
+      const binary = atob(text.replace(/\s+/g, ""));
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+      return (loaded = parseLineWeights(bytes.buffer));
     } catch {
       loading = null;
       return null;
